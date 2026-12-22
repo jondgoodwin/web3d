@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+<title>web3d</title>
+<g fill="none" stroke-linecap="round">
+<path d="M50 152 C 64 114, 96 84, 144 66" stroke="#141c33" stroke-width="13"/>
+<path d="M62 158 C 80 128, 110 106, 156 92" stroke="#141c33" stroke-width="12"/>
+<path d="M76 162 C 96 143, 122 129, 160 121" stroke="#141c33" stroke-width="11"/>
+</g>
+<path d="M169 35 l7 -7 M159 35 l-7 -7 M169 45 l7 7 M159 45 l-7 7" stroke="#141c33" stroke-width="3" stroke-linecap="round"/>
+<path d="M164 20 l4.5 15.5 15.5 4.5 -15.5 4.5 -4.5 15.5 -4.5 -15.5 -15.5 -4.5 15.5 -4.5 z" fill="#141c33"/>
+</svg>

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>web3d mark - preview</title>
+<style>
+body{margin:0;width:1400px;background:#0a0f1f;color:#c8cfe0;font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+h2{margin:0 0 14px;font-size:15px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.sec{padding:28px 36px}
+.panel{border-radius:10px;padding:22px 26px}
+.dark{background:#0a0f1f;border:1px solid #232c4a;color:#c8cfe0}
+.white{background:#fff;color:#444}
+.row{display:flex;flex-wrap:wrap;gap:34px;align-items:flex-end}
+.it{display:flex;flex-direction:column;gap:8px;align-items:flex-start;justify-content:flex-end}
+.it small{font-size:12px;opacity:.8}
+.sz{display:flex;gap:40px;align-items:flex-end}
+.sz .it{align-items:center}
+.zoom img{image-rendering:pixelated}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.mono-d,.mono-l{padding:22px 26px}
+.mono-l{background:#fff;color:#444}
+</style></head><body>
+
+<div class="sec"><h2>web3d mark - preview (master viewBox 200x200)</h2>
+<div class="panel dark"><div class="sz">
+<div class="it"><img src="mark-small.svg" width="16" height="16"><small>16 (small)</small></div>
+<div class="it"><img src="mark-small.svg" width="24" height="24"><small>24 (small)</small></div>
+<div class="it"><img src="mark-small.svg" width="32" height="32"><small>32 (small)</small></div>
+<div class="it"><img src="mark.svg" width="64" height="64"><small>64</small></div>
+<div class="it"><img src="mark.svg" width="128" height="128"><small>128</small></div>
+<div class="it"><img src="mark.svg" width="512" height="512" style="width:300px;height:300px"><small>512 (shown at 300)</small></div>
+<div class="it" style="margin-left:auto"><div style="display:flex;gap:18px;align-items:flex-end">
+ <div class="it"><img src="mark.svg" width="16" height="16"><small>master @16</small></div>
+ <div class="it"><img src="mark.svg" width="24" height="24"><small>master @24</small></div>
+ <div class="it"><img src="mark.svg" width="32" height="32"><small>master @32</small></div></div><small>for comparison: the full mark at small sizes</small></div>
+</div></div></div>
+
+<div class="sec" style="padding-top:0"><h2>Pixel-zoomed small sizes (PNG files, 8x)</h2>
+<div class="panel dark zoom"><div class="sz">
+<div class="it"><img src="mark-16.png" width="128" height="128"><small>mark-16.png</small></div>
+<div class="it"><img src="mark-32.png" width="256" height="256"><small>mark-32.png</small></div>
+<div class="it"><img src="mark-48.png" width="192" height="192" style="image-rendering:auto"><small>mark-48.png (4x)</small></div>
+</div></div></div>
+
+<div class="sec" style="padding-top:0"><h2>Full-colour SVGs</h2>
+<div class="two">
+<div class="panel dark" style="border-radius:10px 0 0 10px"><div class="row">
+<div class="it"><img src="mark.svg" width="120"><small>mark.svg</small></div>
+<div class="it"><img src="mark-small.svg" width="120"><small>mark-small.svg</small></div></div></div>
+<div class="panel white" style="border-radius:0 10px 10px 0"><div class="row">
+<div class="it"><img src="mark.svg" width="120"><small>mark.svg</small></div>
+<div class="it"><img src="mark-small.svg" width="120"><small>mark-small.svg</small></div></div></div>
+</div></div>
+
+<div class="sec" style="padding-top:0"><h2>One-colour (print)</h2>
+<div class="two">
+<div class="panel dark" style="border-radius:10px 0 0 10px"><div class="row">
+<div class="it"><img src="mark-mono-white.svg" width="140"><small>mark-mono-white.svg</small></div>
+<div class="it"><img src="mark-mono-white.svg" width="48"><small>@48</small></div>
+<div class="it"><img src="mark-mono-white.svg" width="24"><small>@24</small></div>
+<div class="it"><img src="mark-mono-navy.svg" width="140" style="background:#fff;border-radius:6px"><small>mark-mono-navy.svg (on white, for contrast with dark)</small></div></div></div>
+<div class="panel white" style="border-radius:0 10px 10px 0"><div class="row">
+<div class="it"><img src="mark-mono-navy.svg" width="140"><small>mark-mono-navy.svg</small></div>
+<div class="it"><img src="mark-mono-navy.svg" width="48"><small>@48</small></div>
+<div class="it"><img src="mark-mono-navy.svg" width="24"><small>@24</small></div>
+<div class="it"><img src="mark-mono-white.svg" width="140" style="background:#141c33;border-radius:6px"><small>mark-mono-white.svg (on navy)</small></div></div></div>
+</div></div>
+
+<div class="sec" style="padding-top:0"><h2>Lockups (text outlined; no font needed)</h2>
+<div class="two">
+<div class="panel dark" style="border-radius:10px 0 0 10px"><div class="it"><img src="lockup-dark.svg" height="84"><small>lockup-dark.svg</small></div><br><div class="it"><img src="lockup-dark.svg" height="40"><small>at 40 px high</small></div></div>
+<div class="panel white" style="border-radius:0 10px 10px 0"><div class="it"><img src="lockup-light.svg" height="84"><small>lockup-light.svg</small></div><br><div class="it"><img src="lockup-light.svg" height="40"><small>at 40 px high</small></div></div>
+</div></div>
+
+<div class="sec" style="padding-top:0"><h2>PNG set (transparent corners; shown on dark and white)</h2>
+<div class="two">
+<div class="panel dark" style="border-radius:10px 0 0 10px"><div class="row">
+<div class="it"><img src="mark-16.png"><small>16</small></div>
+<div class="it"><img src="mark-32.png"><small>32</small></div>
+<div class="it"><img src="mark-48.png"><small>48</small></div>
+<div class="it"><img src="mark-64.png"><small>64</small></div>
+<div class="it"><img src="mark-128.png"><small>128</small></div>
+<div class="it"><img src="mark-180.png" width="90"><small>180 (at 90)</small></div>
+<div class="it"><img src="mark-192.png" width="96"><small>192 (at 96)</small></div></div></div>
+<div class="panel white" style="border-radius:0 10px 10px 0"><div class="row">
+<div class="it"><img src="mark-16.png"><small>16</small></div>
+<div class="it"><img src="mark-32.png"><small>32</small></div>
+<div class="it"><img src="mark-48.png"><small>48</small></div>
+<div class="it"><img src="mark-64.png"><small>64</small></div>
+<div class="it"><img src="mark-128.png"><small>128</small></div>
+<div class="it"><img src="mark-512.png" width="100"><small>512 (at 100)</small></div>
+<div class="it"><img src="mark-1024.png" width="100"><small>1024 (at 100)</small></div></div></div>
+</div>
+<p style="font-size:12px;opacity:.7">favicon.ico holds 16, 32 and 48 (same images as mark-16/32/48.png).</p></div>
+
+</body></html>

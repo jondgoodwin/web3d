@@ -46,15 +46,16 @@ p { margin: 0; }
 .hero::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(15,21,41,0.55) 0%, rgba(15,21,41,0) 28%, rgba(15,21,41,0) 50%, rgba(15,21,41,0.92) 100%); }
 .topbar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; padding-top: max(20px, env(safe-area-inset-top, 0px));
-  display: flex; align-items: center; gap: 12px; }
-.topbar svg { width: 40px; height: 40px; border-radius: 9px; }
+  --mark: clamp(56px, 7vw, 72px);
+  display: flex; align-items: center; gap: calc(var(--mark) * 0.3); }
+.topbar svg { width: var(--mark); height: var(--mark); border-radius: calc(var(--mark) * 0.22); }
 /* the mark's star twinkles now and then */
 .topbar .rays, .topbar .star { transform-origin: 164px 40px; transform-box: view-box; }
 .topbar .rays { animation: rays 7s ease-in-out infinite; }
 .topbar .star { animation: star 7s ease-in-out infinite; }
 @keyframes rays { 0%, 72%, 100% { opacity: 0.3; transform: scale(0.6); } 84% { opacity: 1; transform: scale(1.2); } }
 @keyframes star { 0%, 72%, 100% { transform: scale(1); } 84% { transform: scale(1.14); } }
-.topbar span { font-family: var(--display); font-size: 1.15rem; letter-spacing: 0.06em; }
+.topbar span { font-family: var(--display); font-size: calc(var(--mark) * 0.46); letter-spacing: 0.06em; }
 .hero-text { position: relative; z-index: 1; padding-block: 0 clamp(40px, 8vh, 88px); display: grid; gap: 18px; max-width: 720px; }
 /* a soft dark veil behind the words, so the porch globe and lanterns never shine through them */
 .hero-text::before { content: ""; position: absolute; z-index: -1; inset: -35% -40% -5% -15%; pointer-events: none;
@@ -226,9 +227,9 @@ footer .copy { padding-top: 14px; border-top: 1px solid var(--rule); font-size: 
   <div class="inner">
     <span class="label">Powered by</span>
     <nav class="powered" aria-label="Powered by">
-      <a href="https://github.com/jondgoodwin/pegasus3d"><img src="pegicon.png" alt=""><span><b>Pegasus 3D</b>the native browser</span></a>
+      <a href="https://github.com/jondgoodwin/pegasus3d"><img src="mark.svg" alt=""><span><b>Pegasus 3D</b>the native browser</span></a>
       <a href="/conescript/"><span class="glyph" aria-hidden="true">Cs</span><span><b>ConeScript</b>the world language</span></a>
-      <a href="/conescript/guide/"><span class="glyph" aria-hidden="true">Wd</span><span><b>World designers</b>the guide to making worlds</span></a>
+      <a href="/designers/"><span class="glyph" aria-hidden="true">Wd</span><span><b>World designers</b>the guide to making worlds</span></a>
       <a href="https://cone.jondgoodwin.com"><span class="glyph" aria-hidden="true">C</span><span><b>Cone</b>the programming language</span></a>
     </nav>
     <p class="copy">&copy; 2026 Jonathan Goodwin</p>
