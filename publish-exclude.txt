@@ -1,0 +1,25 @@
+# What in this repo is not a site file: the nightly publisher (factory row F52) copies everything else to
+# /var/www/web3d/. One path per line; a folder ends with /; * matches within one path segment. Kept by 3D Web.
+#
+# Not site files
+publish-exclude.txt
+brand/
+README.md
+LICENSE
+COPYRIGHT
+index (1).html
+index2.html
+standard (1).css
+#
+# The Acorn-era pages at the root: their URLs 301 to /pegasus3d/ (nginx, Jon 13 Oct), so only the copies under
+# pegasus3d/ are served
+acorn/
+arch/
+guide/
+recipes/
+types/
+build.html
+download.html
+explore.html
+news.html
+icon-*.png
