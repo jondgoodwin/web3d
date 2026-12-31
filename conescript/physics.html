@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Physics - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Physics</div>
+    </div>
+    <div class="text">
+      <p><i>Revised 20 December 2026. The browser builds none of this yet. The bowling example, and the sections after it, use settings in the same style, and mark any spelling not yet settled.</i></p>
+
+      <p>A world never writes the physics of standing, falling or bumping. It says a few facts about each part, and the engines work out the rest: whether things can pass through it, what holds it in place, and what it is made of. A world can also mark out a <b>zone</b> that notices who comes in, and a <b>gate</b> that moves whoever crosses it somewhere else. The rules that act on these (walking, being carried, sitting, crossing a gate) are built into the browser and server, the same in every world.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Solid</dt><dd>A part's shape for physics: simpler than its drawn mesh, often a box, a cylinder or a convex hull (the tightest shrink-wrapped convex skin round points).</dd>
+        <dt>Rigid body</dt><dd>A part physics moves as one piece: it falls, tumbles, is pushed, and sleeps (stops being stepped) when still.</dd>
+        <dt>Kinematic</dt><dd>Moved by the script, not by forces, but pushing what it meets: the balloon's basket.</dd>
+        <dt>Collision layer</dt><dd>A named set of bodies, and which sets each collides with.</dd>
+        <dt>Prediction</dt><dd>A visitor's browser moving its own walker ahead of the server's word, so walking feels immediate; it must reach the same answer the server does.</dd>
+      </dl>
+
+      <h2 id="when-two-things-meet">When two things meet</h2>
+      <p>Walk into a tree and you stop. Kick a ball and it rolls away. Sit on a cardboard box and it gives way. Three facts about a part decide which of these happens, and each has a default, so most parts say nothing at all:</p>
+      <table>
+        <tr><th>Question</th><th>Setting</th><th>Default</th></tr>
+        <tr><td>Can things pass through it?</td><td><code>solid:</code></td><td>no: it is solid</td></tr>
+        <tr><td>What holds it in place?</td><td><code>held:</code></td><td>whatever it belongs to, however hard it is pushed</td></tr>
+        <tr><td>What is it made of?</td><td><code>madeOf:</code></td><td>an ordinary substance that keeps its shape</td></tr>
+      </table>
+<pre>
+part tree: oakTree();                          // solid, and held fast
+
+part fern: fernLeaves(),
+  solid: false;                                // you walk straight through
+
+part cueBall: sphere(radius: 0.0286),
+  held: false,                                 // rolls when struck
+  madeOf: ivory;                               // its weight, grip and bounce
+
+part mast: cylinder(radius: 0.2, height: 12),
+  held: 20000 N,                               // lets go if pushed harder than this
+  madeOf: pine;
+</pre>
+
+      <h3 id="solids-the-collision-facet">Solid: can things pass through it?</h3>
+      <p>Every part is solid unless it says <code>solid: false</code>, as a fern, a flame or a beam of light would. The setting passes down to whatever the part holds.</p>
+      <p>A part's solid shape is normally its own shape, so a doorway stays open and the solid can't drift away from what is drawn. For speed, a simpler shape can stand in for a detailed one:</p>
+<pre>
+part statue: carvedLion(),
+  solid: cylinder(radius: 0.6, height: 1.8);
+</pre>
+      <p>A solid part whose top is no more than a step above your feet is something to step onto; a higher one is a wall.</p>
+      <p>Water is neither solid nor empty: you pass through it, but it slows you and holds you up. How a world says so is open.</p>
+
+      <h3 id="held">Held: what keeps it in place?</h3>
+      <p>A tree doesn't stay put because it is heavy. It stays because it is rooted: a floating log of the same weight drifts when you push it. So whether a thing moves is a separate fact from what it weighs.</p>
+      <p>Whether a part moves at all follows from how its placement (<code>at</code>, <code>rotation</code> and <code>scale</code> together) is written, and there is no separate switch for it. If all three are constants, it never moves: it is <b>static</b>. If any is a formula, it moves along its own path, pushing whatever is in the way and never pushed itself: it is <b>kinematic</b>. If any is a <code>var</code>, physics and rules may move it: it is <b>dynamic</b>.</p>
+      <table>
+        <tr><th>Written</th><th>What happens when it is pushed</th></tr>
+        <tr><td>nothing</td><td>It stays where it is in whatever holds it. A lamp on a table goes where the table goes.</td></tr>
+        <tr><td><code>held: false</code></td><td>It moves, by its weight and by how hard it was hit, and it falls if nothing is under it.</td></tr>
+        <tr><td><code>held: 20000 N</code></td><td>It stays until the push passes that force, then comes loose and moves freely. (N is the newton; 20,000 N is about the weight of a two-ton car.)</td></tr>
+        <tr><td><code>held: hinge(...)</code>, <code>spring(...)</code>, <code>rope(...)</code></td><td>It moves, but only as the fastening lets it: a door swings, a pendulum hangs, a weight bobs on a spring.</td></tr>
+      </table>
+      <p>A fastening can have <b>limits</b>, beyond which it won't go, a <b>breaking point</b>, and a <b>motor</b> that moves it with only so much strength:</p>
+<pre>
+part door: doorShape(),
+  held: hinge(along: leftEdge, from: 0 deg, to: 100 deg, breaksAt: 5000 N);
+
+part lift: liftCage(),
+  held: rail(along: up, from: 0 m, to: 12 m,
+             motor: (speed: 1 m/s, strength: 20000 N));
+</pre>
+      <p>The strength matters when something is in the way. A lift with a motor slows under a heavy load and stops if it is blocked. One that a rule simply moves can't be stopped by anything, so it pushes through or crushes what it meets. The makers of Zelda's <i>Tears of the Kingdom</i> began with gears and gates moved that way, found that they broke against everything else, and <a href="https://www.gamedeveloper.com/programming/how-nintendo-did-the-impossible-with-tears-of-the-kingdom-s-physics-system">made them all driven by physics</a> instead.</p>
+      <p><b>Holding can change while the world runs.</b> Pick up a cup and it is held by your hand; drop it and it is held by nothing. Glue a plank to a cart and it is held by the cart.</p>
+      <p>A thing built of pieces comes apart the same way. A ship's parts are held to the ship, each with a limit, and an explosion that passes the limits leaves them loose.</p>
+
+      <h3 id="made-of">Made of: what is it like?</h3>
+      <p><code>madeOf:</code> names a <b>substance</b>: pine, steel, rubber, ivory. It is separate from <code>material:</code>, which is only how a surface looks; a plastic rock can look like granite and weigh almost nothing. A substance carries these numbers, so a builder seldom writes one:</p>
+      <table>
+        <tr><th>Number</th><th>What it says</th></tr>
+        <tr><td>density</td><td>How much a cubic meter of it weighs. With the shape's volume, it gives the part's weight.</td></tr>
+        <tr><td>grip</td><td>How hard it is to slide something across it: ice low, rubber high.</td></tr>
+        <tr><td>bounce</td><td>How much of its speed a thing keeps when it bounces off: a lump of clay almost none, a rubber ball most of it.</td></tr>
+        <tr><td>stiffness</td><td>How hard it is to squash, stretch or bend. Short of its dent strength it always springs back.</td></tr>
+        <tr><td>settling</td><td>How quickly it stops shaking after being bent and let go.</td></tr>
+        <tr><td>dent strength</td><td>How hard each square centimeter can be pressed before it keeps its new shape.</td></tr>
+        <tr><td>snap strength</td><td>How hard each square centimeter can be pressed or pulled before it breaks.</td></tr>
+      </table>
+      <p>The two strengths are for each square centimeter, so thickness counts by itself: a twig and a beam are both oak, and the twig snaps first.</p>
+      <p>Grip and bounce belong to a pair of things, not to one. When two substances meet, the browser needs one rule for combining their numbers, the same in every world. Which rule is open.</p>
+
+      <p><b>Density.</b> Water is the one to compare with: anything lighter floats on it. These are rough everyday figures, in kilograms for a cubic meter:</p>
+      <table>
+        <tr><th>Substance</th><th>Density</th><th>Substance</th><th>Density</th></tr>
+        <tr><td>helium</td><td>0.18</td><td>rubber</td><td>1,100</td></tr>
+        <tr><td>air</td><td>1.2</td><td>ivory</td><td>1,850</td></tr>
+        <tr><td>cork</td><td>200</td><td>glass</td><td>2,500</td></tr>
+        <tr><td>pine</td><td>500</td><td>granite</td><td>2,700</td></tr>
+        <tr><td>oak</td><td>700</td><td>steel</td><td>7,850</td></tr>
+        <tr><td>water</td><td>1,000</td><td>gold</td><td>19,300</td></tr>
+      </table>
+      <p>So the cue ball above, 5.7 cm across, weighs about 180 g. A thing that is hollow, or not worth working out, gives its weight directly: <code>mass: 2 kg</code>.</p>
+      <p>The browser would supply the common substances under their everyday names.</p>
+
+      <h3 id="substance">A substance of your own</h3>
+      <p>A <code>substance</code> is a named thing, as a <code>material</code> is. It has no place and nothing of it is drawn; parts use it by name. It gives the seven numbers:</p>
+<pre>
+substance dragonBone,
+  density: 1400,                               // kilograms in a cubic meter
+  grip: 0.4,                                   // 0 slides like ice; 1 grips like rubber
+  bounce: 0.3,                                 // the share of its speed it keeps
+  stiffness: 1500000 N/cm2,
+  settling: 0.1,                               // the share of its shaking lost in each swing
+  dentStrength: 12000 N/cm2,
+  snapStrength: 15000 N/cm2;
+
+part claw: clawShape(),
+  madeOf: dragonBone,
+  held: false;
+</pre>
+      <p>Most new substances are close to one that exists, so start from that and change what differs:</p>
+<pre>
+substance wetOak: oak,
+  density: 1000,
+  grip: 0.25;
+</pre>
+      <p>One substance can go with many looks, and one look with many substances: painted oak and bare oak weigh the same.</p>
+
+      <h3 id="giving-way">Giving way: bending, denting and breaking</h3>
+      <p>A part keeps its shape unless it says otherwise, because working out a changing shape costs far more than moving a rigid one. A part asks for what it needs, and its substance says how much force that takes:</p>
+      <table>
+        <tr><th>Written</th><th>What it does</th><th>Examples</th></tr>
+        <tr><td><code>soft: true</code></td><td>squashes and springs back</td><td>a cushion, a rubber ball</td></tr>
+        <tr><td><code>dents: true</code></td><td>squashes smoothly and stays that way</td><td>clay, a plastic bottle, a car door</td></tr>
+        <tr><td><code>breaks: true</code></td><td>comes apart in pieces</td><td>a plate, a window</td></tr>
+      </table>
+      <p>A part may ask for two: cardboard dents, then breaks.</p>
+      <p>How a thing breaks can be said too: <code>breaks: into(pieces: 24)</code>. The pieces are worked out beforehand, so every visitor sees the same break and only the news of which pieces came loose has to be sent. They are ordinary loose parts of the same substance, and a world can limit how long they lie about.</p>
+      <p><b>Cloth</b> gives way differently. It folds with almost no force, hardly stretches, and tears. A substance for cloth needs two stiffnesses, one for folding and one for stretching.</p>
+      <p><b>A balloon</b> isn't covered by the numbers above. They describe its rubber skin, but most of how it behaves comes from the air inside: squeeze one end and the other bulges, because the air has to go somewhere. It is two things, a skin and what fills it:</p>
+<pre>
+part balloon: sphere(radius: 0.15),
+  held: false,
+  madeOf: rubber,
+  filledWith: helium;                          // lighter than air, so it rises
+</pre>
+      <p>A ball would be <code>filledWith: air</code>. How to say how thick the skin is, how hard the thing is blown up, and what happens when it is pricked are open.</p>
+
+      <h3 id="what-happens-then">Something of your own</h3>
+      <p>All of this happens without a rule. For anything more, such as a chime when a glass is hit, a collision can be the trigger of a rule:</p>
+<pre>
+on(struck(glass, by: thing, harderThan: 5 N), play(chime));
+</pre>
+      <table>
+        <tr><th>Trigger</th><th>When it happens</th></tr>
+        <tr><td><code>struck(p, by: q, harderThan: f)</code></td><td>Something new touches <code>p</code>, at least that hard. <code>q</code> is what touched it, and the rule can read how hard the hit was.</td></tr>
+        <tr><td><code>cameLoose(p)</code></td><td>A push passed the limit in <code>held:</code>, and <code>p</code> is now free.</td></tr>
+        <tr><td><code>broke(p)</code></td><td><code>p</code> came apart in pieces.</td></tr>
+        <tr><td><code>cameToRest(p)</code></td><td><code>p</code> has stopped moving.</td></tr>
+      </table>
+      <p>And <code>touching(p, q)</code> is a question, true for as long as the two are in contact. A physics engine sees thousands of touches a second, so a world hears only of the things its rules name, and <code>harderThan:</code> keeps the small ones quiet. An older, narrower form of <code>struck</code> is described under <a href="#body-events">A body's events</a>.</p>
+
+      <h3 id="only-what-could-touch">Only what could touch is checked</h3>
+      <p>Comparing every thing with every other would be far too slow, so the engine rules most pairs out first:</p>
+      <ul>
+        <li>Each thing has a plain box round it. Two things are compared closely only when their boxes overlap.</li>
+        <li>Things that have come to rest are left alone until something disturbs them.</li>
+        <li>A world can put things in <a href="#collision-layers">collision layers</a> that never meet.</li>
+      </ul>
+      <p>Whether anyone is looking makes no difference: a vase that falls behind you must still be broken when you turn round.</p>
+
+      <h3 id="platforms-carrying">Standing and riding</h3>
+      <p>Nothing has to be marked as a place to stand. Whatever is solid under you holds you up, and if it moves, it carries you: a balloon's basket, a lift, a raft. You keep your place on it as it goes. Step off a moving one and you fall, keeping the speed it gave you. This runs on the server, and in each visitor's browser for their own body.</p>
+
+      <h3 id="seats-sitting">Sitting</h3>
+      <p>Nothing has to be marked as a seat either. Sitting is something a body does, and it can be done on a chair, a wall, a stone or a hillside. When you ask to sit, the browser looks near you for a surface that suits your body: fairly level, wide enough, at a height your legs can manage, and with room above it. How it chooses, which way you then face, and whether a special chair ever needs to give a hint are to be worked out by trying it.</p>
+
+      <h2 id="how-you-write-it">A worked example: bowling</h2>
+      <p>Ten pins and a ball, written with the settings above. A part that physics moves says <code>held: false</code>; its weight is <code>mass:</code>; <code>madeOf:</code> names its substance, not its look; <code>solid:</code> gives its solid shape, and is left out when the drawn shape is the solid. Spellings marked <code>// spelling not settled</code> keep their meaning, but have no settled form yet.</p>
+<pre>
+enum layer { props };                                          // spelling not settled: the world's own layers; the engine provides ground and solids
+collisionLayers: layer;                                        // spelling not settled: the engine gives each name its bit
+collisionLayer props,                                          // spelling not settled
+  meets: [ground, solids, props];                              // not bodies with drivers, not ragdolls
+
+enum propMode { atHome, live, gliding };
+
+model prop {                                    // the model a pin and the ball each copy: state and rules
+  var play: propMode = atHome,
+    lives: server;                              // own: each prop its own
+  var glide: ?handle = None,
+    lives: server;
+  on(struck, { if play == atHome { set(play, live); } });      // knocked, by the ball or by another pin
+  on(ended(glide), { if play == gliding { set(play, atHome); } });   // home, and asleep
+}
+
+model ninepin: prop {                           // the amphora reused as a bowling pin: a model
+  let rings: List[(meters, meters)] = [(0.13, 0.02), (0.195, 0.2), (0.2985, 0.4), (0.334, 0.6), (0.3368, 0.71),
+    (0.3338, 0.8), (0.2994, 0.9), (0.19, 1.0), (0.15, 1.1), (0.2, 1.25), (0.21, 1.36)];   // a let, fixed: worked out once, at build
+  part shape: amphora(),                        // the drawn jar is a child; the prop holds the physics settings
+    held: false,
+    mass: 3 kg,
+    madeOf: wood,
+    layer: props,                               // spelling not settled
+    damping: rate(0.02, per: 1 s),              // spelling not settled
+    spinDamping: rate(0.1, per: 1 s),           // spelling not settled
+    solid: hull(rings: rings, sides: 8, tip: (0, 1.45));   // the hull reads the let, in the amphora's own units
+}
+
+part ball: prop,                                // the other prop: the same state and rules
+  at: (-9, land.height((-9, 0, 342)) + 0.5 m, 342),
+  rotation: rotation(0.6 rad),
+  home: bowlingPins.laneHead
+{
+  part shape: sphere(radius: 0.5 m),            // the sphere is its own solid
+    material: materials.checkeredOrange,
+    held: false,
+    mass: 25 kg,
+    madeOf: wood,
+    layer: props,                               // spelling not settled
+    damping: rate(0.35, per: 1 s),              // spelling not settled: grass slows it
+    spinDamping: rate(0.35, per: 1 s),          // spelling not settled
+    continuous: true;                           // spelling not settled
+}
+
+folder materials {
+  material checkeredOrange: [matte(white), paintedBy(painted(size: (64 texels, 64 texels), colorAt: checksAt))];
+}
+
+fn checksAt(uv: (number, number)) color {                     // two squares by two over the ball's texture coordinates
+  let orange = srgb(240, 150, 30);
+  if (floor(uv.0 * 2) + floor(uv.1 * 2)) % 2 == 0 { orange } else { mix(black, orange, 0.25, in: srgb) }
+}
+
+model pathLantern {
+  part post: stake(), material: materials.lanternBlack {
+    zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
+  }
+  calc near: bool = occupied(post.nearby, by: me);
+}
+
+part cottage {
+  part house: ...,                                             // the cottage's walls: one closed block
+    solid: { if open { difference([house.shape, notch(at: pane, wide: 1.1 m, deep: 1 m)]) }
+             else { house.shape } };
+  part pane: viewSurface(...);
+  part wayIn: gate(across: pane, shift: link, when: open);
+}
+</pre>
+      <p>A sphere carries a sphere's natural texture coordinates (round it, and from pole to pole), so <code>checksAt</code>, two squares by two over them, paints the ball in four checks (<a href="shape-tools.html#primitives">Shape tools: primitives</a>). The ball's <code>sphere(radius: 0.5 m)</code> and the post's zone, <code>zone nearby: sphere(radius: 4 m, ...)</code>, hold the same call: the first is drawn as a surface, the second, as the shape of a zone, is read as the space within (<a href="shape-tools.html#volumes">Shape tools: primitives as volumes</a>; <a href="guide-2.html#near">Guide 2</a>).</p>
+
+      <h3 id="body">A body and its solid</h3>
+<pre>
+held: false                                                 // a body: physics moves it
+mass: kg
+madeOf: standard | wood | ice | rubber | steel | bouncy = standard
+layer: name                                                 // spelling not settled
+damping: rate = rate(0, per: 1 s)                           // spelling not settled
+spinDamping: rate = rate(0, per: 1 s)                       // spelling not settled
+continuous: bool = false                                    // spelling not settled
+</pre>
+      <ul>
+        <li><b><code>madeOf</code></b> says how its surface grips and bounces, as the rigid-body package's materials do: <code>standard</code> (friction 0.5, gripping at 0.6, no bounce), <code>wood</code> (0.45, 0.55, a bounce of 0.1), <code>ice</code> (0.02, 0.03, none), <code>rubber</code> (1.0, 1.2, 0.7), <code>steel</code> (0.3, 0.4, 0.15), <code>bouncy</code> (0.5, 0.6, 0.9).</li>
+        <li><b><code>damping</code></b> is a rate at which its speed dies away, as air or grass would take it, and <b><code>spinDamping</code></b> the same for its spin: at a rate <code>c</code> per second the speed is multiplied by <code>1 / (1 + c * h)</code> at every step of length <code>h</code>, which over a second is close to e<sup>-c</sup> (a rate of 0.35 keeps about 0.7 of the speed a second later). The pins' rates are 0.02 and 0.1; the ball rolling on grass has 0.35 for each, so it comes to rest within about 25 m.</li>
+        <li><b><code>continuous: true</code></b> tests the body along its whole path every step, so a fast body (the bowled ball, 13 m/s) cannot pass through a thin thing between two steps. It costs more, so it is said only of what needs it.</li>
+        <li><b>A body starts asleep</b> where it is placed: still, and not stepped, until it is struck, woken or thrown.</li>
+        <li><b><code>hull(rings: List[(radius, height)], sides: count, tip: flat point)</code></b> is a convex solid: the tightest convex skin round <code>sides</code> points evenly spaced round each ring (the first on +x), about the y axis, and the tip. The pin's is eleven rings of the amphora's outline, eight points round each, and a tip on the axis at 1.45.</li>
+        <li><b>A solid's numbers are in its part's own units,</b> as a shape's are: the pin's hull is written at the amphora's size, and the pin placed with <code>scale: 0.6</code> has a solid 0.6 the size (<a href="frames.html#scaled">Frames: a turn and a scale</a>). The engine builds the solid at the part's scale, since the physics world does not scale shapes while it runs.</li>
+      </ul>
+
+      <h3 id="acting-on-physics">Acting on physics: bowling on the lawn</h3>
+      <p>Ten pins stand in a triangle of four rows on the lawn behind the cottage, the apex toward the head of an 11 m lane that runs west. A visitor presses B and the ball is rolled from just ahead of their feet toward where they look. Each pin it knocks, or that a falling pin knocks, wakes and is <b>live</b>; pins nothing touched stay as they stand. When every live prop has been still for 0.8 s they are all put to sleep together; when every live prop has been asleep for 5 s, each live prop rises and glides home in 1.4 s, and is a sleeping body there again.</p>
+<pre>
+folder bowlingPins {                                           // a folder, no place: the rack, the lane, the ten pins
+  let rack: place = (-36, 0, 298), common: true;               // the apex pin's spot on the land's plan
+  let rackRow: meters = 0.72 m, common: true;                  // between rows, and between pins in a row
+  let lane: direction = rotation(90 deg, about: up) * back, common: true;   // head to apex: a quarter turn from north
+  let laneLength: meters = 11 m, common: true;                 // from the lane's head to the apex
+  let laneHead: place = onGround(rack - lane * laneLength) + (0, 0.5 m, 0), common: true;   // the ball's home: its center
+  fn onGround(p: place) place { (p.x, land.height(p), p.z) }
+  fn pinSpot(k: count) place {                                 // the apex first, then rows of two, three and four
+    var row: count = 0;
+    var first: count = 0;                                      // the number of the row's first pin
+    while first + row + 1 &lt;= k { first += row + 1; row += 1; }
+    let right = rotation(-90 deg, about: up) * lane;            // the lane's right
+    onGround(rack + lane * (row * rackRow) + right * ((k - first - row / 2) * rackRow))
+  }
+  each k in 0 ..&lt; 10 {
+    part pin[k]: ninepin,
+      at: pinSpot(k),
+      scale: 0.6;                                              // 0.89 m tall, 0.4 m across the belly
+  }
+}
+
+action bowl,                                                   // a world's own action: it carries the eye's ray
+  to: ray,
+  suggestKey: "B",
+  offered: v.standing &amp;&amp; v.active;
+
+folder playground {                                            // the rules over every prop
+  fn allProps() List[prop] { List[prop]() &lt;- ball, each copiesOf(ninepin) }
+  calc allStill: bool = {                                      // every live body asleep or nearly still
+    var still = true;
+    each p in allProps() {
+      if p.play == live &amp;&amp; !p.asleep &amp;&amp; p.speed + 0.3 m * p.spin &gt;= 0.45 m/s { still = false; }
+    }
+    still
+  };
+  on(held(allStill, for: 0.8 s), {                             // all put to sleep together
+    each p in allProps() { if p.play == live { sleep(p); } }
+  });
+  calc quiet: bool = {                                         // something has moved, and all of it is asleep
+    var anyLive = false;
+    var allAsleep = true;
+    each p in allProps() {
+      if p.play == live { anyLive = true; if !p.asleep { allAsleep = false; } }
+    }
+    anyLive &amp;&amp; allAsleep
+  };
+  on(held(quiet, for: 5 s), {                                  // five quiet seconds: each moved prop glides home
+    each p in allProps() {
+      if p.play == live {
+        set(p.play, gliding);
+        set(p.glide, start(transition(p.pose, to: p.home, over: 1.4 s, ease: smoothstep,
+                                      lift: fn(s: fraction) meters { 0.7 m * sin(180 deg * s) })));
+      }
+    }
+  });
+  on(action(bowl, to: r, by: v), {                             // B: bowl the ball where the visitor looks
+    set(ball.play, live);
+    throw(ball, from: v.feet, aim: r, reach: 60 m, missedAt: 30 m, ahead: 1 m, flat: true,
+          speed: 13 m/s, rolling: true, otherwise: bowlingPins.lane);
+  });
+}
+</pre>
+      <ul>
+        <li><b>The rack.</b> <code>pinSpot(k)</code> counts pin <code>k</code>'s row (row <code>r</code> holds <code>r + 1</code> pins) and its place across the row, then walks from the apex along the lane by the row and to the lane's right by its place, each 0.72 m, and stands the point on the ground. Row and place across the row are counts, but <code>k - first - row / 2</code> is a plain number: counts are closed under <code>+</code> and <code>*</code>, and <code>-</code> and <code>/</code> on counts give a <code>number</code> (<a href="values.html#count">Values: counts</a>). The lane's direction is a rotation of <code>back</code> (north), so the lane's right is a rotation of the lane the other way (<a href="values.html#vector-arithmetic">Values: arithmetic on places and directions</a>). The folder has no frame, so each pin's place is in the world's (<a href="frames.html#path-is-a-chain-of-frames">Frames</a>).</li>
+        <li><b>One model for the state.</b> <code>prop</code> holds <code>play</code>, <code>glide</code> and the two rules, with the drawn shape as a child. The pin (<code>ninepin</code>) and the ball each copy it and add their own physics settings, so the pin and the ball cannot disagree about how a prop behaves, and <code>allProps()</code> is a <code>List[prop]</code>. The jar's profile rows are a <code>let</code> of <code>ninepin</code>, worked out once at build, and its hull reads them (a function that runs at build may read lets: <a href="textures.html#painted">Textures: painting an image</a>).</li>
+        <li><b>Each prop its own state.</b> <code>play</code> is an own <code>var</code>, so every pin, and the ball, has its own: a pin nobody touched stays <code>atHome</code>, and does not rise when the moved ones glide home. <code>struck</code>, in the prop's own block, fires when the pin, asleep, is woken by any touch of a moving body (<a href="#body-events">A body's events</a>).</li>
+        <li><b>At rest, the world's way.</b> The engine puts bodies to sleep only when they are stiller than grass ever lets a ball be, so the lawn has its own rule: a live body is still when its speed plus 0.3 m times its spin is under 0.45 m/s, and once every live body has been still, or asleep, for 0.8 s, all are put to sleep together, since one put to sleep alone would be woken again by an awake neighbor.</li>
+        <li><b>The glide home.</b> Five seconds after every live prop is asleep, each one's pose is moved to its home in 1.4 s, eased by <code>smoothstep</code>, its place and its rotation together, rising 0.7 m at the middle of the way (<a href="animators.html#pose">Animators: a pose</a>). While it glides the body is out of the physics world; when the glide ends it is a body again at home, asleep (<a href="#bodies-who-owns-the-place">Bodies: who owns the place</a>). The pins' homes are their places in the rack; the ball's is the lane's head (<a href="frames.html#home">Frames: a part's home</a>).</li>
+        <li><b>The bowl.</b> <code>throw</code> takes the ball from wherever it is (rolling, gliding or at rest), starts it 1 m ahead of the visitor's feet toward where the eye's ray first meets the ground or a solid within 60 m (else the point 30 m along it), level and resting just over the grass, and rolls it at 13 m/s (<a href="#throw">Throwing a body</a>). Setting <code>play</code> first means the glide it stops does not send the ball home.</li>
+      </ul>
+      <p>All of it is the server's: props run only on the server, and every machine is told where they are (<a href="#bodies-who-owns-the-place">Bodies</a>).</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="where-solids-are-built">Where solids are built</h3>
+      <p>Solid shapes are built on the server, the truth, and again in each browser from the same numbers, so a predicted walk meets the same walls. A large place such as a labyrinth can build its solids from its plan with the meshes turned off, so the server needs no meshes.</p>
+
+      <h3 id="land">The land</h3>
+      <p>The land is handed to physics whole, as a heightfield. A land part is solid on the <code>ground</code> layer with no call: nothing in the content makes it solid, and what a walker or a prop stands on is what is drawn, to within 1 mm, which is the engine's guarantee (<a href="terrain.html#height-is-a-method-of-the">Terrain: height is a method of the land</a>). The land's <code>edge:</code> says what happens at its border; the island's, <code>sea(wade: 0.6 m)</code>, lets a walker go no deeper than 0.6 m under the sea, sliding along the shore (<a href="terrain.html#edges-the-designers-choice">Terrain: edges</a>).</p>
+
+      <h3 id="bodies-who-owns-the-place">Bodies: who owns the place</h3>
+      <p>One declaration changes who owns a part's pose, its place and its rotation. Before it, the content places the part; after it, the content places it only at the start, and once struck, physics owns where it is and how it lies. A body starts asleep where it is placed. Its home is unchanged: by default its defined place, which a reset brings it back to (<a href="frames.html#home">Frames: a part's home</a>).</p>
+      <p><b>An animator on a body's pose</b> takes the body out of the physics world for as long as the animator drives it: it is moved by the animator alone, passes through whatever it meets, and pushes nothing, so a pin gliding home cannot knock down one still standing. When the animator ends, or is stopped, the body is made again where the animator left it, with no speed, asleep. A <code>throw</code> takes a body back from an animator the same way, at once.</p>
+      <p>Physics output on a body is everyone's by its nature: once any prop has moved, every prop's place is in every snapshot the server sends. Props run only on the server; no browser predicts them.</p>
+
+      <h3 id="reading-a-body">Reading a body</h3>
+      <table>
+        <tr><th>Written</th><th>Type</th><th>What it is</th></tr>
+        <tr><td><code>p.speed</code></td><td>meters a second</td><td>how fast the body moves, any way; 0 asleep</td></tr>
+        <tr><td><code>p.spin</code></td><td>radians a second</td><td>how fast it turns, about any axis; a radian is a plain number, so <code>0.3 m * p.spin</code> is a speed</td></tr>
+        <tr><td><code>p.asleep</code></td><td><code>bool</code></td><td>whether it is asleep: still and not stepped</td></tr>
+        <tr><td><code>p.pose</code>, <code>p.place</code>, <code>p.rotation</code></td><td><code>pose</code>, <code>place</code>, <code>rotation</code></td><td>where it is and how it lies now (<a href="values.html#turnings">Values: rotations and poses</a>)</td></tr>
+        <tr><td><code>p.home</code></td><td><code>pose</code></td><td>where a reset brings it (<a href="frames.html#home">Frames: a part's home</a>)</td></tr>
+      </table>
+      <p>Two actions put a body to sleep and wake it: <code>sleep(p)</code> stops it where it is, and with it every body resting on it or touching it; <code>wake(p)</code> wakes it and every body asleep with it. Each is an act, written in an acting block (<a href="actions.html#bodies">Actions: bodies</a>).</p>
+
+      <h3 id="collisions-as-events">A body's events</h3>
+      <p id="body-events">World logic holds only values and ids and never reaches into an engine, so what happens to a body arrives as a message. Two are told, with the rigid-body package's own thresholds:</p>
+      <ul>
+        <li><b><code>struck(p, by: q)</code></b>: the sleeping body <code>p</code> is touched by a moving body <code>q</code> (one awake, or one the script moves). Any touch wakes it: there is no least force. A sleeping body touched only by other sleeping bodies, or by the ground and still solids, stays asleep. Bodies asleep together (a heap that came to rest touching, or bodies put to sleep together) wake together, and each is struck.</li>
+        <li><b><code>cameToRest(p)</code></b>: the body falls asleep. The engine puts a group of touching bodies to sleep when every one of them has moved slower than 5 cm a second, and turned so that its rim moves slower than 5 cm a second, for half a second; <code>sleep(p)</code> does it at once.</li>
+      </ul>
+      <p>Reporting every contact between bodies already awake would flood the world, so it is not told; which further contacts are worth a message is <a href="#open">open</a>. The other physical event the world is told of is a hard landing, a fall of 2.5 m or more (<code>hardLanding(b, speed:, cost:)</code>, <a href="events.html#triggers">Events</a>).</p>
+
+      <h3 id="throw">Throwing a body</h3>
+<pre>
+throw(p, from: place, aim: place or ray, speed: m/s, reach: meters, missedAt: meters,
+      ahead: meters = 0 m, flat: bool = false, rolling: bool = false, otherwise: direction)
+</pre>
+      <ol>
+        <li><b>The aim.</b> A place is aimed at as it is. A ray (the eye's, as an action carries it, <a href="visitors.html#declaring-an-action-proposal">Visitors: declaring an action</a>) is aimed where it first meets the ground or a solid within <code>reach</code>; props do not stop it. If it meets nothing, the aim is the point <code>missedAt</code> along it.</li>
+        <li><b>The way.</b> From <code>from</code> toward the aim. With <code>flat</code>, the aim's height is dropped, so the throw is level along the ground; if the aim is then within a millimeter of <code>from</code>, the way is <code>otherwise</code>.</li>
+        <li><b>The start.</b> The body is taken from whatever had it (rolling, gliding home, or at rest) and placed <code>ahead</code> along the way from <code>from</code>. With <code>flat</code> it rests on the ground there with 5 cm to spare: its lowest point 5 cm over the land.</li>
+        <li><b>The motion.</b> It is set moving at <code>speed</code> along the way, awake; with <code>rolling</code>, spinning as it would roll without slipping (its spin the speed over its radius, about the level line across the way).</li>
+      </ol>
+      <p>The bowl is <code>throw(ball, from: v.feet, aim: r, reach: 60 m, missedAt: 30 m, ahead: 1 m, flat: true, speed: 13 m/s, rolling: true, otherwise: bowlingPins.lane)</code>: from 1 m ahead of the feet, 5 cm over the grass, at 13 m/s, rolling. The body's mass, material, damping and <code>continuous</code> are its own, from its <code>body(...)</code>. <code>throw</code> is an action (<a href="actions.html#bodies">Actions: bodies</a>); the same word in Cone returns an error, a clash listed on <a href="actions.html#open">Actions</a>.</p>
+
+      <h3 id="collision-layers">Collision layers</h3>
+      <p>Which things collide with which is a content decision about how the world behaves: the pins must be knocked down by the ball and not by a person walking past. The engine provides two layers, <code>ground</code> (the land) and <code>solids</code> (everything else that stands still or is carried: the cottage, trunks, rocks, a platform's floor); falling figures have a layer of the engine's own, which content does not name. A world names its own layers in an <code>enum</code> and gives it to <code>collisionLayers(...)</code>, as <code>layer</code> above does with <code>props</code>, and the engine assigns the bits. The names and the "meets" list are content; the bit numbers are mechanism. The rigid-body package's filter is two-way: each body's layers must be in the other's mask. A walking character collides with the ground and the world's solids and never with a ragdoll or another character.</p>
+      <p><b>A clear line.</b> <code>clearLine(from: place, to: place, layers: [ground, solids], stopShort: meters = 0 m)</code> returns a <code>bool</code>: true when a straight line from one place to the other meets nothing of the named layers before it ends, the end drawn back by <code>stopShort</code>. Characters and props do not stop it. The spells ask <code>clearLine(from: eye, to: t.chest, layers: [ground, solids], stopShort: 0.3 m)</code>: the line from the caster's eye to the target's chest, stopping 0.3 m short of it.</p>
+
+      <h3 id="gates">Gates: crossing</h3>
+      <p>A gate is a flat opening (a plane and its edges), a shift, and a rule: a body whose eyes cross the plane inside its edges comes out shifted. Crossing is decided where bodies are stepped, both on the server and in the visitor's own predicting browser, so both cross at the same step and nothing is corrected. The body, its planted feet, its drawn place and the camera move together. A gate is a translation: a rotation would need more machinery. A gate is written <code>gate(across: pane, shift: link, edges:, oneWay: true, when:)</code>. <code>edges:</code> are the opening's edges and default to the pane's; a gate may be smaller than its pane. <code>oneWay: true</code> acts only on a body moving the way it faces: a corridor that will not end sends back only such a body, and one walking backwards goes through untouched. A gate is crossed in one direction of its plane in any case; the way back is the gate at the other end. <code>when:</code> is a condition read at every step (<code>open</code>, a quest stage), and the gate works only while it is true. It may read the body that crosses, which is how a gate lets some through and not others (<a href="portals.html#pass">Portals: who and what may pass</a>). A gate needs a hole in the world: while a looking-glass is open, the cottage's solid gets a slot 1.1 m wide and 1 m deep, three boxes in place of one, rebuilt on the server and in every predicting browser. A physical product derived again while the world runs must change in step everywhere walkers are stepped. What a gate shows is on <a href="cameras.html">Cameras and views</a>.</p>
+      <p>A gate is a portal's <b>passage</b>: its mouth is a <a href="events.html#zones">zone</a>, and crossing it moves the body to the portal's destination. To a place in the same scene, the body keeps its facing and motion unless the portal gives a facing; to an arrival, in this scene, another or another world, it takes the arrival's place and facing (<a href="portals.html#where-you-face">Portals: which way you face</a>). The portal's rules decide who and what may cross; what may not stays behind. Crossing stays a built-in rule, decided in step on the server and in each predicting browser as today (<a href="portals.html">Portals</a>).</p>
+
+      <h3 id="built-in-rules-and-their-numbers">Built-in rules and their numbers</h3>
+      <p>Walking, jumping, falling, landing, going limp, lying still, getting up and being set down are rules of the engine, the same in every world. <b>Their numbers are the engine's settings, not fields of the world:</b> a world does not state them, and the island's code has them as constants. Whether a world may change them is open. The one thing a world states about them is where a body that is lost is set down (<code>recoverAt</code>, <a href="#ragdoll">below</a>).</p>
+      <table>
+        <tr><th>Rule</th><th>Setting</th><th>Value</th></tr>
+        <tr><td rowspan="6">Walking (a kinematic capsule)</td><td>walking speed</td><td>1.8 m/s (backward is the same speed)</td></tr>
+        <tr><td>running speed</td><td>4.5 m/s</td></tr>
+        <tr><td>acceleration, and slowing</td><td>12 m/s&sup2;, in a straight ramp to the speed asked for</td></tr>
+        <tr><td>rotation</td><td>1.05 rad/s (60 degrees a second), at once, with no ramp</td></tr>
+        <tr><td>capsule</td><td>radius 0.15 of the body's height, as tall as the body; steeper ground than 45 degrees is a wall</td></tr>
+        <tr><td>step up; snap down; skin</td><td>0.4 m; 0.35 m; 4 mm</td></tr>
+        <tr><td rowspan="3">Jumping and falling</td><td>jump</td><td>4.2 m/s upward (a rise of 0.9 m), only from the ground; a jump from a platform adds the platform's own speed</td></tr>
+        <tr><td>gravity; fall cap</td><td>9.81 m/s each second; 55 m/s</td></tr>
+        <tr><td>in the air</td><td>no control: the horizontal speed at take-off is kept</td></tr>
+        <tr><td rowspan="5">Landing</td><td>hard landing</td><td>7 m/s or more (a drop of 2.5 m): the crouch below, the health cost, and the <code>hardLanding</code> trigger</td></tr>
+        <tr><td>soft landing</td><td>above 1.5 m/s and below 7 m/s: the crouch, at 0.4 of the speed</td></tr>
+        <tr><td>health cost</td><td>a straight ramp from 0 at 10 m/s (a drop of 5 m) to 1, all of it, at 24 m/s (29 m)</td></tr>
+        <tr><td>limp</td><td>a fall faster than 5 m/s down (a drop of about 1.3 m) sends the body limp</td></tr>
+        <tr><td>wading</td><td>a walker goes no deeper than 0.6 m under the sea (<a href="#land">The land</a>)</td></tr>
+        <tr><td rowspan="3">Limp and getting up</td><td>lying still</td><td>every body under 0.15 m/s for 0.4 s, then 2 s more: 2.4 s from stillness to the get-up</td></tr>
+        <tr><td>get-up</td><td>the clip is blended in from the lying pose over 0.3 s</td></tr>
+        <tr><td>lost</td><td>lower than 60 m below the sea's surface; or limp for 40 s</td></tr>
+      </table>
+      <p><b>The walking response.</b> The standard actions <code>walk</code>, <code>run</code>, <code>turn</code> and <code>jump</code> are answered by this rule with no line from the world: the speed ramps toward what the action asks, the heading turns, a jump leaves the ground, and the same step of 1/60 s is run on the server and in the visitor's predicting browser (<a href="distribution.html">Distribution</a>). A world writes a response only to add to it. The ground a body stands on is the highest of the land, a platform's floor and the top of a solid, within a step up of its feet. <code>v.speed</code> is signed along the body's heading (negative backing up) and is the speed it left the ground with while in the air. In the air there is no control: the take-off speed is kept, and on landing the speed along the heading is kept, so a turn made in the air changes it. Hard landings of 7 m/s or more are, in the island, a limp body's (a fall is limp from 5 m/s, so a capsule does not reach 7).</p>
+
+      <h3 id="landing">Landing: the crouch and the cost</h3>
+      <p>On a hard landing the pelvis drops by 0.04 of the body's height for each m/s of landing speed, at most 0.30 of the height, within 0.06 s, and comes back by a smooth step over the rest of the first 0.5 s (a landing at 7 m/s drops 0.28 of the height; the cap is reached at 7.5 m/s). A soft landing, above 1.5 m/s and below 7, takes the same crouch at 0.4 of the speed (5 m/s drops 0.08 of the height; 1.5 m/s, 0.024). The gait then begins afresh (<a href="behaviors.html#walkgait-the-walk">Package behaviors: walkgait</a>).</p>
+      <p>The health cost is a straight ramp from 0 at 10 m/s to 1 at 24 m/s of landing speed, <code>clamp((speed - 10) / 14, 0, 1)</code>, written by the engine into the body's health; a world reads it as <code>cost</code> in <code>hardLanding</code> and as <code>v.health</code>. A limp body's landing speed is the peak speed of its bodies divided by 1.1, and it is charged the cost of that speed less what this fall has already been charged, so a bounce charges only the increase.</p>
+
+      <h3 id="ragdoll">The ragdoll: a body gone limp</h3>
+      <p>A body that falls faster than 5 m/s goes <b>limp</b>: its body becomes a ragdoll, fourteen rigid bodies joined at the joints, stepped by physics, and keeps the speed it fell with (not its health: an emptied health only decides where it gets up, below). It is the engine's, the same in every world, and a world sees only the body's <code>mode</code> (<a href="visitors.html#what-a-being-handle-reads">Visitors: what a body handle reads</a>).</p>
+      <h4>The body</h4>
+      <p>A person of 70 kg and any height, in fourteen bodies. Masses are shares of the 70 kg and sizes are fractions of the height <code>H</code>; the head, hands and collar bones have no body of their own and ride the nearest one.</p>
+      <table>
+        <tr><th>Body</th><th>Shape</th><th>Size</th><th>Share of mass</th><th>Joint to its parent</th></tr>
+        <tr><td>pelvis</td><td>box</td><td>half-sides 0.112, 0.055, 0.068 H</td><td>0.142</td><td>the root</td></tr>
+        <tr><td>spine</td><td>box</td><td>0.100, 0.065, 0.062 H</td><td>0.139</td><td>cone-twist</td></tr>
+        <tr><td>chest</td><td>box</td><td>0.118, 0.075, 0.068 H</td><td>0.216</td><td>cone-twist</td></tr>
+        <tr><td>neck and head (one body)</td><td>sphere</td><td>radius 0.065 H</td><td>0.081</td><td>cone-twist</td></tr>
+        <tr><td>upper arm, two</td><td>capsule</td><td>radius 0.030 H</td><td>0.028 each</td><td>cone-twist</td></tr>
+        <tr><td>forearm and hand, two</td><td>capsule</td><td>radius 0.024 H, the hand's length added</td><td>0.022 each</td><td>hinge</td></tr>
+        <tr><td>thigh, two</td><td>capsule</td><td>radius 0.046 H</td><td>0.100 each</td><td>cone-twist</td></tr>
+        <tr><td>shin, two</td><td>capsule</td><td>radius 0.034 H</td><td>0.0465 each</td><td>hinge</td></tr>
+        <tr><td>foot, two</td><td>box</td><td>0.029, 0.0225, 0.076 H</td><td>0.0145 each</td><td>hinge</td></tr>
+      </table>
+      <p>The joints' ranges, in radians from the standing pose. A cone-twist turns about its own axis within the twist range and swings within an ellipse whose four quarter-axes are given:</p>
+      <table>
+        <tr><th>Joint</th><th>Twist</th><th>Swing: forward, back, out, in</th></tr>
+        <tr><td>spine</td><td>&plusmn;0.20</td><td>0.55, 0.35, 0.35, 0.35</td></tr>
+        <tr><td>chest</td><td>&plusmn;0.40</td><td>0.35, 0.20, 0.30, 0.30</td></tr>
+        <tr><td>neck</td><td>&plusmn;1.40</td><td>0.80, 1.05, 0.70, 0.70</td></tr>
+        <tr><td>upper arm</td><td>&plusmn;1.30</td><td>2.60, 0.90, 2.40, 0.50</td></tr>
+        <tr><td>thigh</td><td>&plusmn;0.75</td><td>2.10, 0.35, 0.80, 0.50</td></tr>
+      </table>
+      <p>The hinges bend about one axis: the forearm from -0.05 to 2.50, the shin from -2.45 to 0.03, the foot from -0.90 to 0.60. The bodies collide with the ground and the solids, and with each other unless they are joined; a walking body never collides with a ragdoll. Friction is 0.8, with no bounce; the bodies slow by a damping of 0.3 on their spin and none on their travel, so a fall is gravity's alone; the world is stepped eight times to a step.</p>
+      <h4>Where it runs</h4>
+      <p>The server steps a ragdoll; no browser does. Each snapshot carries the fourteen bodies' rotations, four bytes each (56 bytes), and the browsers set their own parked ragdoll to them and draw it. A limp body is not predicted.</p>
+      <h4>Lying still, and getting up</h4>
+      <p>A limp body is <b>still</b> when every body has been under 0.15 m/s (a body's speed plus half its spin times its reach) for 0.4 s; it then lies 2 s more, 2.4 s in all, and the count starts again whenever it moves. Then it gets up by one of <b>three clips</b>, chosen by how it lies: face up (3.4 s), face down (3.3 s), or, if it ended upright, the short one (1.2 s); a body on its side takes the face-up clip if its front is turned up and the face-down if down. The clip is set on the floor under its pelvis, turned so that its head lies where the ragdoll's did, and blended in from the lying pose over 0.3 s. When the clip is done the body walks.</p>
+      <h4>Recovery</h4>
+      <p>When it has lain still its 2 s, a body is <b>set down whole</b> at a named place instead of getting up, if it is dead (its health is empty), lost (lower than 60 m below the sea's surface, or limp for 40 s), or lying where the ground is deeper than the wade (0.6 m under the sea). The place is the world's setting <code>recoverAt</code>, a fixed field of the world: <code>field recoverAt: place = (-22, land.height((-22, 0, 499)), 499)</code>, the landing beach. It is set down with its health whole, its speed none and its gait begun afresh. Otherwise it gets up where it lies.</p>
+
+      <h2 id="packages">The packages</h2>
+      <h3 id="rigiddynamics">rigiddynamics</h3>
+      <p>Bodies static, kinematic or dynamic; mass or density; damping; gravity factor; layers and masks; sensors ("detects overlap (events) but does not collide"); sleep after half a second of stillness; continuous collision for fast bodies, against all if a "bullet". Joints: point, fixed, hinge, slider, distance, cone-twist, with motors, drives and breaking. Materials: standard, ice, rubber, wood, steel, bouncy. Forces and impulses, ray and shape casts, overlap queries. A character controller, a capsule that is not a rigid body, carried by a moving ground. Not here: a six-way joint, soft bodies.</p>
+      <h3 id="rigidcollide">rigidcollide</h3>
+      <p>Shapes: sphere, box, capsule, cylinder, convex hull, triangle mesh, heightfield, and compounds of them. Not done: one-sided triangles, a plane shape, scaled shapes.</p>
+      <p>Floating (<code>buoyancy</code>, which takes the water as a function of position), cloth and rope coupled to bodies (<code>clothrope</code>) and soft bodies (<code>xpbdsoftbody</code>) are further packages.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="construction.html">Construction</a>: the solid as a product.</li>
+        <li><a href="events.html">Events</a>: <code>entered</code>, <code>left</code>, <code>held</code>, <code>ended</code>, collisions.</li>
+        <li><a href="actions.html">Actions</a>: <code>throw</code> and requests to engines.</li>
+        <li><a href="animators.html">Animators</a>: taking a body back from physics.</li>
+        <li><a href="visitors.html">Visitors</a>: actions such as <code>sit</code> and <code>bowl</code>.</li>
+        <li><a href="cameras.html">Cameras and views</a>: what a gate's pane shows.</li>
+        <li><a href="portals.html">Portals</a>: a gate as a portal's passage; <a href="worlds.html">Worlds, scenes and regions</a>: zones that wake regions.</li>
+        <li><a href="distribution.html">Distribution</a>: prediction, the server as the truth.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Substances:</b> which ones the browser supplies and what they are called; whether seven numbers are right; and giving forces and strengths in newtons, which mean little to most builders.</li>
+        <li><b>Less on a smaller device:</b> which of these a standalone headset leaves out or simplifies, without changing where people can stand or what has broken.</li>
+        <li><b>Inflated and filled things:</b> the skin's thickness, how hard a thing is blown up, and what happens when it is pricked.</li>
+        <li><b>Cloth:</b> how its folding, stretching and tearing are said.</li>
+        <li><b>Fastenings:</b> the exact calls for hinges, rails, springs, ropes and pendulums; whether twisting needs a limit of its own; whether two things fastened together still bump each other.</li>
+        <li><b>Breaking:</b> whether a thing can come apart where it was hit, which can't be worked out beforehand. Every visitor must see the same break, and a soft thing's whole changing shape is costly to send.</li>
+        <li><b>Characters that react:</b> someone who is shoved, staggers and catches their balance is a body trying to hold a pose with limited strength. That is a motor again, at every joint, so it may need no new idea.</li>
+        <li><b>Ground that gives:</b> footprints in snow and mud.</li>
+        <li><b>Wind and blasts:</b> how a world says that something pushes everything near it.</li>
+        <li><b>A visitor's weight:</b> a cardboard box can only give way under someone who weighs something.</li>
+        <li><b>Water:</b> how a world says that a thing slows you and holds you up. Perhaps it is a zone filled with a substance: the density of water and of what is in it already say what floats.</li>
+        <li><b>Which further collisions are messages.</b> <code>struck</code> and <code>cameToRest</code> are the two so far (<a href="#body-events">A body's events</a>); whether a world needs contacts between bodies already awake, and with what threshold.</li>
+        <li><b>Requests to engines</b> beyond <code>throw</code>, <code>sleep</code> and <code>wake</code>: a push, an impulse, a contact test.</li>
+        <li><b>Determinism:</b> whether some props should be predicted, which needs the same physics bit for bit on every machine.</li>
+        <li><b>A portal as one thing:</b> a pane and a gate that must agree, written as two; one way stated or by absence. <a href="portals.html">Portals</a> answers this; whether one declaration makes both ends of a two-way portal is still open there.</li>
+        <li><b>Sitting:</b> how the browser finds a good place, which way you face, and several people on one bench.</li>
+        <li><b>The built-in numbers:</b> walking, jumping, landing and the ragdoll's settings are the engine's; whether a world may change any of them is open.</li>
+        <li><b>Gravity as a field:</b> a world with gravity per surface needs each body's down to follow the surface under it.</li>
+      </ol>
+
+      <p><a href="animators.html">&larr; Animators</a> | <a href="index.html">Contents</a> | <a href="control.html">Who is in control &rarr;</a></p>
+    </div>
+  </body>
+</html>

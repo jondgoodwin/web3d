@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>The Lanterns - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: The Lanterns</div>
+    </div>
+    <div class="text">
+      <h2 id="what-the-lanterns-are">What the lanterns are</h2>
+      <p>Fourteen lanterns light the way to the cottage. Twelve are path lanterns: solar garden lights, 46.2 cm from the ground to the top of the head. Each is a round black stake 3.6 cm across, pushed 22 cm into the ground, with a square head on top: a plinth 14 cm square, four amber panes from 26 to 38 cm up in a bronze frame (corner posts, rails and a round-topped arch on each face), a hipped roof with eaves 19 cm square and a small black solar panel on its top block, and inside a small filament. They stand in six pairs along the last 16 m of the walkway before the cottage's steps: the first pair 1.8 m back from the steps, then a pair every 2.8 m, each lantern 1.5 m out from the walkway's middle, so each pair faces across the walkway. The other two are wall lanterns on the cottage's porch, one each side of the door: the same head at 0.7 of the size, its solar panel bronze like its roof, hung from a bronze bracket whose arm reaches 17 cm out from the wall.</p>
+      <p>By day the lanterns are dark. When the world's clock reaches dusk (17:28), every lamp fades up over a quarter of an hour of the world's day, which is 15 seconds of scene time, since the world's day lasts 24 minutes; at dawn (06:31) they fade out the same way. How bright a lit bulb looks follows the hour, because the camera's exposure opens up about 5000-fold as the evening darkens: about 2800 nits at dusk, falling to 1.3 nits from 20:00. Each lantern also throws real light: a deep gold pool on the grass and the walkway, reaching 5 m. Walk within 4 m of a lit path lantern and that lantern alone brightens to 1.45 times in 0.4 s; walk away and it dims back. The wall lanterns never brighten: they have no sense of who is near.</p>
+
+      <h2 id="listing">The listing</h2>
+<pre>
+// ===== The world's lamp level: one value every lamp follows =====
+let dayLength  : duration = 24 min;                       // the world's day: its clock runs 60 times the scene's
+var lampLevel  : fraction = 0, within: 0 ..= 1;
+let lampColor : color = color(1, 0.397, 0.0953);         // about 2700 K: the bulb's glow, the inner light
+let glassColor: color = color(1, 0.3, 0.045);            // deeper: the panes' and the bronze's glow
+
+on(created, {                                               // start: a world arriving at night is lit at once
+  let h = hour(now(world));
+  if h >= sky.duskHour || h &lt; sky.dawnHour { set(lampLevel, 1); } else { set(lampLevel, 0); }
+});
+on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), ease: linear, from: current, begin: dusk.due)));
+on(dawn, start(transition(lampLevel, to: 0, over: world(15 min), ease: linear, from: current, begin: dawn.due)));
+
+// ===== A bulb's brightness by the hour: world data =====
+let bulbBrightness: curve = curve(                        // eight evening hours, log-linear between
+    points: [(16.975, 3600 nits), (17.475, 2800 nits), (17.725, 1600 nits), (17.975, 800 nits),
+             (18.475, 160 nits),  (18.975, 24 nits),   (19.475, 3 nits),    (19.975, 1.3 nits)],
+    between: logarithmic);
+fn eveningHour(h: number) number {                          // a morning hour mirrored about noon:
+  if h &lt; 12 { 24 - h } else { h }                           // the sun stands as high at 7:00 as at 17:00
+}
+
+// ===== The lanterns' materials, held by the world, shared by all fourteen =====
+folder materials {                                            // a folder: a holder with no place
+  material lanternBlack: shiny(srgb(12, 13, 17), highlight: 0.9, shininess: 90);        // the stakes
+  material lanternMetal: shiny(srgb(88, 62, 40), highlight: 0.22, shininess: 12);       // the wall brackets
+  material lanternHead  : [shiny(srgb(88, 62, 40), highlight: 0.22, shininess: 12),
+                       litByLayers([world, interior]),                           // frame, roof, plinth
+                       glowing(color: glassColor, strength: glow)]
+  {
+    calc glow: nits = materials.lanternBulb.glow * 0.0015;     // a faint warm lift
+  }
+  material lanternGlass : [shiny(srgb(255, 205, 130), highlight: 0.45, shininess: 30),
+                       translucent(covers: 0.12),                                // the panes and lining
+                       glowing(color: glassColor, strength: glow)]
+  {
+    calc glow: nits = materials.lanternBulb.glow * 0.09;       // the interior reads amber
+  }
+  material lanternBulb  : [matte(srgb(255, 214, 122)),                               // the filament
+                       glowing(color: lampColor, strength: glow)]
+  {
+    calc glow: nits = lampLevel * bulbBrightness.at(eveningHour(hour(now(world))));
+  }
+}
+
+// ===== The head both kinds share: a model, placed nowhere =====
+model lanternHead {
+  // its measurements at size 1: lets and common, read by its shapes by name
+  let base       : meters = 0.24 m,  common: true;           // the plinth's underside, above the ground
+  let glassFoot  : meters = 0.26 m,  common: true;           // the glass's foot: the plinth's top
+  let glassTop   : meters = 0.38 m,  common: true;           // the glass's top: the eaves' underside
+  let eave       : meters = 0.095 m, common: true;           // the eaves' half width: 19 cm square
+  let top        : meters = 0.462 m, common: true;           // the head's top: the solar panel's face
+
+  let size       : number = 1, within: 0.5 ..= 1;            // own: feeds construction
+  let panel      : ?shape = None;                            // own: the mount's solar panel, or none
+  let panelIn    : material = materials.lanternHead;         // own: what the panel is drawn in
+  let hangsAt    : place = (0, 0, 0);                        // own: where the head sits on its mount
+  let nearGain   : number = 1.45, within: 1 ..= 2, common: true;   // how much brighter when someone is near
+  var gain       : number = 1, within: 1 ..= nearGain;       // own: how much brighter this one is drawn now
+  let cdPerNit   : candelaPerNit = 0.45 candelaPerNit, within: 0 ..= 2, common: true;   // one value for the model and its copies
+
+  // its shapes: what varies (size) is passed; the measurements are read
+  fn tracery(size: number) shape {                          // the plinth, corner posts, rails and arches
+    let arc = fn(k: count) point {
+      (0.046 * cos(k * 22.5 deg), 0.326 + 0.046 * sin(k * 22.5 deg), 0.059)
+    };
+    let sidePieces = List[shape]() &lt;-                        // one side's rails and arch, on the front (+z)
+      move(box(width: 0.104, height: 0.008, depth: 0.006), by: (0, 0.292, 0.059)),        // the low rail
+      move(box(width: 0.104, height: glassTop - 0.371, depth: 0.006), by: (0, 0.371, 0.059)),     // the top rail
+      each u in [-0.030, 0.000, 0.030] yield                // three mullions between the small panes
+        move(box(width: 0.004, height: 0.292 - glassFoot, depth: 0.006), by: (u, glassFoot, 0.059)),
+      move(box(width: 0.005, height: 0.071, depth: 0.006), by: (0, 0.300, 0.059)),      // the arch's mullion
+      bar(from: (-0.046, 0.300, 0.059), to: (-0.046, 0.326, 0.059), width: 0.006, thickness: 0.006),   // its legs
+      bar(from: ( 0.046, 0.300, 0.059), to: ( 0.046, 0.326, 0.059), width: 0.006, thickness: 0.006),
+      each k in 0 ..&lt; 8 yield                              // its half circle
+        bar(from: arc(k), to: arc(k + 1), width: 0.006, thickness: 0.006);
+    let side = join(sidePieces);
+    let pieces = List[shape]() &lt;-
+      move(box(width: 0.14, height: glassFoot - base, depth: 0.14), by: (0, base, 0)),        // the plinth, 14 cm square
+      each (sx, sz) in [(1, 1), (-1, 1), (1, -1), (-1, -1)] yield              // four corner posts
+        move(box(width: 0.01, height: glassTop - glassFoot, depth: 0.01), by: (sx * 0.057, glassFoot, sz * 0.057)),
+      each f in 0 ..&lt; 4 yield turn(side, by: f * 90 deg, about: up);        // the side, four ways round
+    scale(join(pieces), by: size)
+  }
+
+  fn panes(size: number) shape {                            // four amber panes, a pressed floor and a ceiling
+    let pane = face(points: [(-0.054, glassFoot + 2 mm, 0.058), (0.054, glassFoot + 2 mm, 0.058),
+                             (0.054, glassTop - 2 mm, 0.058), (-0.054, glassTop - 2 mm, 0.058)]);   // facing front
+    let tip = (0.0125, 0.004, 0.0125);                      // one cell of the floor: 2.5 cm square, 4 mm high
+    let corners = [(0, 0, 0.025), (0.025, 0, 0.025), (0.025, 0, 0), (0, 0, 0)];
+    let pyramid = join(List[shape]() &lt;-
+      each k in 0 ..&lt; 4 yield face(points: [corners[k], corners[(k + 1) % 4], tip]));   // four triangles
+    let pieces = List[shape]() &lt;-
+      each f in 0 ..&lt; 4 yield turn(pane, by: f * 90 deg, about: up),
+      each n in 0 ..&lt; 16 yield                             // the floor: 4 by 4 pyramids, 1 mm over the plinth
+        move(pyramid, by: (-0.05 + 0.025 * floor(n / 4), glassFoot + 1 mm, -0.05 + 0.025 * (n % 4))),
+      face(points: [(-0.05, glassTop - 1 mm, -0.05), (0.05, glassTop - 1 mm, -0.05),
+                    (0.05, glassTop - 1 mm, 0.05), (-0.05, glassTop - 1 mm, 0.05)]);   // the ceiling, facing down
+    scale(join(pieces), by: size)
+  }
+
+  fn filament(size: number) shape {                         // two uprights, a bar across, a small hot coil
+    let pieces = join([
+      move(box(width: 0.003, height: 0.07, depth: 0.003), by: (-0.006, 0.30, 0)),
+      move(box(width: 0.003, height: 0.07, depth: 0.003), by: (0.006, 0.30, 0)),
+      move(box(width: 0.015, height: 0.004, depth: 0.003), by: (0, 0.366, 0)),
+      move(box(width: 0.009, height: 0.03, depth: 0.009), by: (0, 0.32, 0))]);
+    scale(pieces, by: size)
+  }
+
+  fn roof(size: number) shape {                             // a fascia, a hipped roof in two pitches, a top block
+    let eaves = glassTop + 8 mm;                            // the fascia's top
+    let hipped = loftAlong(profiles: [outline.rectangle(width: 2 * eave, height: 2 * eave),
+                                      outline.rectangle(width: 0.14,  height: 0.14),
+                                      outline.rectangle(width: 0.104, height: 0.104)],
+                           spine: spine.line(from: (0, eaves, 0), to: (0, eaves + 5 cm, 0)),
+                           stations: [0, 0.28, 1],           // shallow at the eaves, steeper to the block
+                           caps: false);                     // open: it sits on the fascia
+    let pieces = join([
+      move(box(width: 2 * eave, height: eaves - glassTop, depth: 2 * eave), by: (0, glassTop, 0)),              // the fascia
+      hipped,
+      face(points: [(-0.052, eaves + 5 cm, 0.052), (0.052, eaves + 5 cm, 0.052),
+                    (0.052, eaves + 5 cm, -0.052), (-0.052, eaves + 5 cm, -0.052)]),  // the roof's top, facing up
+      move(box(width: 0.1, height: 2 cm, depth: 0.1), by: (0, eaves + 5 cm, 0))]);   // the top block
+    scale(pieces, by: size)
+  }
+
+  fn solarPlates(gap: meters) shape {                       // a panel on the top block, 4 mm thick, 8.4 cm square
+    let plateBottom = top - 4 mm;                           // the plates stand on this height, 4 mm thick
+    if gap &gt; 0 m {                                          // two plates: the bronze block shows between
+      join([move(box(width: 0.084, height: 4 mm, depth: 0.042 - gap / 2), by: (0, plateBottom, -0.021 - gap / 4)),
+            move(box(width: 0.084, height: 4 mm, depth: 0.042 - gap / 2), by: (0, plateBottom, 0.021 + gap / 4))])
+    } else {
+      move(box(width: 0.084, height: 4 mm, depth: 0.084), by: (0, plateBottom, 0))   // one plate
+    }
+  }
+
+  part glass: panes(size),
+    material: materials.lanternGlass,
+    at: hangsAt,
+    tint: gain;                                              // this lantern's two parts, not the materials
+  part bulb : filament(size),
+    material: materials.lanternBulb,
+    at: hangsAt,
+    castsShadow: false,
+    tint: gain;
+  part cap  : roof(size),
+    material: materials.lanternHead,
+    at: hangsAt;
+  part plate: tracery(size),
+    material: materials.lanternHead,
+    at: hangsAt,
+    castsShadow: false;
+  if let Some(p) = panel {
+    part solar: scale(p, by: size),
+      material: panelIn,
+      at: hangsAt;
+  }
+  light light: pointLight(color: color(1, 0.14, 0.01), source: 2 cm, reach: 5 m, castsShadow: true),
+              at: hangsAt + (0, 0.335 m * size, 0),
+              intensity: materials.lanternBulb.glow * cdPerNit * gain;
+  light inner: pointLight(color: lampColor, source: 2 cm, reach: 0.35 m, layers: [interior]),
+              at: hangsAt + (0, 0.335 m * size, 0),
+              intensity: materials.lanternBulb.glow * 0.006 candelaPerNit * gain;
+}
+
+// ===== The path lantern: the head on a stake, with nearness =====
+model pathLantern: lanternHead(panel: Some(solarPlates(gap: 2 mm)),         // two plates with a 2 mm gap,
+                               panelIn: materials.lanternBlack) {              // in the stake's black
+  calc near: bool = occupied(post.nearby, by: me), lives: client;   // each visitor's own
+  fn stake() shape {                                        // a round stake 3.6 cm across, 22 cm underground
+    lathe(profile: [(0, -0.22), (0.008, -0.20), (0.018, -0.12), (0.018, base + 4 mm), (0, base + 4 mm)],
+          steps: 14)
+  }
+  part post: stake(), material: materials.lanternBlack {
+    zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
+  }
+  on(created, start(chase(gain, toward: if near &amp;&amp; lampLevel > 0 { nearGain } else { 1 },
+                          speed: rate(nearGain - 1, per: 0.4 s))));
+}
+
+// ===== The twelve: six pairs along the walkway's last 16 m =====
+folder pathLanterns {                                      // no place of its own: hide it, hide all twelve
+  each p in 0 ..&lt; 6 {
+    each (k, side) in [(0, -1), (1, 1)] {                  // left, then right, of the walkway
+      let way = land.walkway;
+      let spot = way.spotAt(way.fromEnd(1.8 m + 2.8 m * p), across: side * 1.5 m);   // a point on the ground
+      part lantern[2 * p + k]: pathLantern, at: spot;
+    }
+  }
+}
+
+// ===== The wall lantern: a new model from the old =====
+model wallLantern: lanternHead(size: 0.7, panel: Some(solarPlates(gap: 0 m)),         // one plate, in the head's bronze
+                               hangsAt: (0, -(top * 0.7) - 4 mm, 0.17),              // 0.327 m under the bracket's top
+                               cdPerNit: 1.2 candelaPerNit) {
+  fn wallBracket() shape {                                     // a plate on the wall and an arm 17 cm out
+    join([move(box(width: 0.08, height: 0.14, depth: 0.015), by: (0, -0.07, 0.0075)),
+          move(box(width: 0.03, height: 0.03, depth: 0.155), by: (0, -0.015, 0.0925))])
+  }
+  part bracket: wallBracket(), material: materials.lanternMetal;   // full size: the bracket's own frame
+}
+</pre>
+      <p>The two wall lanterns hang on the cottage's porch, which the cottage's own text declares. They are written in a file of their own, each line declaring its lantern by a path through the cottage to the porch:</p>
+<pre>
+part cottage.porch.wallLantern1: wallLantern, at: (-0.7, 2.4, 0);
+part cottage.porch.wallLantern2: wallLantern, at: (0.85, 2.4, 0);
+</pre>
+
+      <h2 id="walking-through-it">Walking through it</h2>
+
+      <h3 id="worlds-lamp-level">The world's lamp level</h3>
+      <p><code>lampLevel</code> is a <a href="fields.html"><code>var</code></a> of the world, the root of the tree (<a href="parts.html">Parts</a>): written outside any part, in a file that sits in the world's top folder, so that what it declares is the world's own (<a href="parts.html#adding">Parts: a file that adds to a part</a>). It is a <code>fraction</code>, ranged 0 to 1 by <code>within: 0 ..= 1</code>, starting at 0, and a <code>var</code> because rules change it. It belongs to the world and not to the lanterns because more than lanterns follow it: the five lit windows of the cottage glow from the same level. <code>lampColor</code> and <code>glassColor</code> are <code>let</code>s, fixed: named colors the glows and the inner light use (<a href="values.html#colors">Values: colors</a>). <code>dayLength</code> is a world setting: a day of world time lasts 24 minutes of the scene's, so the world clock runs 60 times as fast (<a href="values.html#day-length">Values: the day length</a>).</p>
+      <p>Two <a href="events.html">events</a> and one start act move it:</p>
+      <ul>
+        <li><code>on(dusk, ...)</code> and <code>on(dawn, ...)</code> answer messages the world's day clock delivers (<a href="events.html">Events: triggers</a>). Each starts a <code>transition</code> <a href="animators.html">animator</a>: built as a value, then <code>start</code>ed (<a href="actions.html">Actions</a>). It moves the level in a straight line (<code>ease: linear</code>) from wherever it is (<code>from: current</code>) to 1 or 0 over <code>world(15 min)</code>, a quarter of an hour of the world's day: 15 seconds of the scene's clock on a 24-minute day, and still a quarter of the evening's hour if the day length changes (<a href="values.html#time">Values: clocks</a>).</li>
+        <li><code>begin: dusk.due</code> starts the fade at the moment dusk was due, which may already be past. A machine that reads the message late, or a visitor who arrives in the middle of the fade, is put that far into it, so every machine shows the same level (<a href="animators.html">Animators: starting in the past</a>). A dawn that comes during a dusk fade takes over from where the level has got to: one value, the newest motion taking over.</li>
+        <li><code>on(created, ...)</code> on the world is a start act (<a href="loading.html">Loading</a>): a world that arrives after dusk or before dawn starts with the lamps fully on, with no fade. The hours are the sky's answers, <code>sky.duskHour</code> and <code>sky.dawnHour</code> (17:28 and 6:31 on 15 October at 45 degrees north), so they are never typed twice (<a href="sky-and-weather.html#dusk-and-dawn">Sky and weather: dusk and dawn</a>). It is in a braced acting block because it calculates (<code>let h</code>) before it acts, and Cone's <code>if ... else</code> chooses between two <code>set</code>s (<a href="blocks.html#acting">Blocks: acting blocks</a>, <a href="control-flow.html#if">Control flow</a>). Had it been part of building the lanterns, a warm start from cached products would have left the lamps dark at night. It runs before the world reads its first <code>dusk</code> or <code>dawn</code>, so a dusk waiting in the first tick fades from the level it set (<a href="loading.html#start-order">Loading: start comes before every message</a>).</li>
+      </ul>
+
+      <h3 id="how-bright-a-bulb-is-at">How bright a bulb is at an hour</h3>
+      <p>The brightness is world data, not code. <code>bulbBrightness</code> is a <code>let</code> of the world holding a <a href="values.html#curves">curve</a>: the eight evening hours and the bulb's radiance at each (3600 nits half an hour before dusk, 2800 at dusk, down to 1.3 at 19:58), blended on a log scale between them (<code>between: logarithmic</code>), so each step of the hour divides the brightness by the same factor, as the exposure multiplies. The curve holds at its ends: 3600 nits before the first hour, 1.3 after the last. Its points carry their unit, so <code>bulbBrightness.at(h)</code> is in nits. A morning hour is read as the evening hour mirrored about noon, where the sun stands at the same height: <code>eveningHour</code>, a two-line <a href="functions.html">function</a>, turns 7:00 into 17:00 and leaves an afternoon hour as it is. Its parameter is <code>h</code>, not <code>hour</code>, because a local may not hide a name its own block reads, and the block's caller reads the vocabulary's <code>hour</code> (<a href="blocks.html">Blocks: local names</a>).</p>
+
+      <h3 id="materials-and-their-glow">The materials and their glow</h3>
+      <p>The five lantern <a href="materials.html">materials</a> are held by a folder at the world's root, <code>materials</code>, by convention, and named by path from every lantern (<code>materials.lanternGlass</code>). Each is a named thing of its own kind, declared <code>material lanternGlass: [shiny(...), ...]</code> (a list: a base material, then its modifiers), with an identity: every bulb, path or wall, is drawn in the one <code>lanternBulb</code>, so one change to its <code>glow</code> reaches all fourteen. Each glowing material says its glow's color and where its strength comes from with one modifier, <code>glowing(color: ..., strength: glow)</code>: the bulb in the lamp's color, the glass and the bronze head in the deeper <code>glassColor</code>, each at the strength its own <code>glow</code> holds (<a href="materials.html#glow">Materials: a glow</a>). The bronze is two materials of one color only because the head's is lit on the interior light's layer too (<code>litByLayers([world, interior])</code>) and the bracket's, naming no layers, is on the built-in <code>world</code> layer alone, as the stakes and the ground are (<a href="lights.html#light-layers">Lights: light layers</a>).</p>
+      <p>Each <code>glow</code> is a <code>calc</code> on its own material, a value worked out again whenever what it reads changes, in dependency order (the glass and the bronze read the bulb's, so the bulb's is worked out first): the bulb glows at the lamp level times the hour's brightness; the glass at 0.09 of the bulb, so the interior reads amber; the bronze at 0.0015, "a faint warm lift, not a light". They follow the clock through <code>now(world)</code>: between 18:00 and 20:00 the bulbs dim from about 800 to 1.3 nits with no animator running, only a formula.</p>
+
+      <h3 id="head-a-model-with-own-and">The head: a model with own and common values</h3>
+      <p><code>lanternHead</code> is written with the word <code>model</code>, so it is only a <a href="models.html">model</a>, not itself in the world. It is a model of its own because both kinds of lantern share it and differ in their mounts. Its <a href="fields.html">declared values</a>:</p>
+      <ul>
+        <li><code>base</code>, <code>glassFoot</code>, <code>glassTop</code>, <code>eave</code> and <code>top</code> are the head's measurements at size 1: <code>let</code>s, fixed, and <code>common: true</code>, so the head's shapes read them by name and nothing passes them (<a href="construction.html#shape-is-a-function">Construction: what a shape reads</a>). Each is written once; the roof's eaves sit 8 mm over <code>glassTop</code>, the stake's top 4 mm over <code>base</code>.</li>
+        <li><code>size</code>, <code>panel</code>, <code>panelIn</code> and <code>hangsAt</code> are own <code>let</code>s: each copy has its own value, given when it is made. They feed <a href="construction.html">construction</a>, so they never force a rebuild, and the twelve path lanterns, all passing size 1 to the same shapes, share one build of each.</li>
+        <li><code>nearGain</code> is a <code>let</code> and <code>common: true</code>: a named number, 1.45, used three times, as the top of <code>gain</code>'s <code>within:</code> range, as the chase's goal and in its speed (<a href="fields.html#named-numbers">Fields: named numbers</a>).</li>
+        <li><code>gain</code> is an own <code>var</code>: every lantern brightens alone.</li>
+        <li><code>cdPerNit</code> is <code>common: true</code>: one value, held by the model, read by every copy: 0.45 candela of light for each nit of the bulb's glow. Its type is a unit, <code>candelaPerNit</code>, ranged 0 to 2 by <code>within:</code> (<a href="values.html#unit-types">Values: a unit as a type</a>).</li>
+      </ul>
+      <p>The shapes are <a href="construction.html">construction pipelines</a>, each a function whose result is a shape, <code>fn name(...) shape { ... }</code>, written inside the head, a function of the head's <code>size</code> that reads the head's measurements by name, and called by the parts that draw them; every name in them is a tool from the <a href="shape-tools.html">Appendix: shape tools</a> or one of the head's declared values.<code>tracery</code> is the plinth, the corner posts and one side's rails, mullions and arch, made of <code>box</code>es and <code>bar</code>s, the arch's eight bars from a closure (<a href="functions.html#closures">Functions: closures</a>); a mullion is 4 mm wide about its place, <code>u + (-0.002 ..= 0.002)</code>, a range shifted by a number (<a href="values.html#ranges">Values: ranges</a>); the side is turned four ways round with <code>turn</code>, and the whole scaled by <code>size</code>. <code>panes</code> is four flat <code>face</code>s, a floor pressed into 4 by 4 small pyramids (each four triangles, <code>face</code> of three points, moved into place) and a ceiling facing down; <code>filament</code> four small boxes; <code>roof</code> a fascia, a hipped roof lofted through three squares, open at both ends (<code>caps: false</code>), since the fascia closes it below (<a href="sculpt.html">Sculpting: the roof by loftAlong</a>), a flat face over its top, 2 mm wider each way than the block, and the top block. Each shape's pieces are gathered into a list, written out (<code>join([a, b, c])</code>) or built with Cone's collection form (<code>List[shape]() &lt;- box(...), each f in 0 ..&lt; 4 yield turn(...)</code>), and <code>join(pieces)</code> gives the joined shape; the shape's last line, <code>scale(join(pieces), by: size)</code> or <code>scale(pieces, by: size)</code>, is its value (<a href="blocks.html#join">Blocks: joining shapes</a>). The floor of pyramids is one loop over sixteen cells, the row <code>floor(n / 4)</code> and the column <code>n % 4</code>. Points mix plain numbers and lengths, <code>(0.054, glassTop - 2 mm, 0.058)</code>: a plain number in a shape is meters (<a href="values.html#units-in-shapes">Values: plain numbers in shapes</a>).</p>
+      <p>The head's <code>panel</code> is a shape, the solar panel on the top block, or <code>None</code> for none, and <code>panelIn</code> the material it is drawn in: each mount passes its own. The path lantern's is two plates with a 2 mm gap, through which the bronze block shows as one pale line, in the stakes' black; the wall lantern's is one plate in the head's bronze. Both are calls of the head's <code>solarPlates</code>, written in the copy's arguments, where a name found nowhere in reach is looked up in what the copy holds (<a href="models.html#copy-arguments-read-inside">Models: a copy's values</a>). The head draws whichever it is given at its own size, <code>scale(p, by: size)</code>. A panel is a part of its own because a shape has one material. Each drawn part names one shape after the colon and one material with the <code>material:</code> option, and its place with <code>at:</code>. The bulb and the plate cast no shadow (<code>castsShadow: false</code>, an option of a drawn part): the bulb is the light, and the tracery's shadow thrown by a point light a few centimeters away was a hard sunburst on the ground.</p>
+      <p>The two <a href="lights.html">lights</a> are written like any other member, with the word <code>light</code>: <code>light</code>, at the filament's middle (0.335 m up at size 1), a deep gold, a source 2 cm in radius, reaching 5 m and casting shadows (<code>castsShadow: true</code>, an argument of the light, <a href="lights.html#shadows">Lights: shadows</a>), on the built-in <code>world</code> layer since it names no other; <code>inner</code>, at the same point in the lamp's own color, reaching 35 cm on the interior layer, which only the head's bronze answers, so the frame reads lit from within without brightening the grass a meter away. Their strength is a formula, <code>intensity: ...</code>, written on the light's own line: the bulb's glow, in nits, times candela per nit, times the gain. Three effects (the evening's schedule, the hour, nearness) meet in one formula the author wrote (<a href="subscriptions.html">Subscriptions: several effects on one value</a>). The glass's and the bulb's <code>tint: gain</code> multiplies this lantern's glass and bulb by the gain, leaving the shared materials untouched; a tint given a number is the gray of that number, so the gain brightens every color alike (<a href="materials.html">Materials: the tint</a>).</p>
+
+      <h3 id="path-lantern-a-copy-that-adds">The path lantern: a copy that adds</h3>
+      <p><code>pathLantern: lanternHead(panel: ..., panelIn: ...)</code> is a copy that gives its head a two-plate black panel and adds three things (<a href="models.html#new-model-is-a-copy-that">Models: a new model from an old</a>): the stake (<code>stake()</code>, a function of the path lantern's own that makes a shape, one <code>lathe</code> call over a five-point outline in 14 steps, its top 4 mm over the head's <code>base</code>, <a href="sculpt.html">Sculpting</a>) with the space round it, a <code>calc</code> named <code>near</code>, and a rule. <code>zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0)</code>, a declaration in the post's braces, is a sensing zone named <code>nearby</code>, registered once with the post: a ball of 4 m round a point 0.2 m up it, in the post's frame, so it moves with the lantern, written with the same <code>sphere</code> a shape would use (<a href="events.html#zones">Events: zones</a>). <code>occupied(post.nearby, by: me)</code> turns the engine's coming-in and going-out into one value a formula can read, true while <i>this machine's visitor</i> is inside; so <code>near</code>, computed for each visitor, is <code>lives: client</code>, and each visitor sees the lantern by them brighten. The chase is the nearness: started when each copy is made and never stopped, it is "a value always following another" (<a href="animators.html">Animators: two kinds of chase</a>). It moves at a steady rate, <code>rate(nearGain - 1, per: 0.4 s)</code> (0.45 per 0.4 s of simulation time, the default clock), towards <code>nearGain</code> (1.45) while that visitor is near and the lamps are lit at all, else towards 1; a visitor who steps in for 0.2 s takes the gain only to about 1.22 before it turns back. <code>toward:</code> is a value block: the engine reads it again each tick and moves the chase's goal.</p>
+      <p>Because the rule is written on a model, it runs once for each copy: twelve chases of twelve gains (<a href="models.html#rules-on-a-model-run-per">Models: rules on a model run per copy</a>).</p>
+
+      <h3 id="twelve-a-loop-that-places-copies">The twelve: a loop that places copies</h3>
+      <p><code>pathLanterns</code> is a folder, with no place of its own, so its children are placed in the world's frame, and hiding it hides all twelve (<a href="generators.html">Generators: a counted loop</a>). The loop is Cone's <code>each</code>, twice: six pairs, and in each pair a side. <code>land.walkway</code> is found by name from the world's root, where <code>land</code> is (<a href="parts.html#lookup">Parts: how a name is found</a>). <code>way.spotAt(way.fromEnd(...), across: side * 1.5 m)</code> asks the walkway, a spine the land lays on its surface (<a href="terrain.html">Terrain</a>), for the point a distance back along it from its end, 1.5 m out to its left (<code>side</code> -1) or its right (1), at right angles to its direction there (<a href="sculpt.html#what-a-spine-answers">Sculpting: what a spine answers</a>). The spot is a point <code>(x, y, z)</code> on the ground, so the lantern is placed <code>at: spot</code> and stands on the land; the walkway's spots read the land's height, so the land is built before the lanterns, though they are not inside it (<a href="loading.html">Loading: order follows dependencies</a>). A part declared in a loop is one of a numbered family, named with an index as a list's element is: <code>lantern[2 * p + k]</code> is read as <code>lantern</code>, and one of them as <code>lantern[0]</code>, pair 0's on the left, nearest the steps, or <code>lantern[11]</code>, pair 5's on the right, 15.8 m out. A copy states nothing but its place, so every other change to the model reaches all twelve. Its parts are <code>pathLanterns.lantern[11].glass</code> and so on (<a href="parts.html">Parts: paths</a>).</p>
+
+      <h3 id="wall-lantern-a-copy-that-changes">The wall lantern: a copy that changes</h3>
+      <p><code>wallLantern: lanternHead(...)</code> gives the head's own values new values (size 0.7; a panel of one plate, drawn in the head's bronze, <code>panelIn</code>'s default; the head hung 0.17 m out and below the bracket's top by the head's own height at 0.7 and 4 mm more, <code>-(top * 0.7) - 4 mm</code>, 0.327 m) and adds the bracket, a shape function of its own, drawn full size beside the head built at 0.7 (<a href="construction.html#two-kinds-of-scale">Construction: two kinds of scale</a>). It has no zone and no chase, so its gain stays 1. It also gives the common <code>cdPerNit</code> a value of its own, 1.2: the wall lanterns throw a stronger light from under the porch roof. A copy that sets a common value starts a family of its own: 1.2 is the one value of <code>wallLantern</code> and its two copies, and the path lanterns keep their 0.45 (<a href="models.html#copy-sets-common">Models: a copy that sets a common field</a>). The two copies hang on the cottage's porch, in the porch's frame. They are written in a file of their own whose lines declare them by a path, <code>part cottage.porch.wallLantern1: wallLantern, at: (-0.7, 2.4, 0)</code>, under the porch, which the cottage's text declares once (<a href="parts.html#adding">Parts: a file that adds to a part</a>).</p>
+
+      <h3 id="where-it-all-runs">Where it all runs</h3>
+      <p>Only one line of the listing says which machine works something out (<a href="distribution.html">Distribution</a>). The glows and the light strengths are formulas of the clock and one start moment, so every machine works them out for itself. The gain is a chase, a value that remembers where it has got to, driven by <code>near</code>, and <code>near</code> is <code>client</code>: each visitor's machine works out its own visitor's nearness, its own chases and its own tints, and sends nothing. Had the lantern read <code>occupied(post.nearby)</code> instead, true while anyone is near, everyone would see a lantern brighten whoever stood by it (<a href="lights.html#whose-nearness">Lights: whose nearness</a>).</p>
+
+      <p><a href="shape-tools.html">&larr; Appendix: shape tools</a> | <a href="index.html">Contents</a> | <a href="ex-balloon.html">The balloon ride &rarr;</a></p>
+    </div>
+  </body>
+</html>

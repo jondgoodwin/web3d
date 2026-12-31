@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Images - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Images</div>
+    </div>
+    <div class="text">
+      <p>A world is not only 3-D. It has panels drawn over the picture (a status panel, a map), surfaces in the world that show pictures (a mirror, a screen, a sign), words that appear when someone speaks, and materials painted from pictures. ConeScript gives all of these one type, the <b>image</b>, and this page defines it: what an image is, where images come from, what a pixel carries, and how images are laid over one another (compositing). The next two pages build on it: <a href="layouts.html">Layouts</a> is the vocabulary for describing 2-D content, and <a href="overlays.html">Overlays, HUDs and speech</a> is what a world draws over its visitors' pictures.</p>
+
+      <h2 id="what-an-image-is">What an image is</h2>
+
+      <p>An image is a rectangle of pixels: a width, a height, and at each pixel a few numbers. It is a value, like a number or a color. Everything 2-D in a world is an image or becomes one:</p>
+      <ul>
+        <li>the picture a camera makes of the world (each visitor's view is one);</li>
+        <li>the picture in a mirror, a portal, a security-camera screen or a far-seeing stone;</li>
+        <li>a status panel, a map, a dialogue, a speech bubble, once laid out;</li>
+        <li>the pattern painted onto a material (see <a href="textures.html">Textures</a>);</li>
+        <li>the shadow a light casts, which an engine keeps as an image of depth seen from the light.</li>
+      </ul>
+
+      <p>Three sentences hold the whole idea:</p>
+      <ol>
+        <li><b>Rendering a view gives an image.</b> A camera looking at the world produces a picture.</li>
+        <li><b>Laying out 2-D content gives an image.</b> Boxes, words and shapes, once placed, produce a picture.</li>
+        <li><b>Compositing images gives an image.</b> Laying one picture over another, in an order, with a rule for how their pixels mix, produces a picture.</li>
+      </ol>
+
+      <p>So a HUD (heads-up display: the panels drawn over a visitor's picture) is not a special kind of part. It is a 2-D layout rendered into an image and composited over the camera's image. The same layout could as well be put on a sign, a mirror, a wrist or a screen in the world: the layout does not know or care where its image ends up.</p>
+
+      <p><b>Terms used on this page.</b> A <i>texture</i> is an image held on the graphics card where shaders can read it. A <i>render target</i> is a texture the graphics card draws into; engines call drawing a camera into one "render to texture". <i>Compositing</i> is combining images by laying them over each other. A <i>pass</i> is one sweep of the graphics card over an image (drawing the scene, blurring it, mapping its brightness). <i>Tone mapping</i> is the pass that turns the picture's light, which may be far brighter than a screen can show, into the colors a screen can show; before it the picture is in <i>light</i> values, after it in <i>display</i> colors.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="type">The type</h3>
+      <p><code>image</code> is a value type. A <code>let</code>, <code>var</code> or <code>calc</code> may hold one, a function may return one, and a <code>calc</code> may define one from a source:</p>
+<pre>part lookingGlass,
+  at: (...)                                       // a wall mirror
+{
+  part pane {
+    calc picture: image = ...;                    // what the glass shows: made by a source, below
+  }
+}
+</pre>
+
+      <h3 id="sources">Sources</h3>
+      <p>A source makes an image from inputs, and makes a fresh one whenever an input changes. Wiring a source to the place its image is used is a subscription (<a href="subscriptions.html">Subscriptions</a>): the image is defined by the source and is never <code>set</code>.</p>
+
+      <table>
+        <tr><th>Source</th><th>Makes an image from</th><th>Example</th></tr>
+        <tr><td><code>render(camera: c, skip: [...])</code></td><td>a camera's view of the world, leaving out the listed parts</td><td>the looking-glass's reflection; a portal's far side; a security camera</td></tr>
+        <tr><td><code>layout(...)</code></td><td>a description of boxes, text, pictures and shapes (<a href="layouts.html">Layouts</a>)</td><td>the HUD; a notice board; a dialogue</td></tr>
+        <tr><td><code>paintedOnce(recipe, texel: d)</code></td><td>a recipe run once, at a resolution of <code>d</code> per pixel</td><td>a top-down map</td></tr>
+        <tr><td><code>composite(base, over: [...], ...)</code></td><td>other images laid over a base</td><td>a visitor's finished picture</td></tr>
+        <tr><td>another named thing's image</td><td>the image itself, shared</td><td><code>gateCamera.picture</code> on a screen</td></tr>
+      </table>
+
+<pre>part lookingGlass,
+  at: (...)
+{
+  part pane,
+    look: screenMapped(picture)                   // shown where each pixel of the glass falls on screen
+  {
+    calc picture: image =                         // a camera: the viewer's own, reflected about the glass,
+      render(camera: reflected(viewingCamera, about: pane), skip: [pane]);   // drawn without the glass itself
+  }
+}
+
+part gatehouse.screen,
+  at: (...)                                       // illustration
+{
+  calc picture: image = gateCamera.picture;       // any image may feed any surface
+}
+
+folder hud {
+  let map: image = paintedOnce(topDown(land, walkway, brook, vegetation), texel: 2 m);
+}
+
+part noticeBoard,
+  at: (...)                                       // illustration
+{
+  part board {
+    calc picture: image =
+      layout(text("Lanterns lit at dusk", size: 6 cm, style: styles.parchment));
+  }
+}
+</pre>
+
+      <p><code>viewingCamera</code> names the camera drawing the picture that is being made, not the visitor's body. That distinction matters as soon as one picture is seen inside another (below, "Per camera").</p>
+
+      <h3 id="compositing">Compositing</h3>
+<pre>composite(viewingCamera.picture,                  // the base: what the camera sees
+  over: [layer(hurtEdge.picture, blend: add),     // a world's own layer
+         layer(hud.picture)],                     // blend defaults to over
+  order: [world, hud, browser]);                  // the browser's own controls are always last
+</pre>
+      <p><code>layer(image, blend: b, opacity: k)</code> is one image in a composite. Blends are <code>over</code> (the upper image's pixels cover the lower ones by their transparency), <code>add</code> (the upper image's light is added, as a glow is) and <code>multiply</code> (the lower image is darkened or tinted by the upper). <code>browser</code> in an order stands for the browser's own controls and may appear only last; a world that leaves it out has it put last anyway.</p>
+
+      <h3 id="effects-on-an-image">Effects on an image</h3>
+      <p>2-D effects are functions from an image to an image: decals, ambient occlusion, fog, depth of field, temporal anti-aliasing, auto-exposure, bloom, tone mapping, color grading, a vignette and film grain. Written as functions:</p>
+<pre>// each sits on its owner, the part named in the comment
+picture: vignette(viewingCamera.picture, amount: 0.3, radius: 0.45, softness: 0.9);   // on edge; illustration
+picture: graded(viewingCamera.picture, lift: (0, 0, 0.02), gain: (1, 0.95, 0.9), saturation: 0.9);   // on duskLook; illustration
+</pre>
+      <p>Bloom (bright light spilling into a soft glow), anti-aliasing (smoothing stair-stepped edges) and tone mapping are themselves image passes: a world's glow and smooth edges are images made from images, before any HUD is laid over them.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="image-is-a-value-a-source">An image is a value; a source keeps it live</h3>
+      <p>An image held in a <code>let</code>, <code>var</code> or <code>calc</code> is a value like any other: it may be stored, passed to a function, put on a material. A <i>live</i> image (the HUD, a mirror, the minimap, a security-camera screen) is one whose definition is a source with inputs that change. The engine makes a fresh image when an input changes, as a spreadsheet recalculates a cell (<a href="subscriptions.html">Subscriptions</a>). A mirror's inputs include the viewer's camera, so the mirror's image changes as the viewer moves; a map painted once has no changing inputs and is made once.</p>
+      <p>Because a source is a value definition, it follows the rules of value blocks (<a href="blocks.html">Blocks</a>): making an image may not act on the world. A layout may describe a button; pressing the button is an event, and the action it performs runs in a handler, not in the layout.</p>
+
+      <h3 id="keep-the-description-until-the-last">Keep the description until the last moment</h3>
+      <p>A layout or a piece of text is kept as a description (these words, this font, this size, this color) and turned into pixels only at the size it ends up on the screen. Walk up to a sign and its words stay sharp, because they are made again at the larger size, not stretched. This is the procedural bet applied to 2-D: send the recipe, make the pixels where they are needed. It also keeps a world small to download.</p>
+      <p>This applies in two places:</p>
+      <ul>
+        <li><b>Text.</b> Each letter is kept as a multi-channel signed distance field (MSDF): instead of pixels, each texel holds distances to the letter's edges, from which an edge can be drawn one screen pixel wide at any size and angle.</li>
+        <li><b>Pictures on surfaces.</b> A mirror's picture is drawn only for the part of the screen the glass covers, from a camera cut to that rectangle, into a texture just big enough to hold it at the frame's own sharpness. A glass that covers only a few pixels of the screen need not get a new picture and may show the last it held.</li>
+      </ul>
+      <p>The resolution of a live image is therefore not something content states: the engine chooses it from where the image ends up. What content may say instead is an open question (below).</p>
+
+      <h3 id="channels-what-a-pixel-carries">Channels: what a pixel carries</h3>
+      <table>
+        <tr><th>Channel</th><th>What it is for</th><th>Example</th></tr>
+        <tr><td>color</td><td>what the pixel shows</td><td>every image</td></tr>
+        <tr><td>transparency (alpha)</td><td>how much of what lies under it shows through: a panel of dark glass over the picture</td><td>a HUD's panels: dark glass</td></tr>
+        <tr><td>depth</td><td>how far each pixel is from the camera, so that a 2-D image composited with a 3-D picture can be hidden by what stands in front of it: words above a guard but behind a pillar</td><td>a view's picture keeps a depth texture beside its color; world text is tested against the scene's depth without writing it</td></tr>
+        <tr><td>perhaps more</td><td>the way a surface faces (normals), which part a pixel belongs to (ids, which the pointer could use)</td><td>not designed</td></tr>
+      </table>
+      <p>Color itself comes in two kinds. Before tone mapping an image holds <i>light</i>, which may exceed what a screen shows (so that light brighter than 1 survives to bloom). After tone mapping it holds <i>display</i> colors. A HUD is laid over the picture after tone mapping, so that its colors come out exactly as written. It follows that a layout composited over the picture is in display colors, while the same layout on a sign in the world is an image the sign's material reads, and is lit by the world's light like any surface.</p>
+
+      <h3 id="per-camera">Per camera</h3>
+      <p>A mirror's picture depends on the camera looking at the mirror, so it is made once per camera that sees the glass, not once per visitor: each visitor sees their own reflection. A camera is not always a visitor's eye. Looking through a far-seeing stone, or at a security screen, the picture inside is drawn by another camera, and anything placed round "the viewer" in that picture (rain round the eye, the sky) is placed round <i>that</i> camera (<a href="cameras.html">Cameras and views</a>). In practice:</p>
+      <ul>
+        <li>A picture inside a picture is drawn after the picture it shows, and only to a chosen depth: by default one view inside another. A view deeper than that is not drawn and shows what it last held, one frame behind.</li>
+        <li>A surface is on its own drawing layer, which no picture draws, so it is left out of its own picture, and a portal seen through a portal shows what is behind it rather than a second picture.</li>
+        <li>A picture is drawn only for a surface in front of the viewer and inside what the camera can see; a surface nobody sees costs nothing.</li>
+      </ul>
+
+      <h3 id="compositing-is-the-worlds-within-what">Compositing is the world's, within what the browser keeps</h3>
+      <p>Which images are laid over which, in what order, blended how, and with which 2-D effects, is under the world's control. The browser keeps one thing for itself: its own controls are composited last and cannot be hidden or covered. A world that could hide the browser's controls could pretend to be the browser, and a visitor must always be able to leave, mute or block. That is the line between the world's composition and the browser's (<a href="overlays.html">Overlays</a>, "Who owns which overlay").</p>
+
+      <h3 id="pointer-travels-back-through-the-composition">The pointer travels back through the composition</h3>
+      <p>Because a visitor's picture is a composition, a click lands on a pixel of the result, and the engine must work out which input image, and which pixel of it, that pixel came from. A click on an overlay maps to the layout element under it. A click on a sign in the world follows the ray from the eye to the sign's surface, then to the point in the sign's image, then to the element there. So every compositing step must be invertible: given a pixel of the result, which pixel of which input made it. This has to be designed in from the start. <a href="overlays.html">Overlays</a> sets out the routing.</p>
+
+      <h3 id="what-an-image-cannot-do">What an image cannot do</h3>
+      <ul>
+        <li>It cannot act. An image is a value; making one never sets, starts, spawns, sends, says or plays.</li>
+        <li>A world cannot reach the browser's own controls through compositing: they are not an image the world can read, cover or reorder.</li>
+        <li>A world names sources and effects from the browser's vocabulary; it does not write graphics-card code (<a href="packages.html">Packages</a>).</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="layouts.html">Layouts</a>: the <code>layout(...)</code> source and its vocabulary.</li>
+        <li><a href="overlays.html">Overlays, HUDs and speech</a>: images composited over each visitor's picture; the pointer.</li>
+        <li><a href="cameras.html">Cameras and views</a>: cameras as sources, mirrors, portals, far-seeing.</li>
+        <li><a href="materials.html">Materials</a> and <a href="textures.html">Textures</a>: materials that read images.</li>
+        <li><a href="subscriptions.html">Subscriptions</a>: how a live image follows its inputs.</li>
+        <li><a href="distribution.html">Distribution</a>: images are made on each visitor's machine; only acts cross the network.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Per camera or per visitor.</b> A mirror's picture is made once per camera that sees the glass; a speech plate is in each visitor's picture. The language needs a way to say which, the same question as rain round each camera.</li>
+        <li><b>The resolution of a live image.</b> A far mirror needs few pixels, and a glass only a few pixels across needs no new picture. Whether content may state a resolution, or only a quality it requires, follows from the rule that content states requirements, not mechanisms; not settled.</li>
+        <li><b>Which channels.</b> Color, transparency and depth are needed; whether images also carry normals or part ids (for the pointer) is open.</li>
+        <li><b>Depth in overlays.</b> How a 2-D image composited over a 3-D picture is placed in depth (one depth for the whole image, or a depth per pixel) is not designed.</li>
+      </ol>
+
+      <p><a href="cameras.html">&larr; Cameras and views</a> | <a href="index.html">Contents</a> | <a href="layouts.html">Layouts &rarr;</a></p>
+    </div>
+  </body>
+</html>

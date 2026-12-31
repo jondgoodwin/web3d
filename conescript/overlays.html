@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Overlays, HUDs and Speech - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Overlays, HUDs and Speech</div>
+    </div>
+    <div class="text">
+      <p>An <b>overlay</b> is anything drawn over a visitor's picture of the world: a status panel, a map, a row of action slots, a dialogue with a guard, the words above someone who has just spoken, a red glow at the screen's edge when the visitor is hurt. In ConeScript an overlay is not a kind of part. It is a layout (<a href="layouts.html">Layouts</a>) made into an image and composited over the camera's image (<a href="images.html">Images</a>), in each visitor's own picture. This page covers the overlays a world draws, how speech appears, who owns which overlay (the world or the browser), what the visitor's own preferences change, and how a press of the pointer finds its way back through the layers to the thing pressed.</p>
+
+      <p><b>Terms used on this page.</b> A <i>HUD</i> (heads-up display) is the set of panels that stay over the picture while the visitor plays. A <i>dialogue</i> here is a panel that asks the visitor something and waits for an answer. <i>Modal</i>: while such a panel is up, it takes every press and key, and nothing behind it answers. A <i>scrim</i> is the darkened backdrop laid over the whole picture behind a modal panel. A <i>plate</i> is a small panel with a name or words on it, placed over a point in the world.</p>
+
+      <h2 id="four-kinds-of-interface">Four kinds of interface</h2>
+      <p>What a game shows its player can be sorted by two questions: is it placed in the world's space, and is it part of the world's story (something the characters themselves could see)? The answers give four kinds, and a world uses all of them:</p>
+      <table>
+        <tr><th>Kind</th><th>In the world's space</th><th>In the story</th><th>Illustrations</th></tr>
+        <tr><td><b>Diegetic</b></td><td>yes</td><td>yes</td><td>a mirror, a notice board; a ship's terminal; a watch on the wrist</td></tr>
+        <tr><td><b>Spatial</b></td><td>yes</td><td>no</td><td>a name plate over a head; a marker over a quest-giver; a path drawn on the ground to a goal</td></tr>
+        <tr><td><b>Non-diegetic</b></td><td>no</td><td>no</td><td>a status panel, a minimap, a hotbar; an inventory window; a quest log</td></tr>
+        <tr><td><b>Meta</b></td><td>no</td><td>yes</td><td>a red glow at the edges of the picture when hurt; frost creeping in from the corners when cold</td></tr>
+      </table>
+      <p>The language does not need four mechanisms for these. A diegetic interface is a layout or a camera's image on a surface in the world (<a href="images.html">Images</a>, <a href="layouts.html">Layouts</a>). The other three are overlays: a spatial one is placed over a point in the world, a non-diegetic one is anchored to the screen, and a meta one is an image composited over the whole picture whose strength follows the visitor's state.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>An overlay is a <code>folder</code> holding a layout's image, and the composite that lays it over the picture:</p>
+<pre>folder hud {
+  calc picture: image = layout(...);              // the layout: see below
+}
+composite(viewingCamera.picture,
+  over: [layer(hurtEdge.picture, blend: add), layer(hud.picture), layer(talk.picture)],
+  order: [world, hud, browser]);                  // the browser's own controls always last
+</pre>
+      <p>A plate over a point in the world is an <code>overlay(layout, above: part, ...)</code> element (<a href="layouts.html">Layouts</a>, "Placing a layout over a 3-D anchor"). An overlay shown for a while in answer to an event is the action <code>show(element, for: d)</code>: it is shown in each visitor's picture from that moment for the duration <code>d</code>, then removed. Within a layout, <code>you</code> names the body the visitor drives, whose picture this is, and <code>viewingCamera</code> the camera drawing the picture.</p>
+
+      <h2 id="example-hud">An example HUD</h2>
+
+      <h3 id="what-it-shows">What it shows</h3>
+      <p>A HUD for a small world might hold a status panel (the hour and weather, the frame time, whether the visitor is playing alone, the keys worth pressing now), a minimap with a place panel under it, a hotbar of action slots, and a name plate over each other body's head. All its panels share one look, a dark glass. Written as a world's overlay, with example numbers:</p>
+<pre>folder hud {
+  var shown: bool = true,
+    lives: client;                                          // a toggle hides it
+  let map: image = paintedOnce(topDown(land, walkway, brook, vegetation), texel: 2 m);
+  calc picture: image = layout(anchored(List[element]() &lt;-
+    column([
+        text(clockText(now(world), weather.state)),                        // "12:00   fair"
+        text(frameText(frameTime)),                                         // "6.4 ms   156 fps"
+        text(if connected { "connected   " &lt;- msText(roundTrip) } else { "single player" }),
+        text(keyHints(you), visible: keyHints(you) != "")],                // "S   sit", "H   hail"
+      style: styles.hudGlass, gap: 3 px, visible: shown,
+      anchor: (0, 0), pivot: (0, 0), offset: (14 px, 14 px), size: (172 px, auto)),
+    minimap(map, size: 176 px, visible: shown,
+            anchor: (1, 0), pivot: (1, 0), offset: (-14 px, 14 px),
+            center: onMap(you.place), zoom: 6,
+            markers: List[marker]() &lt;-
+              each b in others(you) yield marker(onMap(b.place), rgba(232, 80, 60, 255), 8 px),
+              marker(onMap(ahead(you, 16 m)), rgba(255, 216, 74, 255), 4 px),
+              marker(onMap(you.place), rgba(255, 255, 255, 255), 9 px)),
+    box([text(placeText(you.place))],                                       // "x 12   z -40"
+        style: styles.hudGlass, padding: (8 px, 3 px), visible: shown,
+        anchor: (1, 0), pivot: (1, 0), offset: (-14 px, 196 px)),
+    hotbar([slot(does: paint, key: F1, icon: icons.splat),
+            slot(does: zap,   key: F2, icon: icons.bolt),
+            slot(does: jig,   key: F3, icon: icons.dancer),
+            slot(), slot(), slot(), slot(), slot()],
+           anchor: (0.5, 1), pivot: (0.5, 1), offset: (0 px, -16 px), visible: shown),
+    each b in others(you) yield                                              // the name plates
+      overlay(box([text(b.name)], style: styles.hudGlass, padding: (6 px, 2 px)),
+              above: b, by: b.height + 0.45 m, pivot: (0.5, 1), within: 80 m,
+              whenBlocked: fade(real(0.17 s)), visible: shown)));
+}
+on(action(toggleHud, by: you), set(hud.shown, !hud.shown));                  // illustration: the action's name
+</pre>
+      <p>Each line of it is a subscription: the clock text follows world time, the markers follow the bodies, and the layout is laid out again only where something changed (<a href="layouts.html">Layouts</a>). The <code>key:</code> on each slot is a suggestion; the visitor's own bindings win (<a href="visitors.html">Visitors</a>).</p>
+
+      <h2 id="dialogues">Dialogues</h2>
+
+      <h3 id="example-dialogue">An example dialogue</h3>
+      <p>A dialogue with a guard is a modal panel over the picture: the whole picture is darkened behind it by a scrim, and in the middle a panel holds the guard's name, a few lines of words, one button for each question the visitor may ask, and a "Walk away" button. Once a question is chosen the buttons go dim; when the reply comes, it is shown in the words.</p>
+<pre>folder talk {
+  var guard: ?guard = None,
+    lives: client;                                          // typed by its model, not a bare body
+  var words: text = "",
+    lives: client;
+  calc picture: image = layout(
+    box([column(List[element]() &lt;-
+            text(guardName(guard), style: styles.title),
+            text(words, wrap: 364 px, lines: 4),                    // a label that wraps (to be built: layouts.html)
+            each q in [1, 2, 3, 4] yield
+              button(questionText(q), key: q, does: ask(q, to: guard), enabled: offered(ask, to: you)),
+            button("Walk away", style: styles.close, does: walkAway),    // illustration: the action's name
+          style: styles.dialog, gap: 8 px, padding: 18 px, size: (400 px, 392 px),
+          anchor: (0.5, 0.5), pivot: (0.5, 0.5))],
+        style: styles.scrim, anchor: (0, 0, 1, 1), modal: true, visible: guard != None));
+  on(spoke(g, line, to: you), {
+    if g == guard { set(words, "The guard says: \"" &lt;- line &lt;- "\"  Now choose a door."); }
+  });
+}
+</pre>
+      <p>The browser's own Escape closes any world panel, whatever the world has drawn, so content offers its own "Walk away" button beside it, as this dialogue does.</p>
+      <p>The buttons perform the visitor's action <code>ask</code>, carrying the question; the hall's rule on <code>ask</code> answers with <code>say</code> (<a href="events.html">Events</a>, <a href="text.html">Text and structured text</a>). Whether a question can be asked is the action's availability, so the buttons dim themselves when it is no longer offered.</p>
+      <p>A panel such as "Play with others" (a name, a line to the world's owner, and a request to be let in) is the browser's, not the world's (below, "Who owns which overlay").</p>
+
+      <h2 id="speech">Speech</h2>
+
+      <h3 id="speech-is-an-act-how-it">Speech is an act; how it appears is the world's</h3>
+      <p>A speaker (a guard, a door, a radio, a player, a narrator) works out its words as a pure value, then performs the act <code>say(speaker, words, to: v)</code> at a moment. It puts the words nowhere. The world has a rule that answers every speech act and shows it as its designer chose: a bubble above the speaker, a subtitle, the words spoken aloud, a line in a chat log, several at once, or nothing out of earshot or through a wall. Only the act crosses the network; each visitor's machine shows it, and the visitor's own preferences (captions, translation) may apply on top.</p>
+      <p>The separation means one world shows speech as bubbles and another as subtitles, a door or a radio speaks by the same act as a guard, and a visitor who needs captions gets them in every world.</p>
+
+      <h3 id="how-you-write-it-2">How you write it</h3>
+      <p>A guard's act, and the world's rule that shows every speech act (the numbers are example numbers):</p>
+<pre>on(action(ask, q, to: g, by: v), say(g, answer(g, q), to: v));      // the guard's act
+                                                                     // the world's rule for every speech act,
+                                                                     // written at the top of the world's text (the root)
+on(spoke(speaker, words, to: v), {
+  show(overlay(box([text(titleOf(speaker) &lt;- ": " &lt;- words)],         // "Guard: ..."
+                   style: styles.hudGlass, padding: (6 px, 2 px)),
+               above: speaker, by: speaker.height + 0.45 m,
+               pivot: (0.5, 1), within: 18 m,
+               whenBlocked: fade(real(0.17 s)),
+               inPlaceOf: namePlate(speaker)),
+       for: 6 s);
+  play(audiomixer.voice(pitch: if speaker == westGuard { 118 Hz } else { 98 Hz }),
+       at: speaker, up: 0.9 * speaker.height);
+});
+</pre>
+      <p>Here the words stay over the speaker's head even with the HUD hidden, and the addressee also gets the line in the dialogue panel (above).</p>
+
+      <h3 id="what-it-means">What it means</h3>
+      <ul>
+        <li><b>The act runs where the speaker's logic runs</b> (an answer that reads a server-only field runs on the server). The rule on <code>spoke</code> runs on each visitor's machine, once per visitor, and decides what that visitor sees and hears (<a href="distribution.html">Distribution</a>).</li>
+        <li><b>Earshot is measured from the camera</b> drawing the picture: the rule compares the plate's point with the eye. A line spoken further off leaves the plate showing the speaker's name.</li>
+        <li><b>A bubble is in each visitor's picture,</b> not in the world: it is not in a mirror's reflection, which is drawn before the overlays are laid over the picture. Words placed in the world instead (a spatial label) would be.</li>
+        <li><b>The act carries the words.</b> The speaker computes the words and the act carries them. The engine may still compress lines on the wire, which content never sees.</li>
+        <li><b><code>to: v</code> names the addressee, not the audience.</b> Everyone near sees the plate, because the act goes to every visitor's machine; the addressee's panel takes the line, because the panel's rule acts only for its own visitor (<code>on(spoke(g, line, to: you), ...)</code> above). <code>say(..., voice: 118 Hz)</code> overrides the speaker's voice for one line.</li>
+      </ul>
+
+      <h3 id="speech-bubbles-over-the-3-d">Speech bubbles over the 3-D world</h3>
+      <p>A bubble is a layout placed over the speaker (<a href="layouts.html">Layouts</a>, "Placing a layout over a 3-D anchor"). A bubble may:</p>
+      <ul>
+        <li>be placed over a point 0.45 m above the head, its bottom middle on the point;</li>
+        <li>be drawn only when the point is in front of the eye and on the screen, and otherwise hidden;</li>
+        <li>fade out over about 0.17 s when a ray from the eye to the point meets something solid, and back in when it clears.</li>
+      </ul>
+      <p>Not yet supported: holding a bubble inside the screen's edge when the speaker is off it; hiding it pixel by pixel by what stands in front (half a bubble behind a pillar's edge; depth in overlays, <a href="images.html">Images</a>); keeping several bubbles apart so they do not cover each other.</p>
+
+      <h2 id="meta-effects-driven-by-state">Meta effects driven by state</h2>
+      <p>A meta effect is an image over the whole picture whose strength follows the visitor's state: a red glow at the edges when hurt, the picture graying as health falls, frost at the corners in the cold. It is an overlay like any other, with a subscription or an animator on its strength:</p>
+<pre>folder hurtEdge {                                    // illustration
+  var strength: fraction = 0,
+    within: 0 ..= 1,
+    lives: client;
+  calc picture: image = layout(anchored([
+    box([], anchor: (0, 0, 0, 1), size: (48 px, auto),
+        fill: linear((0 px, 0 px), rgba(200, 0, 0, 160 * strength), (48 px, 0 px), rgba(200, 0, 0, 0))),
+    box([], anchor: (1, 0, 1, 1), pivot: (1, 0), size: (48 px, auto),
+        fill: linear((48 px, 0 px), rgba(200, 0, 0, 160 * strength), (0 px, 0 px), rgba(200, 0, 0, 0)))]));
+                                                     // and the top and bottom edges likewise
+  on(hardLanding(b, speed: s, cost: c), {            // the engine's hard-landing trigger
+    if b == you {
+      set(strength, min(1, c * 4));
+      start(transition(strength, to: 0, over: real(0.8 s)));
+    }
+  });
+}
+</pre>
+      <p>The fade counts real time: it is about the person, not the world, which is what real time is for (<a href="values.html">Values</a>, clocks). Not yet available: a glow that falls off round the picture's middle (a radial gradient), since <code>vector2d</code> paints only solid colors and straight-line gradients; the render package's vignette only darkens the corners, with no color; and gradient fills on boxes come from <code>vector2d</code>, which <code>uilayout</code> does not draw with (<a href="layouts.html">Layouts</a>).</p>
+
+      <h2 id="who-owns-which-overlay">Who owns which overlay</h2>
+      <table>
+        <tr><th>What</th><th>Whose</th><th>What the other may do</th></tr>
+        <tr><td>The browser's own controls: "Play with others" (F9, J), the window's Escape and F11; the reserved actions: leave, portal home, menu, mute, block</td><td>the browser</td><td>The world cannot hide, cover, reorder, restyle or intercept them, and never receives the reserved actions; they are composited last.</td></tr>
+        <tr><td>The browser's generic action menu, offering every action now available, by name or the world's label (the main way to act on a tablet with no keyboard)</td><td>the browser</td><td>The world gives the labels and the availability.</td></tr>
+        <tr><td>The HUD, dialogues, bubbles, meta effects, everything else drawn over the picture</td><td>the world</td><td>The browser composites them in the world's order, below its own controls.</td></tr>
+        <tr><td>Captions, translation and other preferences of the visitor</td><td>the visitor, applied by the browser</td><td>They apply on top of the world's manifestation.</td></tr>
+      </table>
+      <p>The reason for the line: a world that could hide or imitate the browser's controls could pretend to be the browser, and a visitor must always be able to leave, mute or block, whatever a world draws. That is also why the browser's controls keep the browser's style, untouched by a world's theme.</p>
+
+      <h2 id="visitors-preferences">The visitor's preferences</h2>
+      <p>Because only the act of speaking crosses the network and each visitor's machine manifests it, a visitor's own preferences can apply in every world without the world's help:</p>
+      <ul>
+        <li><b>Captions:</b> speech that a world shows only as a voice can also be shown as words for a visitor who needs them.</li>
+        <li><b>Translation:</b> the words of an act can be put into the visitor's language on the visitor's machine. A line kept as a number with its words in a table is the easiest to translate.</li>
+      </ul>
+      <p>The same holds for any overlay built from acts and values rather than from pixels: the description reaches the visitor's machine, so it can be adapted there.</p>
+
+      <h2 id="pointer-routing">Pointer routing</h2>
+
+      <h3 id="what-it-is">What it is</h3>
+      <p>A visitor's picture is a composition of layers: the browser's controls, the world's overlays, and under them the camera's picture of the world, in which surfaces may show further images. A press of the pointer lands on one pixel of the finished picture. Routing it means working back through the composition to the element that drew that pixel: overlays, not only the 3-D world, receive the pointer, and so do surfaces in the world that show layouts.</p>
+
+      <h3 id="what-it-means-2">What it means</h3>
+      <p>Working back follows from the composition itself: the pointer is offered to the layers in the reverse of the order they were laid down, the top layer first.</p>
+      <ol>
+        <li><b>The browser's controls</b>, composited last, are asked first.</li>
+        <li><b>The world's overlays</b>, from the top layer down. Within a layout, the box under the pointer is found the same way: the topmost layer first, the last child (drawn on top) first, and, while a modal box is set, nowhere but in it. Boxes that only arrange others take no presses, so a press on the empty middle of a HUD passes through. A press no box takes goes on: the world gets the press.</li>
+        <li><b>The 3-D picture.</b> The press becomes a ray from the camera's eye through the pixel, and the first thing it meets is found: each shown part's bounding box, then its triangles, nearest first. That part receives <code>clicked(part)</code> (<a href="events.html">Events</a>).</li>
+        <li><b>Through a surface.</b> If the ray meets a surface showing a layout, the point it meets becomes a pixel of the layout's image and the press goes to the element there: a ray in, a pixel out, so hover, press and drag work as on the screen. If the surface shows a camera's picture (a mirror, a portal), the ray goes on from that camera into the world it shows.</li>
+      </ol>
+      <p>For this to work every compositing step must be invertible (<a href="images.html">Images</a>), and so it is designed in from the start. A press, once found, is a visitor's act: a control performs its action, a part receives its event; the world never sees the device, only actions and events (<a href="visitors.html">Visitors</a>).</p>
+
+      <p>Not yet supported: a press through a mirror's picture. Overlays get the pointer while a modal panel is up; keys go to the box with the focus, and a text field with the focus turns on the system's text input. The ground is not pickable.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="images.html">Images</a>: compositing, channels, the browser's controls last.</li>
+        <li><a href="layouts.html">Layouts</a>: boxes, text, controls, styles, placing over a 3-D anchor.</li>
+        <li><a href="visitors.html">Visitors and their actions</a>: what controls perform; keys as suggestions; speech as an act.</li>
+        <li><a href="actions.html">Actions</a>: <code>say</code>, <code>play</code>, <code>show</code>.</li>
+        <li><a href="events.html">Events</a>: <code>spoke</code>, <code>clicked</code>, the engine's messages.</li>
+        <li><a href="distribution.html">Distribution</a>: only acts cross the network; each machine manifests them.</li>
+        <li><a href="sounds.html">Sounds</a>: voices and other speech heard rather than seen.</li>
+        <li><a href="cameras.html">Cameras and views</a>: the camera drawing the picture.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Per camera or per visitor.</b> A speech plate is in each visitor's picture; a mirror's picture is made per camera. The language needs a way to say which (as for rain round each camera).</li>
+        <li><b>Who hears.</b> Measured from the eye, and through walls. "Not through a wall" needs the same blocking question as falling weather.</li>
+        <li><b>Who draws an offered choice.</b> When a guard offers the action <code>ask</code>, one reading has the browser show the choices its own way (a panel, buttons, a spoken menu, the generic action menu); the other has the world draw its own dialogue layout. Whether both are allowed, and which wins, is not settled.</li>
+        <li><b>Where overlays sit in the pointer's order.</b> The browser has its own picking against the 3-D world; overlays should see pointer events first and say whether they took them. Where that sits in the event order is open.</li>
+        <li><b>Accessibility.</b> Whether overlays and parts carry a name and role for screen readers from the start, or later.</li>
+      </ol>
+
+      <p><a href="layouts.html">&larr; Layouts</a> | <a href="index.html">Contents</a> | <a href="subscriptions.html">Subscriptions &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>The client-server protocol - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">The client-server protocol</div>
+    </div>
+    <div class="text">
+      <p class="status"><i>DRAFT, 14 December 2026, written from the code as it runs today (wire version 9). Not agreed, not published. It describes what exists, not what is wanted; where the two may differ, the question is listed at the end.</i></p>
+      <!-- Source paths below are relative to the pegasus3d repository: pegasuscore/src/netplay.cone (NP), pegasuscore/src/simactor.cone (SA), pegasuscore/src/partsync.cone (PS), pegasusserver/src/pegasusserver.cone (PSV), pegasus/src/crossing.cone (CR), /c/src/cone/packages/netmsg/src (NM). -->
+
+      <p>A <b>world server</b> keeps one shared world running and lets visitors in. A <b>client</b> is a browser that has fetched the same world and joins that server. This page says what the two send each other: enough for a second browser, or a tool that watches a server, to be written. It does not say how the browser is built, or how it signs a person in (only what the server sees of that).</p>
+
+      <p>Words used on this page: a <b>message</b> is a packet that arrives in order and is never lost (the connection resends it); an <b>update</b> is a packet on a numbered <b>stream</b> where only the newest matters (an older one that did not arrive is not resent; a newer one replaces it). A <b>step</b> is one tick of the world's clock: 60 a second. A <b>part</b> is one part of the world, a <b>person</b> is the body a connected visitor controls.</p>
+
+      <h2 id="connection">1. The connection and its versions</h2>
+      <p>The wire is UDP, carried by a small connection library (<code>netmsg</code>) that gives each side a connection with the two kinds of delivery above. The library opens a connection by a cookie handshake, so a forged source address cannot open one: the client sends a request padded to 1200 bytes, the server answers with a 21-byte challenge holding a cookie, the client returns the cookie, the server accepts and names a session, and every later packet carries the session. A reliable message stays under 1100 bytes (the library's own limit is 1173).<!-- NM handshake.cone:1-30; NP:59 --></p>
+      <p>Nothing on this connection is encrypted today. The library says so in its own notes ("no encryption in v1"). A server does keep a long-term key, and a world's manifest can name it on a line <code>@serverkey KEY [NEXTKEY]</code>, so a client can learn it; but no code on the connection uses it yet (see open questions).<!-- NM handshake.cone:23-27; PSV serverkey.cone:1-3; pegasuscore worldfetch.cone:134-176; loaderactor.cone:385 --></p>
+      <p>The wire has one version number, now <b>9</b>, a 32-bit number. The client says its version in <code>Hello</code> and the server in <code>Welcome</code>; each side refuses a difference ("the wire version differs"). The number is raised whenever any message or its layout changes. History: 7, each part's detail levels are in the definition's sum; 8, presses are numbered and carry an epoch; 9, the players message.<!-- NP:22; SA:1166, 1630-1636 --></p>
+      <p>All numbers are written most significant byte first. A string is one length byte (at most 200) and its bytes; the statement is the one string with a 32-bit length (at most 1000). A float is its 32 bits; a position is three floats. A message that does not parse is dropped whole and counted; nothing from outside is trusted. A message that arrives at a time it does not belong (a second <code>Hello</code>, a press before the join) is also dropped and counted.<!-- NP:19-20, 72-166; SA:1163-1165, 1174, 1179, 1182, 1186, 1194, 1228 --></p>
+
+      <h2 id="join">2. Joining a world</h2>
+      <p>The client has the world's files already (it fetches them over https from the world's address, not from the server). The server says which world it runs. The order, as the code does it:</p>
+      <ol>
+        <li>The client sends <code>Hello</code>: its version, the world's address (empty if it has no copy yet; the server then says where the world is), and its <b>epoch</b>, a 64-bit number the client chose for this run, explained under <a href="#presses">presses</a>. A client that is only <i>preparing</i> a connection (for a portal, see <a href="#crossing">section 7</a>) sends <code>Prepared</code> first.<!-- NP:643-647; SA:1600-1613, 685-690 --></li>
+        <li>If the server was started with the account service's keys, it answers <code>Challenge</code>: a fresh random nonce (16 random bytes in base64url). Without keys it asks nothing, and anyone is let in.<!-- SA:1248-1264 --></li>
+        <li>The client answers <code>Statement</code>: a signed text (see below). The server checks it; a bad one is refused ("the signed statement was refused"). A challenged connection that has said nothing good for 10 seconds is refused ("no signed statement came").<!-- SA:1177-1180, 1267-1318; NP:665-670 --></li>
+        <li>The server checks the world and the room: a different world is refused ("this server runs another world"), a full zone is refused ("the zone is full": 16 people at most).<!-- SA:1337-1352; NP:60 --></li>
+        <li>The server sends <code>Welcome</code> (its version, the client's id, the world's address, where the person starts, how many parts the definition has, the definition's <b>sum</b>, how many shapes follow, and the newest press it already took from this client), then one or more <code>Shapes</code>, then <code>Joined</code>.<!-- SA:1469-1486; NP:780-786 --></li>
+        <li>The client checks the definition sum against its own copy of the world; if the count or the sum differ it ends with "the world's description differs from the server's". It then sends <code>Defines</code> (its own count and sum), and the server too refuses a client whose differ, with the reason. This is how a stale copy of a world is caught.<!-- SA:1810-1818, 1184-1192; NP:649-654 --></li>
+        <li>From then on the client sends its input samples, and receives the shared and personal snapshots.</li>
+      </ol>
+      <p><b>The signed statement</b>, as the server sees it, is three base64url parts joined by dots (a signed JSON text, EdDSA). It must carry: <code>aud</code> (this world's id; the server's <code>--world-id</code>), <code>sub</code> (the person's id for this world), <code>name</code>, <code>nonce</code> (the one just given), <code>exp</code> (when it lapses, in seconds); optionally <code>guest</code>, <code>ageBand</code> (<code>under13</code>, <code>13to17</code> or <code>adult</code>), <code>young</code>, <code>invited</code>. Its key is named by <code>kid</code> in the header and must be in the account service's key set; a guest's statement instead carries its own key, and then must say <code>guest: true</code>. The server refuses a statement whose signature, audience, nonce or expiry is wrong. A guest is admitted only if the server was started with <code>--allow-guests</code>; otherwise it is refused with the words "guests are not admitted here: sign in", which the browser recognises by those words.<!-- jose/src/jose.cone:285-364; NP:771; SA:1292-1296 --></p>
+      <p>A server started with <code>--dev-names</code> (for tests) takes no statements and lets people in by any name. A server with neither it nor the keys will not start.<!-- PSV:23-25 --></p>
+      <p>A client may also ask the server, after <code>Welcome</code> and <code>Joined</code>, to <b>admit</b> a person later: the <code>Prepared</code>/<code>Admit</code>/<code>Admitted</code> pair, used for portals (section 7). A prepared connection is held without a place or a person, is sent the shared snapshot twice a second, and is dropped by the server if nobody enters in 60 seconds.<!-- SA:1359-1389, 1556-1558; consts SA:32-33 --></p>
+
+      <h2 id="sends">3. What a server sends, and what a client sends</h2>
+      <h3>The server sends</h3>
+      <ul>
+        <li><b>Parts and places, once, in the join:</b> only the <i>shapes</i> (<code>Shapes</code>): for each content key, the box used for collisions and the box used for picking (half-sizes and centres). Parts themselves are not sent; the client already has the world.</li>
+        <li><b>Changes, as they happen:</b> a <b>shared snapshot</b> every other step (30 a second) on stream 2: the step number, then every person's body (client id, feet, yaw), then the parts that changed since the last change this client acknowledged: for each part its number, a mask, and only the fields the mask names (placement: 16 floats; material: a 64-bit key; look: a light's words). A <b>personal</b> snapshot on stream 4, to one client: the last input sample the server applied, the last press it took, and the person's body after them.<!-- NP:853-902, 967-1029; PS:21-34 --></li>
+        <li><b>A snapshot too big for one packet</b> goes as further pieces on streams 17 to 23 (the first on stream 2); each piece is applied as it arrives and only an unbroken run is acknowledged.<!-- NP:1175-1226 --></li>
+        <li><b>The players' own fields</b> (<code>Players</code>), a reliable message to every admitted client whenever one changes: the names of the world's per-player fields (up to 7), each connected player's client id, and one 64-bit float per field. A prototype.<!-- NP:48-51, 789-808; SA:1414-1434 --></li>
+        <li><b>News</b>, in the sense of the browser's own events (who is signed in, a door shut): none of this is on the wire. The server does not tell the client who anyone is except through the players message; the browser's "news" is internal to the browser.<!-- grep NEWS_ finds only pegasus/src/playeractor.cone, inside the browser --></li>
+      </ul>
+      <h3>The client sends</h3>
+      <ul>
+        <li><b>Moves:</b> on stream 1, every step, the client's unacknowledged input samples (up to 30, the last half second): for each, its number, the forward and sideways wish, the yaw, whether flying and the climb. In front, the newest part change the client has applied (its acknowledgement of the part stream). The server replays the samples with the same body rule the client ran, and answers in the personal snapshot; the client compares and blends away a difference (or snaps, if it is over a metre).<!-- NP:750-766, 61-68; SA:1237-1245, 1942-1986 --></li>
+        <li><b>Presses:</b> a pointer press (a click, a trigger) as a reliable message: the verb (one only, "press"), the part picked (none: the server picks it, see below), the ray's start and direction, the display time of the frame, the epoch and a number.<!-- NP:657-663; messages.cone:81-96 --></li>
+        <li><b>Edits:</b> there is no message by which a client changes the world's contents. A visitor acts only by presses and by moving; every other change is made by the world's own rules on the server. (The browser's own edit tools, if any, do not reach the server.)</li>
+        <li><b>Resync:</b> a client whose parts hash differently from the server's asks to be sent everything again.</li>
+      </ul>
+      <p><b>Presses and picking.</b> The client sends the ray, not the thing hit. The server picks along the ray against the pick shapes it holds, in the frame the person saw, and sets the receiver; a receiver the client did name that is outside the world is ignored. Presses are admitted one step at a time per person, in the order they came.<!-- SA:1195-1196, 1196-1225, 1938-1940 --></p>
+      <p><a id="presses"></a><b>Epoch and number.</b> So a press is applied once even if it is sent twice, each press carries the connection's <b>epoch</b> (chosen by the client once per run of the browser to that world, from its clock) and a <b>number</b> (from 1). The server keeps, for each signed-in person and epoch, the newest number it applied, and drops a press at or below it. The server's <code>Welcome</code> and its personal snapshots say the newest it has applied; the client forgets presses up to it. A guest has no durable name, so what was applied from a guest is kept in memory only.<!-- SA:1200-1213, 1391-1411, 1886-1916 --></p>
+
+      <h2 id="matching">4. How names and numbers are matched</h2>
+      <p>Nothing on the wire is a name except the per-player field names and the world's address. Everything else is a number, and both sides get the numbers by their own copy of the same world, not from the wire:</p>
+      <ul>
+        <li><b>Parts</b> are numbered by their place in the world's definition, the same on every client and the server. The client checks this at the join (count and sum, section 2), so the numbers can be trusted afterwards. A part made during play has no number on the wire today (see open questions).</li>
+        <li><b>Shapes</b> are named by a 64-bit content key, sent once at the join with their boxes.</li>
+        <li><b>Clients</b> are numbered by the server (<code>yourId</code> in <code>Welcome</code>), and the number is how the shared snapshot and the players message name a person.</li>
+        <li><b>Per-player fields</b> are the exception: their names go in every players message, then their values by position.<!-- NP:789-808 --></li>
+      </ul>
+      <p>So "said once, then by number" holds for shapes, parts and clients; it does not yet for field names.</p>
+
+      <h2 id="crossing">5. Crossing a portal to another server</h2>
+      <p>Crossing is mostly the browser's own order of work, but its wire part is plain: each far world is a separate connection to its own server. The sequence, in six steps, is a state machine in the browser:<!-- CR:1-14 --></p>
+      <ol>
+        <li>the person's body enters the portal's mouth in the zone they are in;</li>
+        <li>the browser <b>prepares</b> the far world if it has not (opens a connection, sends <code>Prepared</code> then <code>Hello</code> and, if asked, a statement), so that it can check the version and the definition ahead of time; the far server does everything but admit;</li>
+        <li>the browser asks the far server to <b>admit</b> the person (<code>Admit</code>, carrying the display name), and the server answers <code>Admitted</code>; if it is full or wants a statement it has not seen it refuses;</li>
+        <li>when the far world's content near the arrival has arrived, the person is shown there;</li>
+        <li>only then is the first server told to release the person, and its connection retired.</li>
+      </ol>
+      <p>A crossing can be cancelled until the far server has admitted the person. While a client is held at a mouth, its own movement is not sent. A prepared connection nobody enters within 60 seconds is dropped by the far server.<!-- CR:13-14; SA:1372-1389, 1939-1940; consts SA:33 --></p>
+
+      <h2 id="rest">6. Resting and resuming; and reconnecting</h2>
+      <ul>
+        <li><b>A world at rest.</b> A server with nobody in the world for 30 seconds (steady clock) <i>rests</i>: it stops stepping, and waits on its socket with a one-second timer. When somebody joins it wakes, tells the world how long it rested (so clocks that run in world time count the rest), and carries on.<!-- SA:43, 906-917, 693-709 --></li>
+        <li><b>A server that is stopped and started again.</b> With <code>--store FILE</code> the server keeps the world's state in an SQLite file, by names of parts and fields, committed at the end of each step that changed anything, before that step's snapshots go out. A server started on a file that has state comes back where the world was before it admits anyone. After such a restart the world's "created" rules wait (up to the 5-second press window, or until everyone recorded as playing has rejoined) so that presses sent again on rejoining are applied first.<!-- PSV:18-21; namedstore.cone:1-20; SA:1852-1880 --></li>
+        <li><b>A client whose connection ended.</b> When it was not refused (and the browser allows reconnecting), it waits 60 steps, dials the same server again with the <i>same epoch</i>, goes through the join again, and sends again, in order, the presses the server had not acknowledged, except any older than 5 seconds; for those the person is told "your last action didn't go through".<!-- SA:1579-1587, 1918-1932, 1886-1916; consts SA:98-100 --></li>
+        <li><b>A client that cannot join</b> in 15 seconds from starting gives up.<!-- SA:42 --></li>
+        <li><b>A new copy of the world.</b> A server started with <code>--world-dir</code> watches the folder; when the world's files change, a new <i>instance</i> starts on the next port with the new definition, and the running ones keep the one they started with.<!-- PSV:10-16 --></li>
+      </ul>
+
+      <h2 id="errors">7. Errors and refusals</h2>
+      <p>A refusal is one message, <code>Refused</code>, with a sentence, after which the server hangs up half a second later (30 steps). A client that receives it stops joining and shows the sentence; only "guests are not admitted here: sign in" is acted on by its exact words (the browser offers sign-in). The sentences in the code are:<!-- SA:1320-1326, 1619-1627 --></p>
+      <table>
+        <tr><th>Sentence</th><th>When</th></tr>
+        <tr><td>the wire version differs</td><td>version in <code>Hello</code> (or in <code>Welcome</code>, said by the client) is not the server's<!-- SA:1166, 1630 --></td></tr>
+        <tr><td>this server runs another world</td><td><code>Hello</code> named a world the server does not run<!-- SA:1346 --></td></tr>
+        <tr><td>this server's world is a file on its own disk, not at an address a client can fetch from</td><td>client has no world; server was started with <code>--world</code> not a URL<!-- SA:1347 --></td></tr>
+        <tr><td>the zone is full</td><td>16 admitted already<!-- SA:1349, 1376 --></td></tr>
+        <tr><td>the signed statement was refused</td><td>signature, audience, nonce or expiry wrong, or no keys<!-- SA:1289 --></td></tr>
+        <tr><td>guests are not admitted here: sign in</td><td>a guest's statement and no <code>--allow-guests</code><!-- SA:1294; NP:771 --></td></tr>
+        <tr><td>no signed statement came</td><td>challenged, and silent for 10 seconds<!-- SA:1314 --></td></tr>
+        <tr><td>a signed statement is required</td><td>a prepared connection is asked to admit but has not been verified<!-- SA:1377 --></td></tr>
+        <tr><td>the world's description differs from the server's (the server's copy of the world is not the one the client fetched)</td><td><code>Defines</code> count or sum differs<!-- SA:1191 --></td></tr>
+      </table>
+      <p>Two refusals are the client's own, not sent: "the world's description differs from the server's" (when the <code>Welcome</code>'s count or sum differ from its copy), and, when the server challenges and the client has no way to sign, the client stops with the guest-refused words, as if the server had said them.<!-- SA:1810-1818, 1652-1668 --></p>
+      <p>The shared snapshot carries a hash of every part's state after it is applied. If the client's own hash differs, it reports a mismatch, sends <code>Resync</code> and gets a fresh baseline. That is a defect made visible, not an expected case.<!-- NP:871-891; SA:1770-1810 --></p>
+
+      <h2 id="table">8. The messages</h2>
+      <p>Tags are one byte, numbered separately for each direction. Each row names the tag and its number, what follows it, and when it is sent. "Reliable" means a message; the four streams are updates.</p>
+      <table>
+        <tr><th>Name (tag)</th><th>Direction</th><th>Fields, in order</th><th>When sent</th></tr>
+        <tr><td><code>Hello</code> (C 1)</td><td>client &rarr; server</td><td>version u32; world, string (may be empty); epoch u64</td><td>once the connection is open and the world is named (or at once if the client has no copy)<!-- NP:643; SA:1600 --></td></tr>
+        <tr><td><code>Press</code> (C 2)</td><td>client &rarr; server</td><td>verb u32 (1 = press); receiver u32 (none: 0xFFFFFFFF); ray start 3 f32; ray direction 3 f32; display time u64 (ns); epoch u64; number u32</td><td>on each press; again on rejoining if not yet acknowledged<!-- NP:657; SA:1938-1950 --></td></tr>
+        <tr><td><code>Resync</code> (C 3)</td><td>client &rarr; server</td><td>(none)</td><td>when the parts' hash differs from the server's<!-- NP:698; SA:1790 --></td></tr>
+        <tr><td><code>Defines</code> (C 4)</td><td>client &rarr; server</td><td>part count u32; definition sum u64</td><td>once, after <code>Joined</code> and the client's own definition is ready<!-- NP:650; SA:1808 --></td></tr>
+        <tr><td><code>Prepared</code> (C 5)</td><td>client &rarr; server</td><td>(none)</td><td>before <code>Hello</code>, for a connection held ready for a portal<!-- NP:679; SA:1608 --></td></tr>
+        <tr><td><code>Admit</code> (C 6)</td><td>client &rarr; server</td><td>display name, string</td><td>when the person crosses into a prepared world<!-- NP:686 --></td></tr>
+        <tr><td><code>Statement</code> (C 7)</td><td>client &rarr; server</td><td>signed text, long string (u32 length, at most 1000)</td><td>answering <code>Challenge</code><!-- NP:666 --></td></tr>
+        <tr><td><code>Refused</code> (S 1)</td><td>server &rarr; client</td><td>sentence, string</td><td>see section 7; the server hangs up 30 steps later<!-- NP:773 --></td></tr>
+        <tr><td><code>Welcome</code> (S 2)</td><td>server &rarr; client</td><td>version u32; your id u32; world, string; start feet 3 f32; part count u32; definition sum u64; shape count u32; newest press applied u32 (0: none)</td><td>after a good <code>Hello</code> (and statement, if asked), once the zone is ready<!-- NP:780 --></td></tr>
+        <tr><td>(S 3 is not used)</td><td></td><td></td><td></td></tr>
+        <tr><td><code>Shapes</code> (S 4)</td><td>server &rarr; client</td><td>count u8, then for each: content key u64; collision half-size and centre (6 f32); pick half-size and centre (6 f32)</td><td>after <code>Welcome</code>; as many messages as the 1100-byte limit needs<!-- NP:816-843 --></td></tr>
+        <tr><td><code>Joined</code> (S 5)</td><td>server &rarr; client</td><td>(none)</td><td>after the last <code>Shapes</code>; the client checks it has all the shapes <code>Welcome</code> named<!-- NP:810; SA:1699-1706 --></td></tr>
+        <tr><td><code>Admitted</code> (S 6)</td><td>server &rarr; client</td><td>(none)</td><td>answering <code>Admit</code><!-- NP:692 --></td></tr>
+        <tr><td><code>Challenge</code> (S 7)</td><td>server &rarr; client</td><td>nonce, string</td><td>once per connection, after <code>Hello</code> or <code>Prepared</code>, if the server has account keys<!-- NP:673 --></td></tr>
+        <tr><td><code>Players</code> (S 8)</td><td>server &rarr; client</td><td>name count u8, the names; player count u8, then for each: client id u32; value count u8 (at most 7), that many f64 as 64 bits</td><td>to every admitted client when any player's field changes (held until that step is saved)<!-- NP:789; SA:1414-1434 --></td></tr>
+        <tr><td>Input (stream 1)</td><td>client &rarr; server</td><td>newest part change applied u64; sample count u8; for each: number u32, forward f32, sideways f32, yaw f32, flying u8, climb f32</td><td>every step<!-- NP:750; SA:1985 --></td></tr>
+        <tr><td>Shared (stream 2)</td><td>server &rarr; every client</td><td>step u64; person count u8; for each: client id u32, feet 3 f32, yaw f32; part count u8; if any: change number u64, then for each part: number u32, mask u8, placement 16 f32 (mask 1), material key u64 (mask 2), look 17 f32 (mask 4: a light's); hash flag u8 and hash u64</td><td>every other step (30 a second)<!-- NP:853-891, 967-1010; PS:21-26 --></td></tr>
+        <tr><td>Personal (stream 4)</td><td>server &rarr; one client</td><td>step u64; last input number applied u32; last press applied u32; feet 3 f32; yaw f32</td><td>every other step<!-- NP:895; SA:1547 --></td></tr>
+        <tr><td>Piece i (stream 16 + i, i = 1 to 7)</td><td>server &rarr; one client</td><td>step u64; i u8; the same part tail as the shared snapshot (count, change number, parts, hash)</td><td>with a shared snapshot too big for one packet<!-- NP:1189 --></td></tr>
+      </table>
+
+      <h2 id="open">Open questions for Jon</h2>
+      <ol>
+        <li><b>Encryption of the connection.</b> Nothing on it is encrypted; presses, names and signed statements go in the clear (a statement is time-limited and bound to a nonce, but readable). The server has a published key and the manifest can name it, but the handshake does not use it yet. Options: (a) keep as is until a first public server; (b) use the key to start a Noise-style encrypted session in the handshake before <code>Hello</code> (the work the key is for); (c) require it only for servers that ask for statements.</li>
+        <li><b>Parts made during play.</b> Parts are numbered by their place in the definition; the wire has no way to announce a part the server creates in play, or to remove one. Options: a handle the server announces (the 2 Dec naming review: an index and a generation); or a separate message type for "made" and "gone".</li>
+        <li><b>Field names in the players message</b> go in every message, against "said once, then by number". Options: send them once after <code>Joined</code>; or put them in the definition so both sides know them.</li>
+        <li><b>Edits.</b> The protocol has no message for a visitor changing the world (building, moving an object not by a press). Should the protocol have an edit message and the rules for who may send it, or is "visitors act only by press and move" the rule?</li>
+        <li><b>Verbs.</b> The one verb is press (1). The input page lists the actions a world can receive; how those are carried when more than press exist (a verb number in the press, or a message for each) is not yet decided.</li>
+        <li><b>The statement's wait.</b> The code's own note says 15 seconds (900 steps); the number in use is 600 steps (10 seconds). One should be made right; and the statement's maximum length (1000 bytes) and the string limit (200 bytes) are code limits, not designed.<!-- SA:41 and 1306 --></li>
+        <li><b>Versions.</b> There is one number for the whole wire, and a difference is a refusal. Options: keep; or have a range a client can support, so a server can serve two versions at once.</li>
+        <li><b>The 16-person limit</b> exists because a shared snapshot must fit one packet; with the pieces (streams 17 to 23) that need no longer hold. Keep, or lift?</li>
+        <li><b>Guests.</b> A guest's presses are remembered in memory only, so a server restart loses what was applied from them; the person may find an action applied twice. Accept?</li>
+        <li><b>The portal's address.</b> How a world names the far server a portal leads to is not on this wire; it lives in the world's files, and this draft did not read that path. Should the portals page or this one say it?</li>
+      </ol>
+
+      <p><a href="portals.html">&larr; Portals</a> | <a href="index.html">Contents</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Textures and Surface Patterns - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Textures and Surface Patterns</div>
+    </div>
+    <div class="text">
+      <p>A <b>texture</b> is an image read on a surface: the boards of a wall, the bricks of a chimney, the bark of a maple. No texture is carried by the world. Every one is <b>made</b> where it is needed, from a handful of numbers (boards 0.3 m wide, a tile 1.8 m across, two greens, a seed) or from a function the world writes, and baked into the maps a material draws with. A world's surfaces are recipes, as its shapes are; a texture is a product of a material. This page covers the pattern recipes, the maps they make, how an image is laid on a shape (mapping), the cache, and how textures relate to images in general.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Texel</dt><dd>One cell of a texture.</dd>
+        <dt>Texture coordinates (UVs)</dt><dd>Two numbers, u and v, stored on each point of a mesh, saying where in the image that point lies; between points the renderer blends them, so an image is laid over the surface like a printed sheet.</dd>
+        <dt>Normal map</dt><dd>An image of small surface directions that gives a flat surface the shading of bumps: the grooves between boards catch the light.</dd>
+        <dt>ORM map</dt><dd>One image holding occlusion (how much surrounding light a crevice shuts out), roughness and metalness in its three color channels (the glTF packing).</dd>
+        <dt>Tile</dt><dd>A square of pattern that repeats seamlessly.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="material-painted-by-a-pattern">A material painted by a pattern</h3>
+<pre>
+folder materials {
+  material cottageBoards: [pbr(color: white, roughness: 1),
+                       paintedBy(surfacepatterns.PlankParams.siding(512, seed: 1928))];    // board-and-batten
+  material cottageRoof   : [pbr(color: white, roughness: 1),
+                       paintedBy(surfacepatterns.ShingleParams.cedar(512, seed: ...))];    // shingles
+  material mapleBark     : [pbr(color: white, roughness: 1),
+                       paintedBy(surfacepatterns.BarkParams.redMaple(512, seed: 4101))];
+  material granite       : [pbr(color: white, roughness: 1),
+                       paintedBy(surfacepatterns.RockParams.granite(512, seed: 6101))];   // the rocks'
+}
+</pre>
+      <p><code>paintedBy(...)</code> is a modifier, a later item of the material's list after the constructor like every modifier, and it works on <b>every kind of material</b>: <code>matte</code>, <code>shiny</code> and <code>pbr</code> alike. The image takes the place of the material's color (which is why the constructors above give <code>white</code>, "as the image is"); a pattern recipe's other maps (roughness, the normal map) are used where the kind has a use for them, which <code>matte</code> and <code>shiny</code> do not.</p>
+      <p>The calls are the package's own, written as it names them: a record type and one of its presets, <code>PlankParams.siding(size, seed)</code>, <code>BarkParams.redMaple(size, seed)</code> and so on (the tables below). The package bakes the record to the maps of a material.</p>
+      <p>Changing a field of the record changes the pattern: <code>surfacepatterns.PlankParams.siding(512, seed: 1928, boardWidth: 0.3 m, tileMeters: 1.8 m, colorA: srgb(72, 86, 66), colorB: srgb(48, 60, 46))</code>. The package's fields are spelled with an American <code>color</code>.</p>
+
+      <h3 id="material-painted-by-a-worlds-own">A material painted by a world's own function</h3>
+<pre>
+folder materials {
+  material dolphins: [pbr(color: white, roughness: 1),
+                  paintedBy(surfacepatterns(tile: (3 m, 1.5 m), texel: dolphinsAt))];   // dolphinsAt is fn(u, v) texel
+}
+</pre>
+      <p>The labyrinth's frescoes are functions the world writes, handed to the same package (<a href="open-functions.html">Open functions</a>). The function's <code>u</code> and <code>v</code> are meters across and up the tile, and it returns a <code>texel</code>, made by <code>texel(color: color, height: fraction = 0, roughness: fraction = 1, cavity: fraction = 1)</code>: a color, and the three values a tile's other maps are worked out from (<a href="#pattern-recipes-surfacepatterns">below</a>), which a flat painted color leaves at their defaults.</p>
+
+      <h3 id="painted">Painting an image from texture coordinates</h3>
+      <p>Some images are not tiles: they are painted once over a whole shape, read through the shape's texture coordinates, as a balloon's gores are. <code>painted</code> makes such an image from a function of the coordinates:</p>
+<pre>
+painted(size: (texels, texels), colorAt: fn(uv: (number, number)) color,
+        samples: count = 1, wraps: bool = false)
+painted(size: (texels, texels), valueAt: fn(uv: (number, number)) number,
+        samples: count = 1, wraps: bool = false)
+</pre>
+      <p>Give it <code>colorAt</code> for a color image, or <code>valueAt</code> for a <b>one-channel image</b> of numbers (0 to 1), which is what a roughness map is. A material takes the second wherever it takes a number for roughness: <code>pbr(color: white, roughness: painted(size: ..., valueAt: glossAt))</code> (<a href="materials.html#kinds-of-material">Materials: the kinds of material</a>). The two images are laid on the shape by the same texture coordinates, so an amphora's black glaze (roughness 0.28) and bare clay (roughness 0.8) come from one function of the position, once for the color and once for the number. The island's amphora makes both in one pass over the same samples, and its renderer takes the roughness as the green channel of an ORM map beside the color image; the content states only the two images.</p>
+      <ul>
+        <li><b><code>size</code></b> is the image's width and height, each in texels, stated by the author, because the quality depends on it: the balloon's chevron edges are crisp at 32 texels a gore.</li>
+        <li><b><code>colorAt</code></b> is called for each sample with <code>uv</code>, the two texture coordinates, each from 0 to 1 across the image (u across, v up), and returns the color there. It is an <a href="open-functions.html">open function</a>: pure, bounded and deterministic. As a shape may, it reads any <code>let</code> of the part it is written in, own or common, and the world's <code>let</code>s, but never a <code>var</code> or a <code>calc</code> (<a href="construction.html#shape-is-a-function">Construction: what a shape reads</a>): the balloon's <code>chevronAt</code> reads its <code>gores</code> and <code>panel</code>. A function that runs at build may therefore read a table computed once, if the table is a <code>let</code>: it is worked out at build, in dependency order, before the image is painted. The amphora's profile rows (each band's radius, height and paint) are one such <code>let</code>, <code>profile</code>, and its <code>colorAt</code> and <code>valueAt</code> both look a row up in it.</li>
+        <li><b><code>samples</code></b> is supersampling, per axis: with <code>samples: 1</code> each texel is sampled once, at its middle; with <code>samples: 2</code> it is the mean of 2 by 2 samples, evenly spaced inside it (at a quarter and three quarters of the way across, and up), so an edge that crosses a texel is blended, not stepped. The samples are averaged on their sRGB numbers, as a paint program averages, and the image is stored as sRGB.</li>
+        <li><b><code>wraps</code></b> says how the image is read past its edges. <code>wraps: false</code>, the default, paints it once over the whole shape. <code>wraps: true</code> makes a <b>tiling</b> image: it repeats, every 1 in u and in v, as far as the shape's texture coordinates go, so its right edge must meet its left and its top its bottom. The basket's wicker is one 256 by 256 tile, read through <code>uvBox(walls, size: 0.4 m)</code>, so it repeats every 40 cm on every face.</li>
+        <li>The image is what <code>paintedBy</code> lays on the material.</li>
+      </ul>
+<pre>
+part balloon {
+  let gores: count = 24, common: true;                        // a multiple of 4
+  let panel: List[color] = [srgbFraction(0.98, 0.86, 0.06), srgbFraction(0.02, 0.60, 0.58),
+                               srgbFraction(0.16, 0.34, 0.78), srgbFraction(0.13, 0.15, 0.40),
+                               srgbFraction(0.02, 0.60, 0.58), srgbFraction(0.98, 0.86, 0.06)], common: true;
+                                                             // yellow, teal, blue, navy, teal, yellow
+  fn tri(x: number) number { abs(2 * fract(x) - 1) };         // a triangle wave, 1 to 0 to 1
+
+  fn chevronAt(uv: (number, number)) color {                // u round the envelope, v up from the mouth
+    let u = uv.0;
+    let v = uv.1;
+    let g = floor(u * gores);                                // which gore
+    let paint = if v &lt; 0.3 { panel[g % 3] }                // plain gores at the foot ...
+      else if v &gt; 0.84 { panel[(g + 1) % 3] }                   // ... and at the crown
+      else {                                                 // between, bands dipping to a V across every four gores
+        let band = floor((v - 0.3) * 8 + 1.4 * tri(u * gores / 4 + 0.5));
+        panel[[3, 4, 3, 5][band % 4]]
+      };
+    let onTape = fract(u * gores) &lt; 1 / 16;                 // the load tape: a sixteenth of a gore
+    if onTape { mix(black, paint, 0.75, in: srgb) } else { paint }   // darker: 0.75 of its sRGB numbers
+  }
+
+  folder paints {                                             // the balloon's own materials
+    material envelopePaint: [shiny(white, highlight: 0.12, shininess: 12),
+                         paintedBy(painted(size: (gores * 32 texels, 1024 texels), colorAt: chevronAt, samples: 2))];
+  }
+}
+</pre>
+      <p>The chevron balloon's paint: 24 gores of 32 texels each, 768 by 1024 texels, each texel the mean of 2 by 2 samples. The six paints are written as the sRGB fractions of the balloon's paint table, so the image's numbers are exactly those (<a href="values.html#colors">Values: colors</a>). Each gore takes one of the six paints by its number; at the foot and the crown they run plain, and between, bands of paint dip to a V across every four gores, cycling through four of the paints. A sixteenth of each gore's width is the load tape, drawn darker: 0.75 of the paint's sRGB numbers, about 0.53 of its light. The envelope's shape is a lathe, whose texture coordinates run once round (u) and once up the outline by length (v), so the image wraps the envelope exactly once. The paint is held in the balloon's own <code>folder</code>, <code>paints</code>, as the balloon names it everywhere (<a href="ex-balloon.html">The balloon ride</a>).</p>
+
+      <h3 id="mapping">Mapping</h3>
+<pre>
+part cottage {
+  part walls  : boardWalls(),   material: materials.cottageBoards;     // mapped by face, in meters
+  part chimney: chimneyStack(), material: materials.chimneyBrick;      // mapped onto one sheet round the corners
+}
+</pre>
+      <p>Where a material's image lies on a shape is the shape's texture coordinates, which belong to the shape: <b>a drawn shape gets its texture coordinates from its generator</b> (round and along a lathe, a sweep or a loft); <b>a primitive gets its natural ones</b> (a box 0 to 1 across each face, a sphere round and pole to pole, a cylinder round and along: <a href="shape-tools.html#primitives">Appendix: shape tools, primitives</a>); and <b>the projection tools change them</b>: <code>uvPlanar</code>, <code>uvBox</code>, <code>uvCylindrical</code>, <code>uvSpherical</code> and the general <code>uvAt</code>, which works each point's coordinates out from its place (<a href="shape-tools.html">Appendix: shape tools</a>, "Texture coordinates"). The material says what the image is; the shape says how it lies.</p>
+<pre>
+fn boardWalls() shape {
+  let walls = ...;                                  // the walls, built from boxes
+  uvBox(walls, size: 1.8 m)                         // one repeat of the boards' tile every 1.8 m, on every face
+}
+</pre>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="pattern-recipes-surfacepatterns">The pattern recipes: surfacepatterns</h3>
+      <p>The package makes procedural patterns that fill a tile with a recognizable surface (boards, shingles, flagstones, stone, bark, brick) and produce the maps of a physically based material for it. Each pattern has a parameter record (sizes in meters, linear colors, a seed), presets taking a size and a seed, a texel function, and a bake:</p>
+      <table>
+        <tr><th>Pattern</th><th>Record's fields</th><th>Presets</th></tr>
+        <tr><td>Planks: <code>PlankParams</code></td><td><code>size, tileMeters, seed, boardWidth, boardLength, battenWidth, battenRaise, gap, colorA, colorB, variation, grain, weather</code></td><td><code>siding(size, seed)</code> (board-and-batten, 1.6 m tile), <code>decking(size, seed)</code></td></tr>
+        <tr><td>Shingles: <code>ShingleParams</code></td><td>tile, shingle width, exposure, thickness, gap, colors, variation, weather</td><td><code>cedar(size, seed)</code></td></tr>
+        <tr><td>Flagstones: <code>FlagstoneParams</code></td><td>stone size, jitter, gap, bevel, unevenness, colors, lichen, soil and growth in the gaps</td><td><code>garden(size, seed)</code></td></tr>
+        <tr><td>Rock: <code>RockParams</code></td><td><code>size, tileMeters, seed, blockSize, relief, colorA, colorB, lichen, lichenAmount, strata</code></td><td><code>granite(size, seed)</code>: tile 2.1 m, blocks 0.7 m, relief 0.12, colors (176, 168, 156) and (70, 68, 68), lichen (150, 156, 118) at 0.3, strata 0.4</td></tr>
+        <tr><td>Edging stones: <code>EdgingStoneParams</code></td><td>stone size, jitter, gap, height, colors, lichen, soil</td><td><code>fieldstone(size, seed)</code>. The island's edging stones paint the granite recipe instead, with <code>colorA: (148, 142, 130)</code>, <code>colorB: (92, 84, 76)</code> and <code>lichenAmount: 0.4</code></td></tr>
+        <tr><td>Bark: <code>BarkParams</code></td><td><code>size, tileMeters, seed, furrowWidth, furrowDepth, meander, colorA, colorB, furrow, lichen, lichenAmount</code>; the tile wraps round the trunk</td><td><code>redMaple</code>, <code>whitePine</code>, <code>pine</code>, each <code>(size, seed)</code>; the table below</td></tr>
+        <tr><td>Brick: <code>BrickParams</code></td><td>brick length and height, mortar, recess, arris, four shades, an occasional dark brick, mortar color</td><td><code>standard(size, seed)</code> (running bond)</td></tr>
+        <tr><td>Needle tufts: <code>NeedleTuftParams</code></td><td>a cut-out card image of a conifer's needles, with an alpha channel (RGBA): kind (<code>TUFT_PINE</code>, <code>TUFT_HEMLOCK</code>, <code>TUFT_FIR</code>, <code>TUFT_SPRIG</code>, <code>TUFT_ARAUCARIA</code>), fascicles, needle length and width, colors, twigs, cones</td><td><code>whitePine</code>, <code>hemlock</code>, <code>balsamFir</code>, <code>whitePineCrown</code>, <code>spruce</code>, <code>denseFir</code>, <code>norfolk</code>, each <code>(size, seed)</code></td></tr>
+      </table>
+      <p>The bark presets (colors in sRGB 0 to 255; furrow in meters; tile 1.2 m for all three):</p>
+      <table>
+        <tr><th>Preset</th><th>furrowWidth, furrowDepth, meander</th><th>colorA, colorB, furrow</th><th>lichen, lichenAmount</th></tr>
+        <tr><td><code>BarkParams.redMaple</code></td><td>0.04, 0.014, 0.8</td><td>(120, 108, 98), (84, 74, 68), (36, 30, 28)</td><td>(130, 142, 112), 0.45</td></tr>
+        <tr><td><code>BarkParams.whitePine</code></td><td>0.06, 0.024, 0.55</td><td>(128, 118, 108), (94, 86, 78), (36, 32, 30)</td><td>(130, 140, 118), 0.2</td></tr>
+        <tr><td><code>BarkParams.pine</code></td><td>0.08, 0.035, 0.6</td><td>(140, 88, 60), (100, 62, 44), (34, 24, 20)</td><td>(120, 130, 90), 0.12</td></tr>
+      </table>
+      <p>The island's conifer needles are <code>NeedleTuftParams.spruce(512, seed: 11)</code>, <code>NeedleTuftParams.denseFir(512, seed: 12)</code> and <code>NeedleTuftParams.whitePineCrown(256, seed: 13)</code>, each baked to an image with an alpha channel that a material's <code>cutOut</code> reads. <code>spruce</code> is a sprig kind with 20 needles to a fascicle, each 0.062 m long and 0.0058 m wide, from base color (14, 40, 30) to tip (44, 84, 58), with 15 side twigs and bright new growth (128, 160, 60) over 0.8 of the tips; <code>denseFir</code> is longer (0.075 m) and slimmer (0.0055 m) with 17 side twigs and denser growth. Bark: the island paints the red maple with <code>BarkParams.redMaple(512, seed: 4101)</code> and the pine with <code>BarkParams.pine(512, seed: 4202)</code>, the pine's color multiplied by a part tint of (176, 164, 156) over 255.</p>
+      <p>Every pattern is a function of a point on its tile: <code>&lt;x&gt;Texel(params, u, v)</code> returns a <code>PatternTexel</code>, a height (0 to 1 of the tile's relief), a color, a roughness and a cavity, "1 open, lower shut", for occlusion a horizon search would miss, such as a mortar joint. <code>fillTexels</code> runs the function over the tile, one row per pass across every core, and <code>finishField</code> works out the rest:</p>
+      <ul>
+        <li>a base color, in sRGB;</li>
+        <li>an ORM map whose occlusion is a horizon search over the heights times the pattern's cavity, whose roughness is the pattern's, and whose metalness is 0;</li>
+        <li>a normal map from the heights;</li>
+        <li>an 8-bit height map and the full-precision heights;</li>
+        <li>wear and grime masks, all zero: "these patterns carry their weathering in their color".</li>
+      </ul>
+      <p>Patterns repeat every 1 in u and v and fit a whole number of features; a 1024 tile is a texel of about 2 mm on a 2 m tile. Every random number is a hash of the seed and a lattice point, so the same maps come out on every run. The package's own noise (<code>fbmNoise</code>, <code>ridgedNoise</code>, <code>voronoi</code>) is there for texel functions to call.</p>
+
+      <h3 id="material-parameters-pbrmaterial">The material parameters: pbrmaterial</h3>
+      <p>Underneath, <code>pbrmaterial</code> is what goes into a physically based material, as opposed to how it is lit: fractal noise layers (fBm, ridged, billow) that tile, per-texel functions for height, normal, convexity and occlusion, a surface whose color and roughness ramp with height, edge wear driven by convexity and grime by cavity, and a bake into a texture set: base color, ORM, normal, height, wear and grime (<code>bakeTextureSet</code>). It is pure and hashed; there is no stream and no platform RNG. Not built: layering, a material graph, parameter fields evaluated in shaders (a film's thickness, a wet mask), GPU bakes; render has no mipmaps (smaller copies of a texture for far surfaces), so a tiled ground shimmers in the distance.</p>
+
+      <h3 id="images-painted-from-texture-coordinates">Images painted from texture coordinates</h3>
+      <p>Besides tiles, images can be painted straight from a shape's texture coordinates: a balloon's chevrons (32 texels across each of its 24 gores) and its wicker, an amphora's bands (2048 by 2048, about a millimeter a texel), a maple's leaf palette (a strip read by a coordinate the tree generator sets from each leaf's exposure, so one material shades a crown from green-yellow inside to scarlet outside), a person's skin and eyes. Each is a recipe run at build, like a tile. A world paints its own with <code>painted</code> (<a href="#painted">above</a>).</p>
+
+      <h3 id="mapping-the-shapes-read-by-the">Mapping: the shape's, read by the material</h3>
+      <p>The texture coordinates belong to the shape (<a href="#mapping">above</a>), but only mean something with the material: they state, in the shape, how big the material's pattern is on this surface. A brick must be a brick's size on every face. Several methods are in use, each chosen to suit its shape, and each is one of the three sources: the generator's own, a primitive's natural ones, or a projection tool:</p>
+      <ul>
+        <li><b>By face, in meters</b> (the cottage): each flat face's points get their place across the face and up its slope in meters, over the tile's size, so boards are 0.3 m wide on every wall and repeat every 1.8 m.</li>
+        <li><b>By the generator</b>: u round, v along, each 0 to 1 by length, recorded by <code>lathe</code>, <code>sweep</code> and <code>loft</code> as the <code>uv</code> channel; triangulation splits a point where two faces give it different coordinates, so an image wraps once without smearing back across the last face (<a href="sculpt.html">Sculpting</a>).</li>
+        <li><b>By box onto one sheet</b> (the chimney): all four faces read one sheet 4.05 m wide at 2.5 mm a texel, so the brick courses run unbroken round the corners; the stack is sized in whole bricks (4 by 3 in plan, 45 courses) so the bond closes. Pattern, shape and mapping are designed together; none can be changed alone.</li>
+        <li><b>By box projection onto the nearest plane</b> (the rocks): <code>noiserock</code> gives each triangle coordinates from the plane most nearly facing it, a tile every <code>tileMeters</code>, so a granite tile runs at its own scale whatever the rock's size.</li>
+      </ul>
+      <p>A face-by-face mapping in meters is <code>uvBox(s, size: ...)</code>, and a flat or wrapped one is <code>uvPlanar</code>, <code>uvCylindrical</code> or <code>uvSpherical</code> (<a href="shape-tools.html">Appendix: shape tools</a>, "Texture coordinates"). An unwrapping tool, which cuts a surface into flat pieces laid on one sheet, is not among them.</p>
+
+      <h3 id="where-and-when-textures-are-made">Where and when textures are made</h3>
+      <ul>
+        <li><b>At build, on each machine.</b> Neither meshes nor images cross the network. A texture is a product of a material, made where it is needed.</li>
+        <li><b>Cached, never content.</b> A baked texture set is kept on disk under a key made of the browser program, the bake's name, its tile size and seed and a format number. It holds the three maps the world draws with (color, normal, ORM). For content the key would be the description's own hash and the vocabulary's version.</li>
+        <li><b>Only where drawn.</b> A texture is needed only by a machine that draws; a server needs none.</li>
+        <li><b>Cost stated as a requirement, or as a count.</b> For a pattern tile, "a 3 m panel with detail down to about 3 mm" is the requirement and 1024 texels the browser's choice. An image painted over a whole shape states its count (<code>size: (768 texels, 1024 texels)</code>), as a shape states its steps; a requirement form is later sugar over the count.</li>
+      </ul>
+
+      <h3 id="textures-and-images">Textures and images</h3>
+      <p>A texture is one use of the <b>image</b>, the 2D half's unifying type: a rectangle of pixels with a width and a height (<a href="images.html">Images</a>). A pattern bake is a source that makes an image once; a camera drawn into a texture (a mirror) is a source that makes a fresh image as its inputs change (<a href="cameras.html">Cameras and views</a>); a layout rendered to pixels is another (a sign). A material reads images; where they come from is the image's business.</p>
+      <p><b>Files are the escape hatch, recipes the default.</b> A file a part holds (a photograph) is stored by its content's hash. Whether a world may carry an image at all, and within what size, is open.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="materials.html">Materials</a>: what holds the maps.</li>
+        <li><a href="open-functions.html">Open functions</a>: texel functions a world writes.</li>
+        <li><a href="sculpt.html">Sculpting</a>: the <code>uv</code> channel; <a href="shape-tools.html">Appendix: shape tools</a>: the projection tools.</li>
+        <li><a href="images.html">Images</a>: the image type and its sources.</li>
+        <li><a href="loading.html">Loading</a>: the bake cache; products per machine.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Where a mapping's scale lives:</b> the cottage's 1.8 m tile is written in the shape's projection (<code>uvBox(walls, size: 1.8 m)</code>) and again in the material's bake; one of the two could read the other.</li>
+        <li><b>May a world carry an image?</b> Never; yes, as data, for what no recipe makes; or within a size the browser sets.</li>
+        <li><b>Pattern vocabulary:</b> which records and presets are vocabulary names, and how a world's own texel function is admitted beside them.</li>
+        <li><b>A tile's size in two places:</b> a tiling <code>painted</code> image is repeated by the shape's projection (<code>uvBox(walls, size: 0.4 m)</code>) and drawn at so many texels a tile; as with the cottage's boards, one could read the other.</li>
+        <li><b>Exactness:</b> a texture need only look the same on every machine; whether content states that per product.</li>
+        <li><b>Weathering:</b> the patterns carry wear in their color; pbrmaterial computes wear and grime masks. Whether wetness and seasons change a texture's inputs while the world runs.</li>
+      </ol>
+
+      <p><a href="materials.html">&larr; Materials</a> | <a href="index.html">Contents</a> | <a href="lights.html">Lights &rarr;</a></p>
+    </div>
+  </body>
+</html>

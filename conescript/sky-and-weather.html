@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Sky and Weather - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Sky and Weather</div>
+    </div>
+    <div class="text">
+      <p>The sky is a part, like the land, and the sun and moons are lights. What made them look special is two general ways of placing a thing that others need too: <b>by direction</b> (the sun, moons and stars, which walking never moves) and <b>round the camera</b> (a sky dome, the rain near the eye, which follow the camera's position). There is <b>no background color</b>: what lies behind everything is whatever the designer draws there. Weather is world state (a record the world keeps and fades between presets), drawn by parts that read it (the weather itself is not a part). Falling rain and snow follow the eye and, today, fall through roofs; a storm placed in the world and rain blocked like shadows are designs still to be built. This page sets out each and how it is written.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>The viewer</dt><dd>The camera drawing the picture, not the player. Looking through a far-seeing stone or a portal, the viewer is the projected eye.</dd>
+        <dt>Frame kind</dt><dd>How a part's place is given: placed (from a parent), round the camera (position from the camera drawing the picture, rotation from the world), by direction (<a href="frames.html">Frames</a>).</dd>
+        <dt>Crossfade</dt><dd>A blend from one state to another over a time, every number moving together.</dd>
+        <dt>Froxel fog</dt><dd>Fog computed in a grid of small cells filling the view (frustum voxels), lit by the sun.</dd>
+        <dt>Lux, nits</dt><dd>Lux is the light that falls on a surface; nits is the brightness of a surface or of the sky seen from the ground.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="sky-placed-by-direction-and-round">The sky, placed by direction and round the camera</h3>
+<pre>
+let latitude: angle = 45 deg;                      // settings of the root that the sky package reads
+let date: count = 288, within: 1 ..= 365;          // the day of the year: 15 October
+let moonLit: fraction = 0.85;                   // how much of the moon's disc is lit; a number, not worked out from the date
+
+part sky: skyDome(atmosphere: preetham(turbidity: 2.5), sun: sunFace, moon: moonFace, weather: weather,
+                  fogReach: 2400 m, fogAnisotropy: 0.3),
+          at: around(camera, rotation: world);
+light sun: sunLight(direction: sunDirection(latitude: latitude, day: date, hour: hour(now(world))),
+                   color: sky.sunColor, lux: sky.sunLux * weather.sun);
+part sunFace: sunDisc(direction: sun.direction);                          // the sun as seen: its own part, beside its light
+light moon: sunLight(direction: moonDirection(sun: sun.direction), color: color(0.80, 0.92, 1.10),
+                    lux: sky.moonLux * weather.sun);
+part moonFace: moonDisc(direction: moon.direction, sun: sun);             // the sun gives it its phase
+part stars: starfield(latitude: latitude, hour: hour(now(world))), at: around(camera, rotation: world);
+</pre>
+      <p>The numbers are an example's: 45 degrees north, day 288 (15 October), turbidity 2.5, a waxing gibbous moon 85 per cent lit. The names of the parts are the world's; the calls, <code>skyDome</code>, <code>sunLight</code>, <code>sunDisc</code>, <code>moonDisc</code>, <code>starfield</code>, <code>sunDirection</code>, <code>moonDirection</code> and <code>preetham</code>, are the sky package's spellings (<a href="packages.html">The vocabulary</a>). <code>latitude</code> and <code>date</code> are <code>let</code>s of the root (fixed), settings like the day length (<a href="fields.html">Fields</a>): the sky package reads them by those names, and the world's sun, stars and dusk all use the one pair, so they cannot disagree. <code>turbidity:</code> is <code>preetham</code>'s option, how hazy the air is (2 to 6; 2.5 is clean sea air).</p>
+      <p><b>What the sky package answers.</b> The sky part answers three numbers from the package's working of the air, so a world does not repeat its figures. <code>sky.sunLux</code> is the sun's light on a surface facing it, worked out as the sun's light crosses the air: 128 000 lux above the air, dimmed by the length of air in the way, by different amounts for red, green and blue (the air's scattering, the haze set by the turbidity, and ozone), and faded to nothing as the sun passes from 1 degree above the horizon to 1 below. <code>sky.sunColor</code> is the color of that light, which reddens as the sun sinks. <code>sky.moonLux</code> is the moon's: 0.25 lux for a full moon times the lit share squared (a half moon gives far less than half the light), coming in as the sun goes below 2 degrees under the horizon and full by 7 degrees under. The weather's <code>sun</code> share then dims the light of either (<code>weather.sun</code>, below).</p>
+      <p><b>The sun and the moon are each two things.</b> A light (<code>sunLight</code>) throws light on the world; a disc (<code>sunDisc</code>, <code>moonDisc</code>) is what the eye sees in the sky. They are placed alike but are different things: the disc is drawn in the sky's one draw, the light is the renderer's. <code>moonDisc(direction:, sun:)</code> takes the sun so that the bright side of the moon faces it; how much of the moon is lit is the root's <code>moonLit</code>. The package does not work the lit share out from the date (its moon is always up at night, a deliberate cheat), so the world states it. <code>moonDirection(sun:)</code> and <code>sunDirection(latitude:, day:, hour:)</code> are the names a world writes; they bind the package's <code>moonDirectionFor(sun)</code> and <code>sunDirectionAt(latitude, declination, hour)</code> (the declination worked out from the day). <code>starfield(latitude:, hour:)</code> turns the stars about the celestial pole, which stands <code>latitude</code> above the north horizon, 15 degrees an hour.</p>
+
+      <h3 id="dusk-and-dawn">Dusk and dawn: what the sky answers</h3>
+<pre>
+sky.duskHour                       // the hour of the day the sun has set: 17.475 (17:28) in the example
+sky.dawnHour                       // the hour it has risen: 6.525 (6:31)
+let dayLength: duration = 24 min;           // a world setting: how long a day of world time lasts
+
+on(created, {
+  let h = hour(now(world));
+  set(lampLevel, if h >= sky.duskHour || h &lt; sky.dawnHour { 1 } else { 0 });
+});
+</pre>
+      <p>The sky answers when dusk and dawn fall: <code>sky.duskHour</code> and <code>sky.dawnHour</code>, the hours of the world's day clock at which the sun stands 0.84 degrees below the horizon. That is the moment its top edge meets the horizon, allowing for the bending of its light by the air (refraction): about 0.57 degrees for the bending and 0.27 for the sun's half-width. They are worked out from the world's date and latitude by the same working that places the sun. On 15 October at 45 degrees north they are 17.475 and 6.525, so the night is 13 of the day's 24 hours. The <code>dusk</code> and <code>dawn</code> messages come when the day clock passes these hours (<a href="events.html">Events</a>), and content that asks "is it night now?" asks the sky rather than typing the hours again, so a change of date or latitude moves both together. How fast the day clock runs is the world's day length, a setting: a 24-minute day, as in the example, runs the world clock 60 times as fast as the scene's (<a href="values.html#day-length">Values: the day length</a>).</p>
+
+      <h3 id="weather-a-record-presets-a-fade">The weather: a record, presets, a fade</h3>
+<pre>
+let clear:    weatherState = weatherState(cloudLow: 0.04, cloudHigh: 0.1);
+let fair:     weatherState = weatherState(cloudLow: 0.42, cloudHigh: 0.5);
+let cloudy:   weatherState = weatherState(cloudLow: 0.74, cloudHigh: 0.65, cloudLight: 0.92, skyGray: 0.3, skyDim: 0.95,
+                                          sun: 0.55, fog: 0.0002, ambient: 0.96, tint: color(0.98, 1, 1.03), ev: 0.35);
+let overcast: weatherState = weatherState(cloudLow: 1, cloudHigh: 0.95, cloudLight: 0.8, skyGray: 0.9, skyDim: 0.85,
+                                          sun: 0.05, fog: 0.0008, ambient: 0.9, tint: color(0.97, 0.99, 1.03), ev: 1.3);
+let rain:     weatherState = weatherState(cloudLow: 1, cloudHigh: 1, cloudLight: 0.55, skyGray: 0.95, skyDim: 0.5,
+                                          sun: 0, fog: 0.0016, ambient: 0.72, tint: color(0.92, 0.97, 1.06), ev: 1.3, rain: 1);
+let snow:     weatherState = weatherState(cloudLow: 1, cloudHigh: 1, cloudLight: 0.9, skyGray: 0.95, skyDim: 0.9,
+                                          sun: 0.02, fog: 0.0013, ambient: 0.95, tint: color(0.99, 1, 1.05), ev: 1.3, snow: 1);
+let presets: List[weatherState] = [clear, fair, cloudy, overcast, rain, snow];
+var weatherIndex: count = 1;                        // which preset the weather is heading for: fair
+var weather: weatherState = fair;
+
+action(nextWeather, kind: once, suggestKey: "T");
+on(action(nextWeather), {
+  set(weatherIndex, (weatherIndex + 1) % presets.count);           // after snow, clear again
+  start(transition(weather, to: presets[weatherIndex], over: 12 s, ease: smoothstep, from: current));
+});
+</pre>
+      <p>Six presets, each a <code>weatherState</code>, a record of fifteen numbers (below). A change is a 12 s crossfade, <code>smoothstep</code>-eased (times count the simulation clock, the default, so it is not written; <code>world(...)</code> or <code>real(...)</code> is written when meant), from wherever the blend is now. A <code>transition</code> may target a record whose fields are all numbers, colors or places, and then each field fades together (<a href="animators.html#kinds">Animators: kinds</a>); the weather's fifteen numbers are numbers and one color, so they do. The world declares the action itself, <code>action(nextWeather, kind: once, suggestKey: "T")</code>: a key that cycles the weather for testing. <code>carries:</code> and <code>to:</code> may be left out of a declaration whose action carries nothing and is not aimed at anyone (<a href="visitors.html#declaring-an-action-proposal">Visitors: declaring an action</a>).</p>
+
+      <h4 id="the-weather-record">The weather record</h4>
+      <p>Every field has a type, and the record is declared once, with its defaults (<a href="values.html#records">Values: records</a>); a preset names only what differs from the defaults.</p>
+      <table>
+        <tr><th>Field</th><th>Type, default</th><th>What it is</th></tr>
+        <tr><td><code>cloudLow</code>, <code>cloudHigh</code></td><td><code>fraction</code>, required</td><td>how much of the sky the low layer, and the high one, cover</td></tr>
+        <tr><td><code>density</code></td><td><code>fraction</code> = 1</td><td>how opaque the clouds are (a multiplier on the layers' own)</td></tr>
+        <tr><td><code>cloudLight</code></td><td><code>fraction</code> = 1</td><td>how much light the clouds are lit with: 1 as in a fair day, less under a dark sky</td></tr>
+        <tr><td><code>skyGray</code></td><td><code>fraction</code> = 0</td><td>how far the blue sky is drained to gray; it also hides the stars and the moon</td></tr>
+        <tr><td><code>skyDim</code></td><td><code>fraction</code> = 1</td><td>how bright the sky is left</td></tr>
+        <tr><td><code>sun</code></td><td><code>fraction</code> = 1</td><td>how much of the sun's direct light (and the moon's) gets through, and how much of the sun's disc shows</td></tr>
+        <tr><td><code>fog</code></td><td><code>number</code> = 0</td><td>the fog's thickness for each meter of sight (0.0016 is a thick murk); under 0.00001 there is none</td></tr>
+        <tr><td><code>ambient</code></td><td><code>number</code> = 1</td><td>the scale of the sky's fill light, 1 as in a fair day</td></tr>
+        <tr><td><code>tint</code></td><td><code>color</code> = white</td><td>a tint on that fill light, channel by channel; a channel may exceed 1 (the rain's blue is 1.06)</td></tr>
+        <tr><td><code>ev</code></td><td><code>number</code> = 0</td><td>stops by which the exposure is opened up (the camera opens under a dull sky), added to the exposure curve on <a href="lights.html#suns-light-and-the-exposure">Lights</a></td></tr>
+        <tr><td><code>rain</code>, <code>snow</code></td><td><code>fraction</code> = 0</td><td>how hard it rains and snows</td></tr>
+      </table>
+      <p>That is fifteen numbers: <code>tint</code> is three. <code>weather</code> is the one <code>var</code> the world changes (with <code>weatherIndex</code>, which picks the preset); the sky dome reads it through its <code>weather:</code> option.</p>
+
+      <h3 id="parts-that-read-the-weather">Parts that read the weather</h3>
+<pre>
+part clouds: cloudLayers(heights: [1800 m, 7500 m], scales: [2500 m, 9000 m], opacities: [0.96, 0.38]),
+  cover:   [weather.cloudLow, weather.cloudHigh],
+  density: weather.density,
+  light:   weather.cloudLight,
+  offset:  [wind.at(1800 m) * now(world),                            // each layer drifts with the wind at its height:
+            wind.at(7500 m) * now(world)];                           // a formula of the world clock, unmoved at its start
+
+part rainNear: falling(kind: rain, radius: 9 m, above: 6 m, fall: 8 m/s, rate: rate(2600, per: 1 s),
+                       life: 1.5 s, spread: 2 deg, size: 2.8 cm, stretch: 0.07,
+                       color: color(0.78, 0.82, 0.88), opacity: 0.5,
+                       push: rate(1.2 m/s, per: 1 s) * wind.direction),
+               at: around(camera, rotation: world),
+               strength: weather.rain;
+part snowNear: falling(kind: snow, radius: 10 m, above: 6 m, fall: 1 m/s, rate: rate(260, per: 1 s),
+                       life: 9 s, spread: 20 deg, size: 7 cm, drag: 1.2, flutter: 0.12,
+                       color: color(0.95, 0.96, 1), opacity: 0.85,
+                       push: rate(1.44 m/s, per: 1 s) * wind.direction),
+               at: around(camera, rotation: world),
+               strength: weather.snow;
+</pre>
+      <p><b>Clouds.</b> <code>cloudLayers</code> takes the height of each layer, how many meters of ground one unit of its noise covers (<code>scales:</code>, which sets how big the clouds are) and the most of the sky the layer hides (<code>opacities:</code>, 0.96 for the low layer, 0.38 for the thin high one, each times the weather's density). Their cover, density and light follow the weather by the three settings on the part's line, which are formulas that keep themselves up to date. The light a cloud takes also comes from the sun's color through the high air, held until the sun is 6 degrees below the horizon so clouds redden after the ground does: that is the sky package's. Each layer is carried by the wind. The offset is the wind's velocity at the layer's height times the time since the world began, a velocity times a duration, which is a length (<a href="values.html#units-algebra">Values: units</a>), so a paused or wound clock puts the clouds back where they were.</p>
+      <p><b>Fog and the dome's own parts.</b> The sky dome reads the weather itself (<a href="#sky-as-drawn">below</a>): its <code>weather:</code> option is how the engine knows the weather. It drives the sky's gray and dim, the sun's and moon's discs, the stars, the haze over the horizon, the fog and the ambient light.</p>
+
+      <h4 id="falling-options">What <code>falling</code> takes</h4>
+      <table>
+        <tr><th>Option</th><th>Type</th><th>What it is</th><th>Rain, snow</th></tr>
+        <tr><td><code>kind</code></td><td><code>rain</code> or <code>snow</code></td><td>what falls</td><td></td></tr>
+        <tr><td><code>radius</code></td><td><code>meters</code></td><td>the disc the drops are born over, round the eye</td><td>9 m, 10 m</td></tr>
+        <tr><td><code>above</code></td><td><code>meters</code></td><td>how far above the eye the disc lies</td><td>6 m, 6 m</td></tr>
+        <tr><td><code>fall</code></td><td>speed</td><td>how fast it falls (for snow, the speed it settles to)</td><td>8 m/s, 1 m/s</td></tr>
+        <tr><td><code>rate</code></td><td><code>rate</code></td><td>drops born each second at full strength</td><td>2600, 260</td></tr>
+        <tr><td><code>life</code></td><td><code>duration</code></td><td>how long one drop lives</td><td>1.5 s, 9 s</td></tr>
+        <tr><td><code>spread</code></td><td><code>angle</code></td><td>how far from straight down a drop is launched</td><td>2 deg, 20 deg</td></tr>
+        <tr><td><code>size</code></td><td><code>meters</code></td><td>the width of a drop or flake</td><td>2.8 cm, 7 cm</td></tr>
+        <tr><td><code>stretch</code></td><td><code>number</code> = 0</td><td>how far a drop is drawn out along its path</td><td>0.07, 0</td></tr>
+        <tr><td><code>color</code></td><td><code>color</code></td><td>the drop's color, lit by the sky as the smoke is</td><td>(0.78, 0.82, 0.88), (0.95, 0.96, 1)</td></tr>
+        <tr><td><code>opacity</code></td><td><code>fraction</code></td><td>how much of a drop shows</td><td>0.5, 0.85</td></tr>
+        <tr><td><code>drag</code></td><td><code>number</code> = 0</td><td>how fast a drop's sideways and launch speed die away</td><td>0, 1.2</td></tr>
+        <tr><td><code>flutter</code></td><td><code>number</code> = 0</td><td>a wobble, for a flake</td><td>0, 0.12</td></tr>
+        <tr><td><code>push</code></td><td>a rate of velocity</td><td>the sideways push each drop feels: a speed that changes this much each second, along a direction</td><td>1.2 m/s each second, 1.44</td></tr>
+        <tr><td><code>blockedByRoofs</code></td><td><code>bool</code> = false</td><td>(to be built) whether whatever is above stops the fall, found as a shadow is</td><td></td></tr>
+      </table>
+      <p>The part's setting <code>strength</code>, 0 to 1, scales the rate, so half strength is half the drops; at 0.02 or less nothing falls. The engine keeps a small random spread on each drop's life, speed and size, a quick fade in and out over its life and a slight cooling, so those are not options. Each drop is a formula of its age; nothing is simulated or stored.</p>
+
+      <h3 id="the-wind">The wind, as the world states it</h3>
+<pre>
+let wind: wind = wind(direction: east, speeds: curve([(0 m, 0.5 m/s), (1800 m, 7 m/s), (7500 m, 11 m/s)]));
+wind.at(1800 m)                    // its direction times its speed at that height: 7 m/s east
+wind.direction                     // east, for the effects that lean on it
+</pre>
+      <p>The wind is a record of the vocabulary: a ground direction and a curve of speed by height. <code>wind.at(h)</code> is the velocity at height <code>h</code>, the direction times the speed there. It is a <code>let</code>, fixed, the same in every weather. It carries the clouds. The effects near the ground do not read its speeds: each states its own <code>push:</code> from its own tuning, as the table shows. Whether the wind may change while the world runs, and whether those pushes should follow its speeds instead, is <a href="#open">open</a>.</p>
+      <table>
+        <tr><th>Ground effect</th><th>Its own wind</th></tr>
+        <tr><td>Smoke</td><td>a push of 0.05 m/s each second, which its drag settles to 0.5 m/s downwind (<a href="effects.html">Effects</a>)</td></tr>
+        <tr><td>Rain</td><td>a push of 1.2 m/s each second, no drag</td></tr>
+        <tr><td>Snow</td><td>a push of 1.44 m/s each second against a drag of 1.2, which settles to about 1.2 m/s downwind</td></tr>
+        <tr><td>Grass and flowers</td><td>the groundcover's own: gusts traveling at 5 m/s, bending things by 0.3 plus half the rain's strength, times each kind's <code>wind</code> response (lawn 0.8, meadow 1, marram 1.3, ferns 0.5, flowers 0.6, moss, needles, cones and twigs 0: <a href="generators.html#the-cover-types">Generators: the cover types</a>)</td></tr>
+        <tr><td>The wind's sound</td><td>its own strength, made from the weather (<a href="sounds.html">Sounds</a>)</td></tr>
+      </table>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="placed-by-direction">Placed by direction</h3>
+      <p>Sun, moons and stars are separate named things placed by a direction that may change over time. Walking never moves them, and many may be up at once (two suns light the scene together). The direction is a formula of the world's clock, date and latitude, so every machine works it out alike and nothing crosses the network. The <code>analyticdaylight</code> package gives the sun's direction from latitude, the day of the year and the solar hour (<code>sunDirection</code> in a world, <code>sunDirectionAt</code> in the package), and the moon always up at night, opposite the sun and 30 degrees round (a deliberate cheat); its hour leaves out the equation of time and longitude. The stars are different: they turn about the pole and the camera is always at their center, so they are placed round the camera, with the world's rotation (<code>at: around(camera, rotation: world)</code>, <a href="frames.html">Frames</a>).</p>
+
+      <h3 id="round-the-camera">Round the camera</h3>
+      <p>Far backdrops (sky, stars, a skyline) follow the camera's position only. Local fields (rain, snow, dust, insects, near grass, the ocean's surface) follow the eye too. Today's rain and snow are carried with it: they fill a disc above the camera, so a walk drags the field of drops along rather than passing through it. These parts exist <b>once per camera</b>, and what they show is looked up where the camera is. Looking through a far-seeing stone or a portal, the rain is round the projected eye and is that land's rain. They are not placed parts: physics and the network ignore them, streaming and culling skip them, and the renderer resolves them per camera.</p>
+
+      <h3 id="no-background-color">No background color</h3>
+      <p>What lies behind everything is whatever the designer draws there: a gradient by the atmosphere's curvature, a skybox, a dome. In a ring world, or inside a cylinder like Rama, nothing is left to fill. A plain color for pixels nothing covers is the engine's default, not content. Likewise the sky's fill light (the ambient) is an approximation of light from what is not drawn; with the surroundings drawn, it comes from them.</p>
+
+      <h3 id="weather-is-world-state">Weather is world state</h3>
+      <p>The weather is a value the world keeps and changes, the same for every visitor, read by formulas (clouds, rain, snow, the sun's strength, the exposure, the wind's sound) and by the sky dome (the fog, the ambient, the sky's gray and dim). Moved by a pure animator, it is the cheapest kind of shared value: between changes it is a formula every machine computes alike from a start, a target, a start moment and a length; only the start of a change crosses the network, and a late joiner is told the change in progress. A change asked for halfway through a fade starts from the blend on screen, so nothing jumps.</p>
+
+      <h3 id="weather-placed-in-the-world">Weather placed in the world</h3>
+<pre>
+part storm1: storm(radius: 600 m, strength: 1),                         // (to be built)
+  at: (...) + wind.at(0 m) * (now(sim) - formed);                       // moves with the wind
+strength: rainAt(storms, camera.place);                                 // a setting of rainNear, which sits on its line
+</pre>
+      <p>Today the rain is the weather's: <code>weather.rain</code>, the same everywhere, as the example above has it. The design that would replace it is a storm, a placed part that moves with the wind; far off it is drawn as a curtain (the sheet of rain crossing the field toward you), and the near drops round the camera ask the storms how hard it is raining at each point with <code>rainAt</code>, so the first few drops come at its edge. Neither the storm nor <code>rainAt</code> is built; the examples on this page use the weather's rain.</p>
+
+      <h3 id="falling-weather-is-blocked-like-a">Falling weather and roofs</h3>
+      <p>Today's rain and snow fall through roofs: nothing above stops them, and they are not blocked by a cabin, a porch or a tree. This is the default of <code>falling</code>. The design that would stop them is <code>blockedByRoofs: true</code> (to be built): rain and snow are then obstructed by whatever is above, found by the engine as a shadow is, with the "light" being the sky along the fall's direction (slanted in wind), so a cabin, a porch, a bridge or a tree needs no content. Designer-marked indoor areas remain for what shape cannot say. Sound's shelter would read the same answer (<a href="sounds.html">Sounds</a>).</p>
+      <p><b>Fidelity is the designer's.</b> Rain stopped by roofs is one designer's choice: another may want X-rays seen passing through roofs, or rain indoors on purpose. What falling things are blocked by is a setting of the falling effect, not a fixed rule.</p>
+
+      <h3 id="wind">The wind</h3>
+      <p>The wind is one value for the world, a <code>let</code>, <code>wind(direction: east, speeds: curve(...))</code>: for example east, 0.5 m/s at the ground, 7 m/s at 1800 m, 11 m/s at 7500 m, the same in every weather. The clouds read it as <code>wind.at(h)</code>; smoke, snow, rain, the grass and the wind's sound each state their own push or strength (<a href="#the-wind">above</a>). A wind whose strength follows the weather, stated once and read by all, is the design that would replace those; whether its value may change (a <code>var</code>) is open.</p>
+
+      <h3 id="regions-that-override">Regions that override</h3>
+      <p>In a labyrinth underground, for example, the weather is not drawn at all: no sun, sky, fog, rain or birds; a dim warm ambient; a fixed exposure (EV 6); a camera that sees 120 m; a drawing layer of its own. The region states its settings once and the engines that care read them.</p>
+      <p>Under the hypothesis of scenes, the labyrinth is not a region of the world but a scene of its own, with its own sky (none), light and exposure, reached through a portal (<a href="worlds.html#scenes">Worlds, scenes and regions</a>). "Region" on that page means something else: a part of one scene that wakes when it might be seen. A zone inside one scene with settings of its own (a sheltered porch, deep water) is a zone with settings (<a href="events.html#zones">Events: zones</a>). A part is drawn only while its parent is, so a flock of birds that is a child of a sky is gone wherever that sky is not (<a href="parts.html">Parts</a>).</p>
+
+      <h2 id="sky-as-drawn">The sky as drawn</h2>
+      <p>The sky is one full-screen draw of a shader fed by <code>analyticdaylight</code>. <code>preetham(turbidity:)</code> is the package's whole day sky, not Preetham's formula alone: Preetham's clear-sky formula (a formula for the sky's color by direction from the sun's position and the air's haze) down to 6 degrees above the horizon, blending into a twilight patch (a glow round the sun's side and a pink band opposite) from there into the night, and a night floor, a deep blue that is never black. Over it are drawn the sun's disc, the moon's disc with its phase, and stars turning about the pole, then the clouds, then the weather's gray and dim. Stars and moon are set to read the same however the exposure is. The image-based lighting (light from the sky onto surfaces) uses an even sky that is never drawn.</p>
+      <p>The dome's <code>weather:</code> option is how the engine knows the weather. From it the dome takes the gray (the color drained toward a cool gray, and the stars and the moon hidden as the sky grays), the dim, the discs (the sun's disc shows by the weather's <code>sun</code>), the stars, a haze over the horizon, the fog and the ambient. The haze is the fog's thickness over its reach, <code>1 - exp(-fog * fogReach)</code>, mixed over the sky near the horizon (by the direction's rise), in the color of the sky just above the horizon; the same color is the fog's. The fog is 48 see-through sheets facing the camera from 8 m to its <code>fogReach</code>, 2.4 km (<code>fogReach: 2400 m</code>), plus the renderer's froxel fog with <code>fogAnisotropy: 0.3</code> (how much it scatters light forward), made only where the graphics are good enough, driven by the weather's fog number. The ambient light is the sky's average radiance (taken over the hemisphere with a cosine weight), plus a little light thrown back from the ground and a night floor, times the weather's <code>ambient</code> and, channel by channel, its <code>tint</code>. The render package's own sky is an analytic dusk standing in for a physical atmosphere, without moon or stars.</p>
+      <p>Rain and snow are vfx emitters aimed at the viewer's eye once a frame: rain from a disc 9 m in radius 6 m above the eye, falling at 8 m/s, 2600 drops a second at full strength; snow from a disc of 10 m, about 1 m/s, 260 flakes a second (<a href="#falling-options">the options</a>). Each drop is a formula of its age, so nothing is simulated or stored, and each visitor's rain is different drops.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="lights.html">Lights</a>: the sun's light, the moon by night, exposure.</li>
+        <li><a href="frames.html">Frames</a>: by direction and round the camera.</li>
+        <li><a href="cameras.html">Cameras and views</a>: per-camera parts, the far-seeing stone.</li>
+        <li><a href="effects.html">Effects</a>: the particles rain and snow are drawn with.</li>
+        <li><a href="sounds.html">Sounds</a>: the wind's sound and shelter.</li>
+        <li><a href="animators.html">Animators</a>: the crossfade.</li>
+        <li><a href="distribution.html">Distribution</a>: once per camera, outside client, server and both.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Things drawn only round each viewer's eye:</b> how content declares a per-camera part (<code>around: eye</code>), outside client, server and both.</li>
+        <li><b>Value types with presets:</b> how a record like the weather state and its named values are declared; a record's declaration is written (<a href="#the-weather-record">above</a>), but a vocabulary type with its own presets is not.</li>
+        <li><b>One fact, two statements:</b> dawn and dusk follow from date and latitude; which settings are derived, so a world cannot state ones that disagree. The answer for dusk and dawn is here (<a href="#dusk-and-dawn">the sky answers them</a>); which other settings are derived remains open.</li>
+        <li><b>Where a change of weather comes from:</b> a schedule, a random draw per run, a handler; each is expressible.</li>
+        <li><b>Shelter and storms:</b> rain and snow blocked by shape as a shadow (<code>blockedByRoofs</code>), and a storm placed in the world with <code>rainAt</code>, are to be built; plus designer-marked zones: how they are stated, and how one setting on a falling effect says what blocks it.</li>
+        <li><b>A wind value:</b> a <code>let</code> or a <code>var</code>; one wind read by the ground effects' pushes, the sound and the waves, which each state their own numbers today.</li>
+        <li><b>Who may change the clock's rate:</b> pausing stops everyone's day in a shared world.</li>
+        <li><b>Recovery and settings by region:</b> a region's overrides stated once, read by every engine. Under the hypothesis of scenes, settings belong to a scene (<a href="worlds.html">Worlds</a>), and a zone's settings to the zone (<a href="events.html#zones">Events: zones</a>); how a zone's settings are written is open.</li>
+        <li><b>A scene's own sky and clock:</b> whether each scene has its own day, sun and weather, or shares the world's (<a href="worlds.html#open">Worlds, scenes and regions</a>).</li>
+      </ol>
+
+      <p><a href="lights.html">&larr; Lights</a> | <a href="index.html">Contents</a> | <a href="effects.html">Effects &rarr;</a></p>
+    </div>
+  </body>
+</html>

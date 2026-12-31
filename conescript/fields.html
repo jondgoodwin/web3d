@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Fields - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Fields</div>
+    </div>
+    <div class="text">
+      <p>A <b>field</b> is a named value a part, a model or the world holds, as a field is in a struct: a lantern's size, its gain, the world's lamp level, which guard lies. Every declared field has a type, and usually a unit, a range and a default. Three questions are asked of every field, and the declaration answers each. Does it change while the world runs? The word that starts the declaration says: <code>let</code> is fixed, <code>var</code> may be changed by anything, <code>calc</code> is worked out from other values. Does each copy of a model have its own value, or is there one for them all (own, or <code>common: true</code>)? And where does it live: on each visitor's machine, on the server, or on both (<code>lives: client</code>, <code>lives: server</code>, <code>lives: both</code>)?</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+<pre>
+let  name: type = default, within: lo ..= hi, common: true, lives: client | server | both
+var  name: type = start,   within: lo ..= hi, common: true, lives: client | server | both
+calc name: type = expression, common: true, lives: client | server | both
+</pre>
+      <p>The type is always a type, never a bare range: a unit name (<code>meters</code>, <code>candelaPerNit</code>; <a href="values.html#unit-types">Values: a unit as a type</a>), a <code>duration</code>, a kind of value (<code>number</code>, <code>fraction</code>, <code>bool</code>, <code>moment</code>, <code>color</code>, <code>place</code>, <code>point</code>, <code>direction</code>, <code>offset</code>, <code>shape</code>, <code>material</code>; the four of three numbers are one type under several names, each saying what the value is for, <a href="values.html#place-type">Values: positions</a>), a model's name (<code>guard</code>), a record, an enum, a <code>List[T]</code>, or a <code>Table[body, T]</code> keyed by body. A declared field always states its type. After the default come the options, named by the argument rule (<a href="expressions.html#first-argument">Expressions</a>), in this order, each written only when it applies:</p>
+      <table>
+        <tr><th>Option</th><th>Meaning</th></tr>
+        <tr><td><code>within: lo ..= hi</code></td><td>the range of values the field may hold, in the type's unit (a rule, an editor's slider and a hint to the encoding)</td></tr>
+        <tr><td><code>common: true</code></td><td>one value for the model and all its copies; without it every copy has its own</td></tr>
+        <tr><td><code>lives: client</code> | <code>server</code> | <code>both</code></td><td>where the field is kept</td></tr>
+      </table>
+<pre>
+model lanternHead {                  // a model (models.html)
+  let size     : number = 1, within: 0.5 ..= 1;     // own and fixed: 1 for the path lanterns, 0.7 on the wall
+  let panel    : ?shape = None;                     // own: the mount's solar panel, or none
+  let hangsAt  : place = (0, 0, 0);                 // own: where the head sits on its mount
+  let nearGain : number = 1.45,
+    within: 1 ..= 2,
+    common: true;                                   // fixed and common: a named number
+  var gain     : number = 1,
+    within: 1 ..= nearGain;                         // own and changing: brighter while someone is near
+  let cdPerNit : candelaPerNit = 0.45 candelaPerNit,
+    within: 0 ..= 2,
+    common: true;                                   // one value for the model and its copies
+}
+
+var lampLevel: fraction = 0,
+  within: 0 ..= 1;                                  // the world's: one lamp level for every lamp
+
+part labyrinth.hallOfTwoDoors {
+  let liar  : guard = draw([westGuard, eastGuard], per: run), lives: server;   // drawn each run; never sent
+}
+part labyrinth {
+  var asked: Table[body, bool] = false,
+    lives: both;                                    // one question per visitor
+}
+</pre>
+      <h3 id="defaults-and-construction">Defaults and construction</h3>
+      <p>A copy gives its fields' values by the argument rule: a field <b>without a default is required</b> and may be given by position, in declared order, or by name; a field <b>with a default must be named</b>. Positional values come first, and after the first named value every value is named. A field without a default is declared before those with defaults. A copy gives its values by name: <code>lanternHead(size: 0.7, panel: Some(solarPlates(gap: 0 m)))</code>; a model with required fields may take them by position, as <code>guard(kiltBlue, 1.82 m)</code> would if <code>kilt</code> and <code>height</code> were its two required fields.</p>
+
+      <h3 id="fixed-and-mutable">let, var and calc</h3>
+      <p>The word that opens a declaration says how the field may change.</p>
+      <ul>
+        <li>A <code>let</code> is fixed: given when the part is made and never changed while the world runs.</li>
+        <li>A <code>var</code> can be changed by anything: an event's <code>set</code>, an animator, physics, a visitor.</li>
+        <li>A <code>calc</code> is worked out again whenever what it reads changes, in dependency order (<a href="subscriptions.html">Subscriptions</a>). Nothing else writes it.</li>
+      </ul>
+      <p>The choice is kept in the declaration because it has consequences: a <code>let</code> that feeds construction can never force a rebuild, and the engine knows it need never send it again. A <code>let</code> whose formula reads something changeable is an error: the browser says "did you mean calc?". A value to return to, such as a resting height or a starting color, is a named <code>let</code>.</p>
+
+      <h3 id="named-numbers">Named numbers: a let stands for its value</h3>
+      <p>A <code>let</code> never changes, so it may be used anywhere a literal may: in a range's bounds, in a default, in a chase's goal and speed, in a duration. A number used in several places is written once, given a name, and changed in one place. The lantern's nearness gain is used three times, as the gain's top, as the chase's goal and in its speed:</p>
+<pre>
+let nearGain: number = 1.45,
+  within: 1 ..= 2,
+  common: true;                                     // fixed: how much brighter a lantern is drawn near it
+var gain    : number = 1,
+  within: 1 ..= nearGain;                           // a range bound
+on(created, start(chase(gain, toward: if near &amp;&amp; lampLevel &gt; 0 { nearGain } else { 1 },   // a goal
+                        speed: rate(nearGain - 1, per: 0.4 s))));                          // a speed
+</pre>
+      <p>A <code>let</code>'s default may itself be an expression of fixed values: <code>let wallTop: meters = floorTop + 1.1 m</code>, <code>let laneHead: place = rack - lane * laneLength</code>. It is worked out once, when the part is built, in the order what reads what (<a href="loading.html#order-follows-dependencies-not-the-tree">Loading: order follows dependencies</a>).</p>
+      <p>A model's measurements that every one of its shapes shares (a plinth's height, the glass's foot) are named numbers the same way: <code>common</code> lets, which the shapes written in the model read by name, without their being passed (<a href="construction.html#shape-is-a-function">Construction: a shape is a function</a>).</p>
+<pre>
+model lanternHead {
+  let glassFoot: meters = 0.26 m, common: true;         // read by panes, tracery and roof
+  let glassTop : meters = 0.38 m, common: true;
+}
+</pre>
+
+      <h3 id="own-and-common">Own and common</h3>
+      <p>Without <code>common: true</code>, a field is <b>own</b>: every copy of a model has its own value (each lantern's size, its frame, its gain). With <code>common: true</code>, there is <b>one value</b>, held by the model and read by every copy, and it moves with the model. Change <code>cdPerNit</code> on the path lanterns and all twelve change together (models.html). Three consequences:</p>
+      <ul>
+        <li>A rule written on a model runs for each copy; a rule that reads and writes only common fields runs once.</li>
+        <li>Construction that reads only common fields, or own fields whose values are equal, is built once and drawn many times.</li>
+        <li><b>A copy that sets a common field starts a family of its own</b>: <code>lanternHead(cdPerNit: 1.2 candelaPerNit)</code> gives the new model its own common value, shared by it and its own copies; <code>lanternHead</code> and its other copies keep theirs. The wall lanterns' light is 1.2 and the path lanterns' stays 0.45 (<a href="models.html#copy-sets-common">Models</a>).</li>
+      </ul>
+
+      <h3 id="where-a-field-lives-client-server">Where a field lives: client, server, both</h3>
+      <table>
+        <tr><th>Value of <code>lives:</code></th><th>Meaning</th><th>Example</th></tr>
+        <tr><td><code>server</code></td><td>Lives only on the server and is never sent. This is what keeps a per-run secret out of a description anyone can download. Any logic that reads it can run only on the server.</td><td>Which guard lies: nothing in the protocol carries it; a browser is told only the line a guard said.</td></tr>
+        <tr><td><code>both</code></td><td>Kept by the server and seen by every visitor.</td><td>Whether a visitor has had its question: every visitor can see that a guard refuses a second one.</td></tr>
+        <tr><td><code>client</code></td><td>Each visitor's machine keeps its own; two visitors may see different values, and that is correct.</td><td>A face's smile, stepped in each view; a paint splat's fade. A field computed for each visitor carries <code>lives: client</code>: a path lantern's <code>near</code>, true on a visitor's machine while that visitor is within 4 m (<code>occupied(post, by: me)</code>, <a href="events.html#zones">Events: zones</a>), so each visitor sees the lantern by them brighten.</td></tr>
+      </table>
+      <p>Where a field lives mostly follows from where the rules that read and write it run: if the server runs combat, the server's rules decide which fields change and what the protocol sends. The label is kept anyway, partly to keep the protocol minimal. The option is written only when it matters; a field that says nothing lives where its rules put it.</p>
+
+      <h3 id="fields-keyed-by-being">Fields keyed by body</h3>
+      <p>Some values exist once per visitor. A field whose type is <code>Table[body, T]</code> holds one value of <code>T</code> for each body that comes along, read and written as <code>asked[v]</code>. Content still never names a player: the key is a handle on a body, whatever body a visitor drives (visitors.html). A keyed value needs a lifetime, and the lifetime is an event, stated by relation to the world:</p>
+<pre>
+on(left(underground, by: v), set(asked[v], false));  // a row lasts while its body is below
+</pre>
+      <p>Keys may be compound: an illustrated faction standing is <code>var standing: Table[(body, faction), number] = 0, within: -1 ..= 1, lives: server</code>, written only by world rules.</p>
+
+      <h3 id="derived-fields">Calculated fields</h3>
+      <p>A field defined by a formula is a <code>calc</code>: <code>calc near: bool = occupied(post, by: me), lives: client</code>. The formula is its definition, written on the declaration. A <code>calc</code> is never written by <code>set</code> or by an animator; to change it, change one of the values it reads (<a href="subscriptions.html">Subscriptions</a>). A field a chase or a transition moves (<code>gain</code>, <code>lampLevel</code>) is written by an animator, so it is a <code>var</code>.</p>
+
+      <h3 id="world-settings-are-fixed-fields-of">World settings are lets of the root</h3>
+      <p>The world is the root (parts.html), so its settings are its <code>let</code>s, and their types are the contracts of rules the browser always runs: the day clock, and where a body that is lost is set down (<code>let recoverAt: place</code>, <a href="physics.html#ragdoll">Physics: the ragdoll</a>). The walking, falling and landing numbers are not among them: they are the engine's own settings (<a href="physics.html#built-in-rules-and-their-numbers">Physics</a>). Written as <code>let</code>s, they need no new word. The day length is one: <code>let dayLength: duration = 24 min</code> says how fast the world clock runs against the scene's (<a href="values.html#day-length">Values: the day length</a>). Others are the sky's: <code>let latitude: angle = 45 deg</code> and <code>let date: count = 288</code> (the day of the year), which the sky package reads by those names, and the moon's lit share <code>moonLit</code> (<a href="sky-and-weather.html#sky-placed-by-direction-and-round">Sky and weather</a>). A setting must be either given or calculated, never both: dawn's hour follows from the date and the latitude, so a world that gives those does not also give dawn; it asks the sky, <code>sky.dawnHour</code> (<a href="sky-and-weather.html">Sky and weather</a>).</p>
+
+      <h3 id="two-kinds-of-randomness">Two kinds of randomness</h3>
+      <p>A field's default may come from the world's seed, the same on every machine and every run (the rocks of a scatter, say), or be drawn afresh each run with <code>draw(choices, per: run)</code>, so a puzzle's answer cannot be read from the description (the riddle's liar). A <b>run</b> lasts from the world's start on the server until the server stops, so <code>draw(choices, per: run)</code> is one draw for everyone in the world. A test that needs to fix the draw (so the east guard lies) does so with the browser's test tooling, not with anything in the content (<a href="outside.html#fixed-draws">Outside the content: fixing a draw for a test</a>).</p>
+
+      <h2 id="what-it-means">What it means</h2>
+      <ul>
+        <li><b>A field is one value.</b> There is no hidden stored value under a shown one: an animated <code>var</code> holds whatever its last motion left, and a <code>calc</code> reads it as a spreadsheet cell reads a cell.</li>
+        <li><b>A field's value at execution</b> is part of the part's execution state, beside its id, its current placement and its products. That state is plain values: what the server stores, sends to a visitor who arrives late, and saves.</li>
+        <li><b>A field is addressable.</b> Any value the author declares can be named and read by the rule systems allowed to see it. Which parts may write which fields is open (events.html).</li>
+        <li><b>Metadata is for the tools too.</b> Units, ranges and defaults are carried for the editors people build worlds with, not only for checking.</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="values.html">Values and types</a>: the types a field may have.</li>
+        <li><a href="models.html">Models</a>: own and common across copies.</li>
+        <li><a href="subscriptions.html">Subscriptions</a>, <a href="events.html">events</a> and <a href="animators.html">animators</a>: the three ways a field changes.</li>
+        <li><a href="distribution.html">Distribution</a>: what client, server and both mean on the network.</li>
+        <li><a href="visitors.html">Visitors</a>: bodies, the keys of per-visitor fields.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><s>Whether <code>mutable</code> should be inferred</s> Answered: the word is written, as <code>let</code> or <code>var</code>.</li>
+        <li><b>A field shown only to its own visitor:</b> a quest log needs a value the server keeps and only that visitor sees. A fourth place beside client, server and both ("shown to its body"), a server field told by private reply, or <code>both</code>.</li>
+        <li><b>Relevance to each view:</b> "only for faces within 40 m of the eye" is neither client, server nor both.</li>
+        <li><b>Types used but not defined</b>: <code>region</code>, <code>set of body</code>, <code>moment</code>, enums, tables keyed by body.</li>
+        <li><b>Field types.</b> The balloon's ride is a field of type <code>animator</code>, because two rules need the same built animator; it answers <code>length()</code> and <code>timeAt(along:)</code> (<a href="animators.html#asking-an-animator">Animators: asking an animator</a>). The burner's schedule is made of <code>span</code>s, by <code>pulse</code> and <code>until</code> (<a href="blocks.html#value">Blocks</a>). A part's <code>offset</code> has the type <code>offset</code> (<a href="frames.html#offset">Frames</a>).</li>
+        <li><b>Lifetimes of keyed values</b>: written as handlers; whether a keyed field can declare its own lifetime.</li>
+        <li><b>Persistence</b>: which fields survive a server restart.</li>
+      </ul>
+
+      <p><a href="parts.html">&larr; Parts</a> | <a href="index.html">Contents</a> | <a href="models.html">Models, copies and spawning &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Outside the Content - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Outside the Content</div>
+    </div>
+    <div class="text">
+      <p>A running world involves many things that are not in any world's downloadable content. The people visiting, who they are, which figure each is driving at this moment, the keys they press: none of it is written in a world, and a world never names it. <b>Content never names a player.</b> This page lists what lies outside the content and where each thing belongs. It does not design those things: they belong to the browser, to services beside it, and to the person, each of which has its own design.</p>
+
+      <h2 id="what-lies-outside-and-where">What lies outside, and where</h2>
+      <table>
+        <tr><th>What</th><th>Where it lives</th><th>What the content sees of it</th></tr>
+        <tr><td><b>Players:</b> the people visiting</td><td>the person, through their browser</td><td>the parts a visitor drives, and their actions (<a href="visitors.html">Visitors</a>)</td></tr>
+        <tr><td><b>Identity and authentication:</b> who a person is, and proof of it</td><td>an identity service</td><td>nothing</td></tr>
+        <tr><td><b>Registration of an avatar:</b> "this is my avatar", independent of any world</td><td>an identity or registration service</td><td>nothing; the description arrives for the world to present (<a href="avatars.html">Avatars</a>)</td></tr>
+        <tr><td><b>The avatar's description</b>, fetched for a person (written in this language, owned by the person)</td><td>kept with the person's registration; fetched by the browser on entry</td><td>a person description to present, never to keep (<a href="avatars.html#own">Avatars</a>)</td></tr>
+        <tr><td><b>Possession and the session:</b> which part a person drives now, over which connection</td><td>the browser and the world's server</td><td>whether a part <code>mayDrive</code> visitors; the part that acted (<a href="visitors.html">Visitors</a>)</td></tr>
+        <tr><td><b>The visitor's own camera</b>, which follows the part they drive</td><td>the browser's built-in rule</td><td>nothing; the content names only cameras it makes (<a href="cameras.html#own">Cameras</a>)</td></tr>
+        <tr><td><b>The person's settings:</b> key bindings and input mapping; captions, translation and other preferences</td><td>the person's settings, applied by the browser</td><td>named actions only, never keys (<a href="visitors.html">Visitors: input mapping</a>; <a href="overlays.html">Overlays</a>)</td></tr>
+        <tr><td><b>The person's avatar policy:</b> what a world may do to their avatar</td><td>the person's settings, applied by the browser before entry</td><td>an avatar it may present, or a visitor who did not come (<a href="avatars.html#policy">Avatars</a>)</td></tr>
+        <tr><td><b>Reserved actions:</b> leave, portal home, menu, mute, block</td><td>the browser</td><td>nothing; they are never received (<a href="visitors.html">Visitors: three tiers</a>)</td></tr>
+        <tr><td><b>The browser's own controls</b> and its generic action menu</td><td>the browser</td><td>the world gives labels and availability (<a href="overlays.html">Overlays</a>)</td></tr>
+        <tr><td><b>Payment</b></td><td>outside the browser's content</td><td>nothing</td></tr>
+        <tr><td><b>Messaging</b> between people</td><td>outside the browser's content</td><td>nothing; speech inside a world is an act (<a href="visitors.html">Visitors: speech</a>)</td></tr>
+        <tr><td><b>What a person carries between worlds</b></td><td>the person, as gifts a world granted (<a href="portals.html#worlds">Portals</a>)</td><td>what the destination accepts</td></tr>
+        <tr id="site-requirements"><td><b>Why a thing stands where it does:</b> a site's requirements, such as "flat to 45 cm, 3 m clear of every solid, far from the balloon" for a bowling lane</td><td>the designer's choice of a place, and their own tools for checking it</td><td>nothing: the content states the place chosen (<code>at ...</code>), not the reasons it was chosen</td></tr>
+        <tr id="fixed-draws"><td><b>Fixing a draw for a test:</b> making the riddle's liar the east guard in a scripted run, where the content says <code>draw(choices, per: run)</code></td><td>the browser's own test tooling, which can set the draw from outside before the world starts</td><td>nothing: there is no content syntax for it, and no field or flag a world could read to tell a fixed draw from a free one</td></tr>
+        <tr id="checks"><td><b>Checks a world holds:</b> a test that counts agree (the looking-glass's counts of crossings, loops, escapes and exits, which a test reads and compares)</td><td>the browser's own test tooling: checks are test tooling, not content</td><td>nothing: a world's content carries no check, and a world is no different for having one run on it</td></tr>
+        <tr id="test-hooks"><td><b>Test hooks:</b> counters a test reads to see that something happened (how many glows were sent, how many balls bowled, how many resets finished)</td><td>the browser's own test tooling, which can watch any value and any act from outside</td><td>nothing: a world neither keeps nor reads them</td></tr>
+      </table>
+
+      <h2 id="why-the-line-is-drawn-here">Why the line is drawn here</h2>
+      <ul>
+        <li><b>Trust.</b> Machines trust neither each other nor the content. A world that could read who a person is, or press their keys, could follow them between worlds or act in their name (<a href="distribution.html">Distribution</a>).</li>
+        <li><b>Safety.</b> A visitor must always be able to leave, mute or block, whatever a world draws or decides (<a href="overlays.html">Overlays</a>).</li>
+        <li><b>Portability.</b> A person's habits and their avatar carry from world to world because they are the person's, not any world's.</li>
+      </ul>
+
+      <h2 id="deferred">Deferred</h2>
+      <p>Not yet explored enough to judge:</p>
+      <ul>
+        <li><b>Multiplayer configuration:</b> group size, raids, targeting.</li>
+        <li><b>World-defined overlays and input:</b> maps, communication, grouping, equipment and bag slots, key and gesture mappings.</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="avatars.html">Avatars</a>: which pieces of an avatar are outside.</li>
+        <li><a href="visitors.html">Visitors and their actions</a>: drivers, actions, input mapping.</li>
+        <li><a href="distribution.html">Distribution</a>: many visitors; secrets; trust.</li>
+        <li><a href="overlays.html">Overlays</a>: the browser's own controls.</li>
+        <li><a href="packages.html">The vocabulary and packages</a>: why a world cannot reach the network, files or memory.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Where a person's avatar description is kept,</b> and who may fetch it.</li>
+        <li><b>Persistence:</b> which server state survives a restart; bags belong to the visitor, who is outside the content (<a href="distribution.html#open">Distribution</a>).</li>
+        <li><b>Gifts kept between worlds:</b> where a thing a world granted lives once the visitor has left, and in what form (<a href="avatars.html#open">Avatars</a>).</li>
+        <li><b>Multiplayer configuration and world-defined input:</b> deferred (<a href="visitors.html#open">Visitors</a>).</li>
+      </ul>
+
+      <p><a href="distribution.html">&larr; Distribution</a> | <a href="index.html">Contents</a> | <a href="shape-tools.html">Appendix: shape tools &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>A Shopkeeper's Dialogue - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: A Shopkeeper's Dialogue</div>
+    </div>
+    <div class="text">
+      <p><b>This whole page is an illustration.</b> It shows one shopkeeper's dialogue used by many shopkeepers, with hundreds of lines chosen by many variables. The spelling of dialogue itself (<code>dialogue</code>, <code>line</code>, <code>choice(..., then:)</code>) is Text's illustration, not a chosen form. Every name and number here is made up.</p>
+
+      <h2 id="what-the-shopkeepers-are">What the shopkeepers are</h2>
+      <p>Imagine a small market by the harbor: three stalls under awnings, a baker, a potter and a fishmonger, each standing behind a counter. Walk up to one and speak, and a panel opens over the middle of your picture, the scene behind it darkened. The shopkeeper greets you: in the evening "Evening. The lamps are lit.", in the rain "Come in out of the rain.", the first time "Welcome to Ada's bakery.", and if you are a regular "Back again!". Then a line of patter, a different one each day, shared by every shopkeeper in the market: "They say the brook runs high this week." Below, one button for each thing the stall sells, with its price ("A loaf, 3 coins"); a button to haggle; and "Goodbye". Buy something and the shopkeeper says "There you are." over the counter for everyone near to see, and remembers you bought. Haggle once: a stranger is told "Come back when I know you."; someone who has bought three times or more gets a tenth off from then on; a second haggle gets "That's my last word." The three shopkeepers say the same kinds of thing in the same way, but each has its own name, its own wares and its own prices: the potter's are dearer than the baker's.</p>
+
+      <h2 id="listing">The listing</h2>
+<pre>
+// Everything on this page is an illustration.
+struct ware {
+  name:  text;
+  price: coins;
+}
+
+// ===== The shopkeeper: one model, several shops =====
+model shopkeeper {
+  let shop: text;                                          // own: "Ada's bakery"
+  let wares: List[ware];                                   // own
+  let markup: number = 1.2, within: 1 ..= 1.5;             // own: how dear this stall is
+  let patter: List[text] = ["They say the brook runs high this week.",
+                            "The balloon went up twice yesterday.",
+                            "Mind the lanterns on your way home."], common: true;   // every shopkeeper's
+  var custom: Table[body, number] = 0, lives: server;      // own: how often each visitor's body has bought here
+  var haggled: Table[body, bool] = false, lives: server;   // own: whether each has haggled here
+
+  part body: people.averageWoman;                          // a plain body: no driver, no visitor takes it over
+
+  fn priceOf(w: ware, v: body) coins {
+    let base = w.price * markup;
+    if custom[v] >= 3 &amp;&amp; haggled[v] { base * 0.9 } else { base }
+  }
+
+  fn greeting(v: body) text {
+    if lampLevel > 0 { "Evening. The lamps are lit." }
+    else if weather.rain > 0.5 { "Come in out of the rain." }
+    else if custom[v] == 0 {
+      var words = "Welcome to ";
+      words &lt;- shop, ".";
+      words
+    }
+    else { "Back again!" }
+  }
+
+  fn offerText(w: ware, p: coins) text {                   // "A loaf, 3 coins"
+    var words = w.name;
+    words &lt;- ", ", p;
+    words
+  }
+
+  fn talk(v: body) dialogue {
+    let buying = List[choice]() &lt;- each w in wares yield
+                   choice(offerText(w, priceOf(w, v)), then: send(buy(w, by: v), to: self));
+    dialogue(List[dialogueItem]() &lt;-
+      line(greeting(v)),
+      line(patter[dayOf(now(world)) % patter.count]),
+      each buying,
+      choice("Can you do better on the price?", then: send(haggle(by: v), to: self)),
+      choice("Goodbye.", then: say(self, "Mind how you go.", to: v)))
+  }
+
+  on(action(speak, to: self, by: v), present(talk(v), to: v));
+
+  on(message(buy, w, by: v), {
+    set(custom[v], custom[v] + 1);
+    say(self, "There you are.", to: v);
+  });
+  on(message(haggle, by: v), {
+    if haggled[v] {
+      say(self, "That's my last word.", to: v);
+    } else if custom[v] >= 3 {
+      set(haggled[v], true);
+      say(self, "For you, a tenth off.", to: v);
+    } else {
+      set(haggled[v], true);
+      say(self, "Come back when I know you.", to: v);
+    }
+  });
+}
+
+// ===== The market: three copies =====
+part market,
+  at: (-40, land.height((-40, 0, 470)), 470)
+{
+  part baker: shopkeeper(shop: "Ada's bakery", markup: 1.1,
+      wares: [ware(name: "A loaf", price: 3 coins), ware(name: "A honey cake", price: 5 coins)]),
+    at: (0, 0, 0);
+  part potter: shopkeeper(shop: "Bran's pots", markup: 1.4,
+      wares: [ware(name: "A jug", price: 12 coins), ware(name: "A bowl", price: 8 coins)]),
+    at: (6, 0, 0);
+  part fishmonger: shopkeeper(shop: "The harbor catch",
+      wares: [ware(name: "Two mackerel", price: 4 coins)]),
+    at: (12, 0, 0);
+}
+
+// ===== The world's dialogue panel: how this world shows a presented dialogue =====
+folder talkPanel {
+  var with: ?body = None, lives: client;                        // whose body the panel is talking to, if anyone
+  var showing: dialogue = dialogue([]), lives: client;
+  calc picture: image = layout(
+    box([column(List[element]() &lt;-
+            each l in linesOf(showing) yield text(l, wrap: 364 px),
+            each c in choicesOf(showing) yield button(c.words, does: choose(c)),
+          style: styles.dialog, gap: 8 px, padding: 18 px, size: (400 px, auto),
+          anchor: (0.5, 0.5), pivot: (0.5, 0.5))],
+        style: styles.scrim, anchor: (0, 0, 1, 1), modal: true, visible: with != None));
+  on(presented(d, by: s, to: you), {
+    set(showing, d);
+    set(with, Some(s));
+  });
+  on(action(choose, c, by: you), set(with, None));
+}
+
+// ===== A choice comes back as an action the world answers =====
+on(action(choose, c, by: v), send(c.then));
+</pre>
+
+      <h2 id="walking-through-it">Walking through it</h2>
+
+      <h3 id="one-model-common-and-own-fields">One model, common and own values</h3>
+      <p><code>shopkeeper</code> is a <a href="models.html">model</a>. Its own <a href="fields.html">declared values</a> differ per stall: the shop's name, its wares (a list of <code>ware</code> records, <a href="values.html#records">Values: records</a>), its markup. These are <code>let</code>s, fixed; the two tables below are <code>var</code>s, which rules change. <code>patter</code> is <code>common: true</code>: one list, held by the model, read by every copy; change it and every shopkeeper in the market has new gossip. <code>custom</code> and <code>haggled</code> are <a href="values.html#tables">tables keyed by body</a>, own to each stall, so buying at the baker's makes you a regular there and nowhere else. They have <code>lives: server</code>: a visitor's machine cannot claim a discount (<a href="visitors.html">Visitors: nothing a visitor can forge</a>). The market places three copies, each stating only its differences; the fishmonger keeps the default markup.</p>
+
+      <h3 id="lines-chosen-by-variables">Lines chosen by variables</h3>
+      <p><code>greeting</code> and <code>priceOf</code> are <a href="functions.html">functions inside the model</a>, seeing its <code>let</code>s and <code>var</code>s by their bare names. The greeting is chosen by four variables in order: the world's lamp level (evening), the weather's rain, whether this visitor's body has bought here, and otherwise the regular's line (<a href="control-flow.html#if">Control flow: if</a>). The first-visit line joins the shop's name into the text with Cone's <code>&lt;-</code> on a mutable local, allowed in a value block because a local is not the world (<a href="text.html">Text: joining</a>). The day's patter is chosen by the day number, the remainder after dividing by the list's length.</p>
+
+      <h3 id="structured-text-with-choices">Structured text with choices</h3>
+      <p><code>talk</code> returns a value of type <code>dialogue</code> (<a href="text.html#dialogue">Text: structured text</a>): lines the shopkeeper says, and choices a visitor may pick, each carrying the act it will perform. Building it does nothing: the acts are values, as an animator is built and only runs when started. The buying choices are made by a loop that builds a list (<a href="control-flow.html#each">Control flow: each</a>), one per ware with its price for this visitor; the dialogue's own list takes them in place with <code>each buying</code>, between the lines and the last two choices. Buying and haggling are <code>send</code>s back to the shopkeeper (<a href="actions.html">Actions: send</a>), so the shopkeeper's own handlers decide what they mean; leaving is a <code>say</code>.</p>
+
+      <h3 id="presented-shown-and-chosen">Presented, shown and chosen</h3>
+      <p>Speaking to a shopkeeper is the world's own action <code>speak</code>, aimed at a shopkeeper (<a href="visitors.html">Visitors: actions</a>). The handler presents the dialogue to the visitor. Presenting is an act, like speech: it crosses the network to the visitor's machine, and the world's rule there shows it (<a href="overlays.html">Overlays: dialogues</a>). This world shows it as a modal panel: a scrim darkening the picture, a column 400 px wide in the middle with the lines and one button per choice. Each button's <code>does:</code> names the visitor's action <code>choose</code>, carrying the choice: a press is the visitor's act, checked by the server like any other (<a href="layouts.html">Layouts: controls</a>). The last rule answers that action on the server by performing the act the choice carried. The two handlers on the shopkeeper then change its tables and say their line; every visitor near sees "There you are." over the counter by the world's speech rule (as in <a href="ex-riddle.html">the riddle</a>).</p>
+
+      <p><a href="ex-boss.html">&larr; A boss and its army</a> | <a href="index.html">Contents</a> | <a href="open-questions.html">Open questions &rarr;</a></p>
+    </div>
+  </body>
+</html>

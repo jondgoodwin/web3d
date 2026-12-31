@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Guide 1: A first world - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Guide 1: A first world</div>
+    </div>
+    <div class="text">
+      <p><i>This manual shows a newer form of ConeScript that is still being worked out. The browser reads the form this guide uses.</i></p>
+
+      <p>This guide builds one thing over five short pages: a block floating above a floor, which grows into a garden lantern that lights up at dusk. Each page changes the script from the page before and shows what the change does. This first page is the smallest whole world: one shape, one surface, one light, a floor, and a place to stand.</p>
+
+      <figure>
+        <svg viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="A blue block, turned so two of its sides face you, floating above a gray floor, with its shadow on the floor below it">
+          <rect x="0" y="0" width="400" height="260" fill="#1d2230"/>
+          <polygon points="20,250 120,170 380,170 395,250" fill="#8a8a86"/>
+          <polygon points="62,206 112,189 204,190 232,200 186,216 88,216" fill="#5e5e5b"/>
+          <polygon points="140,62 220,44 276,62 196,82" fill="#7b9dcb"/>
+          <polygon points="140,62 196,82 196,168 140,148" fill="#34567f"/>
+          <polygon points="196,82 276,62 276,148 196,168" fill="#5a84b8"/>
+        </svg>      </figure>
+
+      <h2 id="the-script">The whole world</h2>
+<pre>
+world hello {
+  part floor: box(width: 10, height: 0.1, depth: 10),
+    material: matte(srgb(140, 140, 135)),      // a gray with no shine
+    at: (0, -0.1, 0);                          // its top is at ground level
+
+  part block: box(width: 0.6, height: 0.6, depth: 0.6),
+    material: matte(srgb(70, 110, 160)),       // a blue with no shine
+    at: (0, 0.4, 0),                           // floating 40 cm up
+    rotation: rotation(30 deg);
+
+  light sun: sunLight(
+    direction: (0.4, 1, 0.3),
+    color: color(1, 0.96, 0.9),
+    lux: 80000 lux,
+    castsShadow: true);
+
+  arrival start,
+    at: (0, 0, 3),                             // where you stand
+    facing: (0, 0, -1);                        // looking at the block
+}
+</pre>
+      <p>That is all of it. The rest of this page goes through it a piece at a time.</p>
+
+      <h2 id="parts">A world is a set of named things</h2>
+      <p>Every thing in a world has a name, and the word before the name says what kind of thing it is: <code>world</code> for the whole, <code>part</code> for a physical thing with a place, <code>light</code>, <code>arrival</code>. So <code>part floor</code> is a part, and its name is <code>floor</code>.</p>
+      <p>After the name come a colon and what makes the thing, here a <code>box</code>. Its <b>settings</b> follow, each a name, a colon and a value: <code>material:</code>, <code>at:</code>, <code>rotation:</code>. Commas separate them, and a semicolon ends the thing. Giving each setting its own line is only for easy reading.</p>
+      <p>Braces, <code>{</code> and <code>}</code>, show what a thing holds. Everything here is between the braces of <code>hello</code>, the world itself. A part can hold other things too, as a lantern holds its glass.</p>
+
+      <h2 id="shapes">A shape is a recipe, not a mesh</h2>
+      <p>A graphics card draws a solid object as a <b>mesh</b>: a surface made of triangles. A 3D editor would save the block as its triangles. The lines for <code>block</code> hold no triangles at all. They say how to make them: <i>a box this wide, this high and this deep</i>. This is <b>procedural generation</b>: the world describes the steps that make each surface, and the browser runs those steps to <b>hydrate</b> the description into the mesh it draws.</p>
+<pre>
+box(width: 0.6, height: 0.6, depth: 0.6)
+</pre>
+      <p>The numbers are meters, so this is a 60 cm cube. Width runs left to right, height runs up, and depth runs toward you.</p>
+      <p>A box is a recipe with a single step. Later pages add more steps until the block becomes a lantern. The recipe stays small however detailed the shape gets, and the browser can hydrate it finer for something close to you and coarser for something far away.</p>
+
+      <h2 id="placing">Where a thing stands</h2>
+      <p>The shape says how big a thing is, and <code>at:</code> says where it goes. Its three numbers are <code>x</code>, left to right; <code>y</code>, up; and <code>z</code>, toward you. They are measured from the middle of the world.</p>
+      <p>A box stands on the middle of its bottom, and that is the point <code>at:</code> places. At <code>(0, 0, 0)</code> the block would rest on the floor. At <code>(0, 0.4, 0)</code> its underside is 40 cm up. Nothing holds it there, and nothing needs to: a part stays where it is put unless something moves it.</p>
+      <p>The floor is a box too, 10 m square and 10 cm thick. It is placed 10 cm down, at <code>(0, -0.1, 0)</code>, so that its top is at height 0.</p>
+      <p><code>rotation: rotation(30 deg)</code> turns the block 30 degrees about an upright line through its middle, so you see two of its sides rather than one flat face.</p>
+      <p>Parts are <b>solid</b> unless you say otherwise: you can stand on the floor, and you can't walk through the block. For something people should pass through, such as tall grass, add <code>solid: false</code>.</p>
+
+      <h2 id="materials">A material says how a surface takes light</h2>
+      <p>A shape gives only the form. Its <b>material</b> says what the surface is like when light falls on it: its color, and whether it is matte or shiny. <code>matte(...)</code> is the simplest material: one color, with no shine. The color <code>srgb(70, 110, 160)</code> uses the 0 to 255 numbers a paint program shows.</p>
+      <p>Here each material is used by one part, so it is written right on that part. When several parts should share a material, give it a name and let each part use the name:</p>
+<pre>
+material slate: matte(srgb(70, 110, 160));
+
+part block: box(width: 0.6, height: 0.6, depth: 0.6),
+  material: slate,
+  at: (0, 0.4, 0);
+
+part step: box(width: 1, height: 0.2, depth: 0.5),
+  material: slate,
+  at: (2, 0, 0);
+</pre>
+      <p>Change <code>slate</code>, and everything that uses it changes. A world with many materials can gather them in a <code>folder</code>, which holds things that belong together and has no place of its own. Inside <code>folder materials { ... }</code>, the slate is reached by its <b>path</b>, <code>materials.slate</code>: the names from the outside in, joined by dots.</p>
+
+      <h2 id="light">A light, so there is something to see</h2>
+      <p>With no light the world would be black. <code>sunLight</code> is light that arrives from a <b>direction</b> rather than from a place, as sunlight does: it falls on everything at the same angle however far you walk. <code>direction: (0.4, 1, 0.3)</code> points toward the sun: mostly up, a little to the right and a little toward you, so the sun is high behind your right shoulder. <code>lux</code> is how much light falls on a surface facing the sun; 80,000 is a bright clear day. <code>castsShadow: true</code> asks for the light's shadows, so the block's shadow falls on the floor beneath it.</p>
+
+      <h2 id="arriving">Where you arrive</h2>
+      <p>An <code>arrival</code> is a place where a person entering the world may arrive. Here there is one, <code>start</code>, on the floor 3 m in front of the block. An arrival gives a place and a <b>facing</b>, the direction you look when you arrive: <code>(0, 0, -1)</code> is away from you along <code>z</code>, straight at the block. You arrive as a body standing there, and you see the world from that body's eyes.</p>
+      <p>A world may have several arrivals, so that links and other worlds can send people to different places. A link that names none leads to the <b>first one listed</b>, whatever its name.</p>
+
+      <h2 id="opening">What happens when the world opens</h2>
+      <p>When the browser opens this file it does two things in order. First it <b>builds</b>: it runs each shape's recipe once to hydrate the meshes, and sets up the materials, the light and what is solid. Then it <b>starts</b> the world, and you are placed at the arrival. Nothing in this world changes, so once it has started there is nothing more to run. Later pages add things that move and respond.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Change the three numbers in the block's color to repaint it.</li>
+        <li>Make the block taller by raising its <code>height</code>. Its underside stays 40 cm up.</li>
+        <li>Lift it higher with the middle number of <code>at:</code>, or set that number to 0 to rest it on the floor.</li>
+        <li>Change <code>30 deg</code> and the block turns to face you differently.</li>
+        <li>Move the sun: <code>(0, 1, 0)</code> is straight overhead and puts the shadow directly under the block.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>Five ideas, which the rest of the guide builds on. A world is a set of named things, each with a first word for its kind. A shape is a recipe that the browser hydrates into a mesh. A thing stands where <code>at:</code> puts it. A material says how a surface takes light. A light makes the world visible. The next page brings the block to life: it turns, it responds when you come near or click it, and it gets a surface that looks like metal.</p>
+
+      <h2 id="open">Still open</h2>
+      <ul>
+        <li>What is drawn behind everything when a world has no sky. There is no background color in the design; the sky arrives on a later page.</li>
+      </ul>
+
+      <p><a href="index.html">Contents</a> | <a href="guide-2.html">Guide 2: Bring it to life &rarr;</a></p>
+    </div>
+  </body>
+</html>

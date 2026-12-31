@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Reference Manual</div>
+    </div>
+    <div class="text">
+      <p>ConeScript describes worlds for the 3-D web: what is in them, where it is, what it is made of, how it looks, sounds and moves, and how it answers the people in it. A world arrives as ConeScript, is checked, built on each visitor's machine and on the server, and runs. These pages set out the language as designed so far, part by part, with worked examples.</p>
+
+      <h2 id="guide">Start here: the guide</h2>
+      <p>Five short pages that build one thing, a block that grows into a garden lantern, and touch every part of the language on the way. Each page changes the script from the page before. After the guide, the reference below has the full detail of each subject.</p>
+      <ol>
+        <li><a href="guide-1.html">A first world</a>: a block floating above a floor, a matte surface, the sun, and a place to stand. What a line makes, shapes as recipes, materials, lights.</li>
+        <li><a href="guide-2.html">Bring it to life</a>: the block becomes steel, turns, brightens when you come near, and hops when clicked. Physical materials, animators, rules and events, fields.</li>
+        <li><a href="guide-3.html">Grow it into a lantern</a>: a turned post and a lofted roof made from paths, pieces copied and joined into one shape.</li>
+        <li><a href="guide-4.html">Light it</a>: evening, a lamp inside, glowing glass, and a lantern that fades on as you walk up.</li>
+        <li><a href="guide-5.html">A place to visit</a>: six lanterns from one model, a sky that follows the time of day, lamps lit at dusk, and a second scene through a hatch.</li>
+      </ol>
+
+      <h2 id="chess">A second guide: a chess set</h2>
+      <p>The same ideas again, on something worth looking at.</p>
+      <ol>
+        <li><a href="chess-1.html">A still life</a>: two lacquered rooks on polished slate, lit like a studio photograph. Turning and cutting a shape, layered materials, lights with jobs, a camera.</li>
+        <li><a href="chess-2.html">The board</a>: all thirty-two pieces from six models, borrowed from a chess library, on an inlaid board, and you can move them.</li>
+      </ol>
+
+      <h2 id="designers">For world designers</h2>
+      <p>The guides above show what the language can say. <a href="/create/">Create</a>, the home for world designers, has the key concepts, how-to pages and the best practice that says what tends to work: worlds people can find their way into, move around in comfortably, read, hear, trust and leave, on every device.</p>
+      <ul>
+        <li>Best practice: <a href="/create/best-practice/portals.html">Portals and transitions</a> · <a href="/create/best-practice/input.html">Input</a> · <a href="/create/best-practice/naming.html">Naming</a> · <a href="/create/best-practice/arrival.html">Arriving and moving</a> · <a href="/create/best-practice/performance.html">Performance</a> · <a href="/create/best-practice/text.html">Text people can read</a> · <a href="/create/best-practice/audio.html">Audio</a> · <a href="/create/best-practice/safety.html">Privacy and safety</a> · <a href="/create/best-practice/shapes.html">Shapes: recipe or mesh</a></li>
+      </ul>
+
+      <h2 id="introduction">Introduction</h2>
+      <ul>
+        <li><a href="intro.html">What ConeScript is</a>: a world, not a program; how this manual is written</li>
+      </ul>
+
+      <h2 id="part-1-the-common-start">Part 1. The common start</h2>
+      <p>What both halves need: the language itself, and the names and tree that everything hangs on.</p>
+      <h3 id="fundamentals">Fundamentals</h3>
+      <ul>
+        <li><a href="values.html">Values and types</a>: numbers with units and ranges, units as types, text, moments and clocks, the day length, colors, positions, curves, enums, options, records, lists, tables</li>
+        <li><a href="expressions.html">Expressions and operators</a>: the maths functions, paths and how a name is found</li>
+        <li><a href="blocks.html">Blocks</a>: local names, a block's value, value blocks and acting blocks, named things inside <code>each</code> and <code>if</code></li>
+        <li><a href="functions.html">Functions</a>: named blocks, closures, functions inside parts</li>
+        <li><a href="control-flow.html">Control flow</a>: if, match, while, each, bounded running</li>
+        <li><a href="text.html">Text and structured text</a>: strings, formatting, dialogue</li>
+      </ul>
+      <h3 id="parts-and-the-world-tree">Parts and the world tree</h3>
+      <ul>
+        <li><a href="parts.html">Parts</a>: the kinds of named thing, names and paths, how a name is found, folders and files</li>
+        <li><a href="fields.html">Fields</a>: own and common, fixed and changing, named numbers, units, where values live</li>
+        <li><a href="models.html">Models, copies and spawning</a>: <code>like</code>, overrides, seeds</li>
+        <li><a href="frames.html">Frames</a>: placed, around the camera, by direction, and what a frame decides</li>
+      </ul>
+
+      <h2 id="part-2-how-a-world-looks">Part 2. How a world looks</h2>
+      <p>Making the shapes, surfaces, light, sound and views of a world, and the flat pictures drawn over it.</p>
+      <h3 id="construction">Construction</h3>
+      <ul>
+        <li><a href="construction.html">Construction pipelines</a>: tools in order, products, distant forms</li>
+        <li><a href="composing.html">Recipes: composing shapes</a>: calls, addressing part of a shape, pieces and the one join, levels, exposed amounts, the normal form</li>
+        <li><a href="sculpt.html">Sculpting</a>: the shape tools, in four groups: outlines and spines, solids, combining, changing (exact parameters in <a href="shape-tools.html">Appendix: shape tools</a>)</li>
+        <li><a href="sculpt-story.html">Sculpting, narrative draft</a> (draft, 20 Oct): the same subject told as one lantern built from nothing to a finished mesh</li>
+        <li><a href="generators.html">Generators and scattering</a>: many parts from rules and seeds</li>
+        <li><a href="open-functions.html">Open functions</a>: a calculation handed to a tool</li>
+        <li><a href="fitted.html">Fitted and grown</a>: clothes on bodies, hair on heads</li>
+        <li><a href="terrain.html">Terrain</a>: the land as a part, places on it as points, the features it owns</li>
+      </ul>
+      <h3 id="appearance">Appearance</h3>
+      <ul>
+        <li><a href="materials.html">Materials</a>: the material type, glows, the tint, layers and shadows on parts</li>
+        <li><a href="textures.html">Textures and surface patterns</a></li>
+        <li><a href="lights.html">Lights</a>: lamps, the <code>world</code> layer and others, shadows, the lamp level, whose nearness, sun and moons</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: placed by direction, dusk and dawn from the sky, the weather</li>
+        <li><a href="effects.html">Effects</a>: particles</li>
+        <li><a href="sounds.html">Sounds</a></li>
+        <li><a href="cameras.html">Cameras and views</a>: mirrors, portals, far-seeing</li>
+      </ul>
+      <h3 id="the-2d-half">The 2D half</h3>
+      <ul>
+        <li><a href="images.html">Images</a>: pictures, sources, compositing</li>
+        <li><a href="layouts.html">Layouts</a>: the 2D vocabulary</li>
+        <li><a href="overlays.html">Overlays, HUDs and speech</a>: what is drawn over the world, and the pointer</li>
+      </ul>
+
+      <h2 id="part-3-how-a-world-comes-alive">Part 3. How a world comes alive</h2>
+      <p>How values change, how things react, and who is in control of a body.</p>
+      <h3 id="behavior-how-values-change">Behavior: how values change</h3>
+      <ul>
+        <li><a href="subscriptions.html">Subscriptions</a>: <code>derive</code>, the world as a spreadsheet</li>
+        <li><a href="events.html">Events and triggers</a>: <code>on</code>, handlers, conditions, <a href="events.html#zones">zones</a></li>
+        <li><a href="actions.html">Actions</a>: what a handler may do to the running world</li>
+        <li><a href="animators.html">Animators</a>: values changing over time, clocks, composition</li>
+      </ul>
+      <h3 id="bodies-and-who-moves-them">Bodies and who moves them</h3>
+      <ul>
+        <li><a href="physics.html">Physics</a>: what happens when two things meet: solid, held, made of, giving way; throwing; gates</li>
+        <li><a href="control.html">Who is in control</a>: a body and its driver, a visitor or a behavior; actions one way, senses the other</li>
+        <li><a href="visitors.html">Visitors and their actions</a>: who a visitor may drive, verbs, speech</li>
+        <li><a href="avatars.html">Avatars</a>: what an avatar is made of, and where each piece lives</li>
+        <li><a href="behaviors.html">Package behaviors</a>: walking, minds, faces</li>
+      </ul>
+      <h3 id="quests-crafting-and-advancement">Quests, crafting and advancement</h3>
+      <ul>
+        <li><a href="quests.html">Quests</a>: stories that run in a person's own world, asking for kinds of place; stages, loans, rewards</li>
+        <li><a href="crafting.html">Crafting</a>: recipes, stations, learning, what you may do with what you own, power and its price, small finds</li>
+        <li><a href="advancement.html">Getting better</a>: skills grown by doing, no classes, several ways to grow</li>
+      </ul>
+
+      <h2 id="part-4-the-browser-and-the-network">Part 4. The browser and the network</h2>
+      <p>How a world is loaded, joined to other worlds, and shared between the machines that run it.</p>
+      <h3 id="loading-and-worlds">Loading and joining worlds</h3>
+      <ul>
+        <li><a href="loading.html">Loading</a>: build, then start; preparing and waking</li>
+        <li><a href="worlds.html">Worlds, scenes and regions</a>: separate scenes joined by portals; regions that wake when they might be seen; stand-ins</li>
+        <li><a href="portals.html">Portals</a>: the 3-D web's hyperlinks; published arrivals, passage and window, who may pass</li>
+      </ul>
+      <h3 id="the-browser-and-the-network-chapter">The browser and the network</h3>
+      <ul>
+        <li><a href="packages.html">The vocabulary and packages</a>: what a world may use</li>
+        <li><a href="distribution.html">Distribution</a>: client, server, secrets, many visitors</li>
+        <li><a href="outside.html">Outside the content</a>: identity, possession, the person's settings, and where each belongs</li>
+      </ul>
+
+      <h2 id="appendix-reference-and-examples">Appendix. Reference and examples</h2>
+      <ul>
+        <li><a href="shape-tools.html">Shape tools</a>: every shape tool's exact call, parameters and defaults; primitives as volumes</li>
+        <li><a href="ex-lantern.html">The lanterns</a></li>
+        <li><a href="ex-balloon.html">The balloon ride</a></li>
+        <li><a href="ex-riddle.html">The riddle of the two guards</a></li>
+        <li><a href="ex-looking-glass.html">The looking-glass</a></li>
+        <li><a href="ex-terrain.html">The land</a></li>
+        <li><a href="ex-person.html">A villager</a></li>
+        <li><a href="ex-boss.html">A boss and its army</a> (illustration)</li>
+        <li><a href="ex-dialogue.html">A shopkeeper's dialogue</a> (illustration)</li>
+        <li><a href="open-questions.html">Open questions</a>, gathered from every page</li>
+      </ul>
+    </div>
+  </body>
+</html>

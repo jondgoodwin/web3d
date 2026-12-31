@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Loading - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Loading</div>
+    </div>
+    <div class="text">
+      <p><code>on(created, ...)</code> looks like a web page's onload: "when I am loaded, do this". But what runs when a world loads is two different things, and ConeScript keeps them apart:</p>
+      <ul>
+        <li><b>Build</b> is pure construction: sculpt the lantern, bake its glass's pattern, lay the land and carve the brook into it. It is also called hydration, the step that turns a description into running state. Its products (meshes, materials, textures, solids) become the world's state, and the building code can then be dropped. Because building is pure (the same inputs always give the same products), it may be <b>skipped</b> when its products are already cached.</li>
+        <li><b>Start</b> is the acts that must happen on every load: start the lanterns' nearness chase, light the lamps if the world arrives after dusk, start a villager's round. If start were mixed into build, a warm start (one that loads cached products instead of building) would silently skip them.</li>
+      </ul>
+      <p>Nothing new is written to say which is which. <b>What a line declares is build; what <code>on(created, ...)</code> does is start.</b></p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>Pieces of a world, sorted into build and start.</p>
+<pre>
+// BUILD: pure construction; skipped when its products are cached
+part land {                                                // the terrain, a part (terrain.html)
+  spine walkway: spine.through(points: [(-22, 0, 498), (-22, 0, 476), ..., (-16, 0, 333.6)], kind: uniform, ends: doubled);
+  part brook   : stream(course: ..., level: ..., depth: ...);
+  let heights: heightGrid = terrain.bake(size: 1025,                     // the terrain's own order
+                    steps: [grid, press(walkway), carve(brook)]);
+}
+
+folder pathLanterns {
+  each p in 0 ..&lt; 6 {
+    each (k, side) in [(0, -1), (1, 1)] {
+      let way  = land.walkway;
+      let spot = way.spotAt(way.fromEnd(1.8 m + 2.8 m * p), across: side * 1.5 m);   // reads the land
+      part lantern[2 * p + k]: pathLantern, at: spot;
+    }
+  }
+}
+
+folder materials {
+  material granite: [pbr(...), paintedBy(surfacepatterns.RockParams.granite(512, seed: 6101))];   // the rocks'
+}
+
+// START: acts that happen on every load, warm or cold
+on(created, {
+  let h = hour(now(world));
+  set(lampLevel, if h &gt;= sky.duskHour || h &lt; sky.dawnHour { 1 } else { 0 });
+});
+model pathLantern: lanternHead {            // as on models.html
+  ...
+  on(created, start(chase(gain, toward: if near &amp;&amp; lampLevel &gt; 0 { nearGain } else { 1 },
+                          speed: rate(nearGain - 1, per: 0.4 s))));
+}
+part village {
+  part round: villager(who: people.averageMan, home: cottageFront) {
+    on(created, start(npcbehave.patrol(body, places: [cottageFront, playground, bridgeCrest],
+                                       dwell: 8 s, on: walkable)));
+  }
+}
+</pre>
+      <p><code>terrain.bake(size, steps)</code> is a placeholder name. The world's own <code>on(created, ...)</code>, the lamp level's, is the world's start.</p>
+
+      <h3 id="rule">The rule</h3>
+      <ul>
+        <li><code>on(created, ...)</code> holds <b>acts only</b>: <code>set</code>, <code>start</code>, <code>spawn</code> and the other actions (actions.html). It never constructs.</li>
+        <li>A declaration (a part, a shape, a material, a place, a field's default) <b>never acts</b>. It is a value, and the same discipline as value blocks applies: building may not set, start, spawn, send, say or play (subscriptions.html).</li>
+      </ul>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="build-pure-construction">Build: pure construction</h3>
+      <p>Everything a part declares is built once: the land's grid of heights, 1025 by 1025, dressed and carved; each lantern's meshes and materials; the granite's painted pattern. Building reads only its inputs (fields, seeds, other parts' built products) and writes only its products. Construction that is pure can be cached, shared between copies, moved to another machine, or done again at a different resolution without anything else in the world noticing.</p>
+
+      <h3 id="cache">The cache</h3>
+      <p>A product already built from the same inputs is loaded instead of built. The key is everything the product was made from: a different input, a different key. A typical cached product is a baked texture set (a color map, a normal map, which gives a flat surface the shading of small bumps, and an occlusion-roughness-metal map), keyed by the bake's name, the tile's size and seed, and a format number; a warm start loads it in a fraction of the time a cold build takes. The cache is the proof that build can be skipped, and the warning: it is safe only because nothing in a bake acts.</p>
+
+      <h3 id="start-on-created">Start: on(created, ...)</h3>
+      <p>Start is short and cheap and must never be skipped. <code>created</code> is the trigger "this part has just been made". It fires for a part made at load and for one spawned later, since a spawn is the same copy made later (models.html). An animator started from <code>on(created, ...)</code> and never stopped is "a value always following another": the lanterns' gain is always chasing.</p>
+      <p id="start-order"><b>Start comes before every message</b>. A part's <code>on(created, ...)</code> runs, and its acts take effect, before any message to that part is handled, whether the message was sent before the part was made or is waiting in the same tick. So the world's start act sets the lamps once, from the hour it arrives at, before its first <code>dusk</code> or <code>dawn</code> is read, and a dusk that arrives in the first tick fades from the level the start act set, never the other way round (<a href="events.html#when-it-runs">Events: when it runs</a>).</p>
+      <p>The lamps on arrival are a start act: a world that arrives after dusk or before dawn (the hours the sky gives, <code>sky.duskHour</code> and <code>sky.dawnHour</code>: 17:28 and 6:31 on 15 October at 45 degrees north, <a href="sky-and-weather.html#dusk-and-dawn">Sky and weather</a>) starts with the lamps fully on, with no fade; otherwise off. The dusk and dawn rules handle every change after that. Had it been folded into building the lanterns, a warm start would have left the lamps dark at night. The lanterns' nearness chase is started the same way, once, as each lantern is added, and runs from then on.</p>
+
+      <h3 id="order-follows-dependencies-not-the-tree">Order follows dependencies, not the tree</h3>
+      <p>A lantern's place reads the land's height at its spot, so the land must be built before the lanterns, though the lanterns are not inside the land. Inside the land, the terrain's own steps come in a fixed order: the grid, the walkway pressed in, the brook carved. (The dressed area round the cottage is no step: it changes no height.) The order of building follows what reads what, which the language can see because construction names what it reads. An order worked out from dependencies cannot be got wrong by moving a line, and tells the engine what can be built in parallel and what must be rebuilt when something changes.</p>
+
+      <h3 id="building-code-is-needed-again">The building code is needed again</h3>
+      <p>The code that built a part is dropped only when nothing can call for it again. Three things can:</p>
+      <ul>
+        <li>a part spawned later (a copy of a model, made while the world runs);</li>
+        <li>a product wanted at another resolution (a sign rebuilt with sharper text as you walk up);</li>
+        <li>a product whose construction inputs changed (a model edited while the world runs).</li>
+      </ul>
+      <p>"Dropped after loading" is a memory saving the engine may make, not a rule.</p>
+
+      <h3 id="each-machine-builds-only-the-products">Each machine builds only the products it needs</h3>
+      <p>One description has several products, one per consumer: render meshes and materials for the view, collision solids for physics, a navigation mesh, picking triangles, sound bindings. The server needs solids and the land's heights; it draws nothing. Each visitor's machine needs meshes, materials and textures to draw with, and solids too, to predict its own movement.</p>
+
+      <h3 id="waking">Preparing, waking and caching parts of a world</h3>
+      <p>A world is not loaded whole. A visitor's machine holds one scene, and of that scene only the regions that might be seen (<a href="worlds.html">Worlds, scenes and regions</a>). Build and start apply to each piece as it arrives:</p>
+      <ul>
+        <li><b>A scene beyond a portal is prepared before it is needed.</b> As the visitor nears a portal, the browser fetches, builds and caches the scene beyond, so going through is immediate. How ready it must be is the portal's requirement (<code>arrival: instant</code> or <code>arrival: mayFade</code>: <a href="portals.html#ready">Portals: being ready</a>); when to start is the browser's.</li>
+        <li><b>A region wakes when it might be seen.</b> First its stand-in is drawn, then its parts are built, deeper as the visitor goes deeper (<a href="worlds.html#regions">Worlds: regions</a>). A region states where it can be seen from as an area, and an eye entering that area wakes it (<a href="worlds.html#waking">Worlds: waking a region</a>).</li>
+        <li><b>The cache makes a return warm.</b> Products are keyed by what they were made from, so a region or scene left and come back to is loaded, not built again, and a scene prepared for a portal not taken costs nothing to keep.</li>
+        <li><b>Order still follows dependencies.</b> A region whose parts read another region's products (the land under a district) needs those first.</li>
+      </ul>
+      <p>The content states the partition and the requirements; when to fetch, how much to hold and what to let go are the browser's, by distance, approach and budget.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="construction.html">Construction pipelines</a>: what build runs; products.</li>
+        <li><a href="models.html">Models</a>: one build for many copies; a build again for each spawn.</li>
+        <li><a href="events.html">Events</a>: <code>created</code> among the triggers.</li>
+        <li><a href="subscriptions.html">Calcs</a>: a build-time calc is one whose inputs stop changing once the world is built.</li>
+        <li><a href="distribution.html">Distribution</a>: which machine builds what.</li>
+        <li><a href="worlds.html">Worlds, scenes and regions</a> and <a href="portals.html">Portals</a>: what is prepared, woken and cached.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>The cache's key in the language.</b> For content it would be the description's own hash plus the vocabulary's version; which vocabulary changes invalidate which products is not stated.</li>
+        <li><b>Whether a start act may read built products.</b> The lantern's chase reads <code>near</code>, which needs the area, a built product, so start runs after build. Whether it may run before all of a large world is built (a world arriving piece by piece, region by region) is open.</li>
+        <li><b>Is waking a creation?</b> When a region wakes, or a visitor enters a scene, whether its parts' <code>on(created, ...)</code> runs, runs once per machine, or runs only the first time the world makes them; and what the server does for a region no visitor's machine holds (<a href="worlds.html#open">Worlds, scenes and regions</a>).</li>
+        <li><b>Products not yet named.</b> Solids, picking triangles, the navigation mesh: the content does not say which consumer needs which, so the engine cannot yet decide per machine.</li>
+        <li><b>A start act that depends on time since load</b> would make warm and cold starts differ. The lamps on arrival read the clock, not the load.</li>
+        <li><b>A loop of build-time dependencies:</b> the brook's level reads the land's height, and the land is carved by the brook.</li>
+      </ul>
+
+      <p><a href="advancement.html">&larr; Getting better</a> | <a href="index.html">Contents</a> | <a href="worlds.html">Worlds, scenes and regions &rarr;</a></p>
+    </div>
+  </body>
+</html>

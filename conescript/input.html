@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Input Mappings - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Input Mappings</div>
+    </div>
+    <div class="text">
+      <p class="status"><i>DRAFT, 14 December 2026, written from the code as it runs today (the Pegasus browser's input map). Not agreed, not published. Where the code differs from the 2 December input proposal, the differences are listed under Open questions.</i></p>
+      <!-- Sources: pegasus/src/inputmap.cone (the map), pegasus/data/input-bindings.map (the table, 157 lines), pegasus/src/playeractor.cone:1925-1945 (the poll), :2255-2260 (menu, safe space), :2539-2560 (radial), pegasus/src/pegasus.cone:826-1000 (the shell's keys and mouse), pegasus/src/gamepad.cone, pegasus/src/renderactor.cone:960-990 (controller buttons, flight toggle, summon), pegasus/src/xrhands.cone (hand pinch), pegasus/src/inputcheck.cone (the checks). -->
+
+      <p>Input is how a person's keys, mouse, controllers, hands and gamepad become things that happen. A <b>world never sees a device</b>: it sees <b>actions</b> with a name, a value and the way they were fired, and the browser decides which physical input makes which action. This page describes what the Pegasus browser does today, a first version of the standard; it is a proof of concept of a proposal, not a decision.</p>
+
+      <h2 id="layers">The four layers</h2>
+      <ol>
+        <li><b>Device</b>: what the hardware reports, as named <b>signals</b>. A button is 0 or 1; a stick or the mouse's movement is a number. Names are by device so two devices never collide: <code>key.w</code>, <code>mouse.dx</code>, <code>pad.south</code>, <code>xr.left.primary</code>.</li>
+        <li><b>Binding</b>: a line of a table that says which signal, in which <b>form</b>, in which <b>mode</b> and <b>band</b>, makes which action.</li>
+        <li><b>Action</b>: a named action with a value and the form that fired it (for example <code>world.use</code>, press; <code>world.walk.forward</code>, axis, -1).</li>
+        <li><b>Mode and bands</b>: the mode (Using or Building) and a stack of seven bands decide which binding answers.</li>
+      </ol>
+      <p>Every default binding is a line of a text table (<code>data\input-bindings.map</code>, found beside the executable, or named by the environment variable <code>PEGASUS_INPUT_MAP</code>). Changing a default changes a line, not code. If the table is missing or has a fault, the browser says so and falls back to its earlier hard-wired keys.</p>
+
+      <h2 id="forms">Forms: how a signal fires</h2>
+      <table>
+        <tr><th>Form</th><th>Fires</th><th>Value</th></tr>
+        <tr><td>press</td><td>when the signal goes down</td><td>1</td></tr>
+        <tr><td>release</td><td>when it goes up</td><td>1</td></tr>
+        <tr><td>tap</td><td>when it goes up, if it was down 300 ms or less and no hold on it has fired</td><td>1</td></tr>
+        <tr><td>hold</td><td>once, when it has been down 500 ms (a table line may say <code>hold:2000</code> for another time, or <code>hold:150</code>)</td><td>1</td></tr>
+        <tr><td>axis</td><td>on every poll while the signal is not zero</td><td>the signal's value times the line's value (default 1)</td></tr>
+        <tr><td>chord</td><td>not a form: an input written <code>key.ctrl+key.z</code>. The last signal is the trigger, the others must already be down. A longer chord hides a shorter one on the same trigger.</td><td>as the form</td></tr>
+      </table>
+      <p>A button counts as down when its value is past &plusmn;0.5. A tap and a hold on the same input do not both fire: a tap does not follow a hold.</p>
+
+      <h2 id="bands">Modes and bands</h2>
+      <p>There are two <b>modes</b>: <b>Using</b> (the default) and <b>Building</b>. Building can be turned on only where the person may build; elsewhere it stays Using. The mode is latched: it changes when a mode action is carried out and stays until changed. A table line may be for one mode or for <code>any</code>.</p>
+      <p>Each binding is in one of seven <b>bands</b>. For an input, the binding in the <b>lowest-numbered band that is on</b> answers and the input stops there; lower bands do not see it.</p>
+      <table>
+        <tr><th>Band</th><th>Name</th><th>Whose</th><th>On when</th></tr>
+        <tr><td>1</td><td>reserved</td><td>browser</td><td>always</td></tr>
+        <tr><td>2</td><td>overlay</td><td>browser</td><td>a browser overlay is open (a menu or prompt)</td></tr>
+        <tr><td>3</td><td>typing</td><td>browser</td><td>a text field has focus</td></tr>
+        <tr><td>4</td><td>held</td><td>browser</td><td>a held state is on: an input is down that the table says switches a context on (a modifier, the fly camera); also a line may require a context with <code>when=</code></td></tr>
+        <tr><td>5</td><td>mode</td><td>browser</td><td>the line's mode is the current one</td></tr>
+        <tr><td>6</td><td>world</td><td>the world</td><td>Using only, and only for a slot the world has bound</td></tr>
+        <tr><td>7</td><td>base</td><td>browser</td><td>always: walking, looking, pressing</td></tr>
+      </table>
+      <p>The browser prints the stack in force and the last action it made, for example <code>using: reserved &gt; mode(using) &gt; world(own) &gt; base</code>.</p>
+
+      <h2 id="world">What a world can bind</h2>
+      <p>A world binds only <b>slots</b>, named places in band 6 that the browser puts on a physical input. It binds a slot to an action of its own, optionally within a context of its own (on foot, in a vehicle, its own menu); the newest context switched on wins, then the world's base context, then the browser's default for the slot. The browser refuses:</p>
+      <ul>
+        <li>a physical input that the table binds in bands 1 to 5 ("a reserved input" or "a browser input");</li>
+        <li>anything that is not a slot;</li>
+        <li>an action whose name does not begin <code>world.</code>;</li>
+        <li>switching on a context named <code>overlay</code>, <code>typing</code>, or beginning <code>held.</code>, <code>mode</code> or <code>browser</code>: those are the browser's.</li>
+      </ul>
+      <p>The slots in the table today:</p>
+      <table>
+        <tr><th>Slot</th><th>Keyboard</th><th>Touch controllers</th><th>Gamepad</th></tr>
+        <tr><td>primary</td><td>E, press</td><td>right lower button (A), press</td><td>east button, press</td></tr>
+        <tr><td>secondary</td><td>F, press</td><td>right upper button (B), tap</td><td>-</td></tr>
+        <tr><td>radial</td><td>-</td><td>right upper button (B), hold</td><td>-</td></tr>
+        <tr><td>q</td><td>Q, press</td><td>-</td><td>-</td></tr>
+        <tr><td>z</td><td>Z, press</td><td>-</td><td>-</td></tr>
+        <tr><td>crouch</td><td>C, axis</td><td>-</td><td>-</td></tr>
+        <tr><td>left-stick-click</td><td>-</td><td>left stick click, press</td><td>-</td></tr>
+        <tr><td>right-stick-click</td><td>-</td><td>right stick click, press</td><td>-</td></tr>
+      </table>
+      <p><b>The person's bindings are the person's.</b> Each binding is, in effect, a trigger whose stimulus is something the person does on a device and whose response is an action. The recognising (a dead zone on a stick, a hold against a tap, two keys as a chord) is finished before the world sees anything, so a world receives one clean action whichever device made it. The person's own binding wins any collision with a world's suggestion.</p>
+      <p><b>A world publishes the verbs a person may perform in it.</b> When a person enters, the verbs the world declares (their names, what they carry, when they are offered, a suggested key) are offered to the browser for binding. One with no binding on this device appears in the browser's menu of available actions. The world never learns which key, stick or button was bound.</p>
+      <p>A browser default for a slot (<code>slotdefault</code>) is offered only to a world that declares nothing for it. The table has two, suggested primary = <code>world.jump</code> and secondary = <code>world.interact</code>, both <b>commented out</b>: since a bound slot hides the base binding on its input, switching them on would take E and F from today's flight toggle. <b>Today no world, and no ConeScript, reaches this layer</b>: the only callers are a hand-test (<code>PEGASUS_INPUT_WORLD="primary=world.jump"</code>) and a check. Nothing yet carries a world's action to the world's code.</p>
+
+      <h2 id="received">The actions, and who carries them out</h2>
+      <p>Today the browser's own Player carries out a few of the actions the map makes, for the person's body and view. The rest are made and shown in the readout but nothing acts on them yet. The "world.*" actions, the ones meant for a world, are all carried out by Player itself, not delivered to a world.</p>
+      <table>
+        <tr><th>Action</th><th>Meant as</th><th>Carried out today</th></tr>
+        <tr><td><code>world.walk.forward</code>, <code>world.walk.strafe</code></td><td>walk (axis, -1 to 1)</td><td>yes: the person walks</td></tr>
+        <tr><td><code>world.rise</code></td><td>climb or descend in flight (axis)</td><td>yes (flight only)</td></tr>
+        <tr><td><code>world.jump</code> (axis form only)</td><td>a world's jump</td><td>counted as <code>world.rise</code></td></tr>
+        <tr><td><code>world.look.x</code>, <code>world.look.y</code></td><td>look: the mouse's movement in pixels (axis)</td><td>yes (desktop; in a headset the head looks)</td></tr>
+        <tr><td><code>world.flight.toggle</code></td><td>flight on or off</td><td>yes</td></tr>
+        <tr><td><code>world.use</code></td><td>press along the look or the pointer</td><td>yes on the desktop (a headset's trigger presses by its own path, below)</td></tr>
+        <tr><td><code>world.grab</code></td><td>grab</td><td>no</td></tr>
+        <tr><td><code>world.turn.snap</code></td><td>snap turn (axis)</td><td>no (the headset turns with the head)</td></tr>
+        <tr><td><code>browser.menu</code></td><td>open the browser's menu</td><td>yes</td></tr>
+        <tr><td><code>browser.safe-space</code></td><td>safe space</td><td>a placeholder (prints a line)</td></tr>
+        <tr><td><code>browser.mode.toggle</code>, <code>.building</code>, <code>.using</code></td><td>switch mode</td><td>yes (the map switches its mode at once)</td></tr>
+        <tr><td><code>person.radial</code>, <code>person.radial.repeat</code></td><td>open the person's radial; repeat its last choice</td><td>yes (the radial has one working item: mute)</td></tr>
+        <tr><td>every other <code>browser.*</code>, <code>person.*</code>, <code>build.*</code>, <code>system.menu</code></td><td>see the tables below</td><td>no</td></tr>
+      </table>
+      <p>The tables below name every binding; where an action is "no" above, the binding exists but does nothing yet.</p>
+
+      <h2 id="keyboard">Keyboard and mouse</h2>
+      <p>The shell watches 28 keys (plus the left mouse button), listed in the signal names below. Other keys are not signals. Two further things are in the shell, not in the table: the arrow keys (Up and Down walk, Left and Right turn, PageUp and PageDown look, at fixed rates; the Up and Down arrows reach the map as W and S), and the window's own handling of the right mouse button (hold it to look around with the pointer hidden), Escape, F6, Tab and F11 for the strip (the browser's bar), the sign-in sheet and full view.</p>
+      <h3>Reserved (band 1), every mode</h3>
+      <table>
+        <tr><th>Input</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Escape</td><td>tap</td><td>browser.menu</td></tr>
+        <tr><td>Escape</td><td>hold 2000 ms</td><td>browser.safe-space</td></tr>
+        <tr><td>Ctrl+L</td><td>press</td><td>browser.address</td></tr>
+        <tr><td>Alt+Left</td><td>press</td><td>browser.back</td></tr>
+        <tr><td>Alt+Right</td><td>press</td><td>browser.forward</td></tr>
+        <tr><td>Ctrl+D</td><td>press</td><td>browser.bookmark</td></tr>
+        <tr><td>Ctrl+H</td><td>press</td><td>browser.history</td></tr>
+        <tr><td>F11</td><td>press</td><td>browser.fullscreen</td></tr>
+        <tr><td>Ctrl+Tab</td><td>press</td><td>browser.next-world</td></tr>
+      </table>
+      <p>In the shell (outside the map) Ctrl+L, Ctrl+D and Ctrl+H, F11 and Escape already do their work today; the map's lines for them record the intent.</p>
+      <h3>Overlay (2), typing (3), mode (5, Tab)</h3>
+      <table>
+        <tr><th>Input</th><th>Band, mode</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Left mouse</td><td>overlay, any</td><td>press</td><td>browser.overlay.click</td></tr>
+        <tr><td>Enter</td><td>typing, any</td><td>press</td><td>person.text.send</td></tr>
+        <tr><td>Tab</td><td>typing, any</td><td>press</td><td>browser.text.next-field</td></tr>
+        <tr><td>Tab</td><td>mode, any</td><td>press</td><td>browser.mode.toggle</td></tr>
+      </table>
+      <h3>Using</h3>
+      <table>
+        <tr><th>Input</th><th>Band</th><th>Form</th><th>Action</th></tr>
+        <tr><td>F2</td><td>mode</td><td>press</td><td>person.talk.toggle</td></tr>
+        <tr><td>F3</td><td>mode</td><td>press</td><td>person.talk.send</td></tr>
+        <tr><td>Enter</td><td>mode</td><td>press</td><td>person.text.open</td></tr>
+        <tr><td>R</td><td>mode</td><td>hold 150 ms</td><td>person.radial (open while held)</td></tr>
+        <tr><td>R</td><td>mode</td><td>tap</td><td>person.radial.repeat</td></tr>
+        <tr><td>E, F, Q, Z, C</td><td>world</td><td>as the slots above</td><td>the world's, if it bound the slot (E primary, F secondary, Q, Z, C crouch)</td></tr>
+        <tr><td>W / S</td><td>base</td><td>axis +1 / -1</td><td>world.walk.forward</td></tr>
+        <tr><td>D / A</td><td>base</td><td>axis +1 / -1</td><td>world.walk.strafe</td></tr>
+        <tr><td>Space / C</td><td>base</td><td>axis +1 / -1</td><td>world.rise</td></tr>
+        <tr><td>F</td><td>base</td><td>press</td><td>world.flight.toggle</td></tr>
+        <tr><td>Mouse movement x, y</td><td>base</td><td>axis</td><td>world.look.x, world.look.y</td></tr>
+        <tr><td>Left mouse</td><td>base</td><td>press</td><td>world.use</td></tr>
+      </table>
+      <h3>Building</h3>
+      <table>
+        <tr><th>Input</th><th>Band</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Shift</td><td>held</td><td>while down</td><td>switches on the context held.modifier</td></tr>
+        <tr><td>Right mouse</td><td>held</td><td>while down</td><td>switches on the context held.flycam</td></tr>
+        <tr><td>W / S (fly camera)</td><td>held, needs held.flycam</td><td>axis +1 / -1</td><td>build.cam.forward</td></tr>
+        <tr><td>D / A (fly camera)</td><td>held, needs held.flycam</td><td>axis +1 / -1</td><td>build.cam.strafe</td></tr>
+        <tr><td>E / Q (fly camera)</td><td>held, needs held.flycam</td><td>axis +1 / -1</td><td>build.cam.rise</td></tr>
+        <tr><td>Shift+Left mouse</td><td>held</td><td>press</td><td>build.select.add</td></tr>
+        <tr><td>Q, W, E, R</td><td>mode</td><td>press</td><td>build.gizmo.select, build.gizmo.move, build.gizmo.rotate, build.gizmo.scale</td></tr>
+        <tr><td>Left mouse</td><td>mode</td><td>press</td><td>build.select</td></tr>
+        <tr><td>Ctrl+Z</td><td>mode</td><td>press</td><td>build.undo</td></tr>
+        <tr><td>Ctrl+Shift+Z</td><td>mode</td><td>press</td><td>build.redo</td></tr>
+        <tr><td>Delete</td><td>mode</td><td>press</td><td>build.remove</td></tr>
+        <tr><td>Shift+D</td><td>mode</td><td>press</td><td>build.duplicate</td></tr>
+        <tr><td>Ctrl+G</td><td>mode</td><td>press</td><td>build.group</td></tr>
+        <tr><td>H</td><td>mode</td><td>press</td><td>build.hide</td></tr>
+        <tr><td>F</td><td>mode</td><td>press</td><td>build.frame</td></tr>
+        <tr><td>Ctrl+K</td><td>mode</td><td>press</td><td>browser.search</td></tr>
+      </table>
+      <p>In Building mode the mode band answers before the base band, so Q, W, E, R and F no longer walk or flip flight (they pick the gizmo and frame); A, S, D, Space, C and the mouse's movement still reach the base band's walking and looking.</p>
+      <p>Signals the shell sets from keys: <code>key.w a s d space c f tab e q z shift ctrl alt f2 f3 enter r h g l k delete left right escape f11 t</code> (28) and <code>mouse.left</code>, with <code>mouse.dx</code> and <code>mouse.dy</code> as values. <code>key.t</code> has no line. <code>mouse.right</code> is <b>not</b> a signal today (the shell keeps the right button for looking around), so the fly camera's context <code>held.flycam</code>, which waits for it, cannot come on from a real mouse.</p>
+
+      <h2 id="touch">Touch controllers (headset)</h2>
+      <p>Twelve button signals, six a hand, set from the controllers by the renderer: <code>xr.left.primary</code> (X), <code>.secondary</code> (Y), <code>.grip</code>, <code>.stickclick</code>, <code>.menu</code>, <code>.trigger</code>; and the same for <code>xr.right</code> (A, B, ...). The grip counts when pressed past half. Besides them: <code>xr.trigger</code>, set for the one poll in which Player counts a new trigger pull or pinch (a pulse, not a held state; the renderer counts a trigger as pulled past 0.75 and let go under 0.5, a pinch past 0.6 and under 0.4); and the sticks as values with a dead zone of 0.2: <code>xr.left.stick.x</code> and <code>.y</code>, <code>xr.right.stick.y</code>. <code>xr.right.stick.x</code> is bound but nothing sets it.</p>
+      <h3>Reserved, overlay, mode, base (any hand)</h3>
+      <table>
+        <tr><th>Input</th><th>Band, mode</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Left Menu</td><td>reserved, any</td><td>tap</td><td>browser.menu</td></tr>
+        <tr><td>Left Menu</td><td>reserved, any</td><td>hold 2000 ms</td><td>browser.safe-space</td></tr>
+        <tr><td>Pointing trigger</td><td>overlay, any</td><td>press</td><td>browser.overlay.click</td></tr>
+        <tr><td>Left stick y, x</td><td>base, any</td><td>axis</td><td>world.walk.forward, world.walk.strafe</td></tr>
+        <tr><td>Right stick y</td><td>base, any</td><td>axis</td><td>world.rise</td></tr>
+        <tr><td>Right stick x</td><td>base, any</td><td>axis</td><td>world.turn.snap</td></tr>
+        <tr><td>Pointing trigger</td><td>base, any</td><td>press</td><td>world.use (a headset presses along its ray by a separate path: Player takes the trigger pull from the renderer, not from this action)</td></tr>
+        <tr><td>Left grip, right grip</td><td>base, any</td><td>press</td><td>world.grab</td></tr>
+      </table>
+      <h3>Using</h3>
+      <table>
+        <tr><th>Input</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Left X</td><td>tap</td><td>person.talk.toggle</td></tr>
+        <tr><td>Left X</td><td>hold 500 ms</td><td>person.talk.send</td></tr>
+        <tr><td>Left Y</td><td>tap</td><td>person.radial.repeat</td></tr>
+        <tr><td>Left Y</td><td>hold 500 ms</td><td>person.radial (the stick chooses; release picks)</td></tr>
+        <tr><td>Left and right grip</td><td>press</td><td>world.grab</td></tr>
+        <tr><td>Right A / B tap / B hold; stick clicks</td><td>slots</td><td>the world's slots: primary, secondary, radial, left-stick-click, right-stick-click</td></tr>
+      </table>
+      <h3>Building</h3>
+      <table>
+        <tr><th>Input</th><th>Band</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Left trigger</td><td>held</td><td>while down</td><td>switches on held.modifier</td></tr>
+        <tr><td>Left Y (with left trigger)</td><td>held</td><td>press</td><td>build.redo</td></tr>
+        <tr><td>Pointing trigger (with left trigger)</td><td>held</td><td>press</td><td>build.select.add</td></tr>
+        <tr><td>Left X</td><td>mode</td><td>tap / hold</td><td>person.talk.toggle / person.talk.send</td></tr>
+        <tr><td>Left Y</td><td>mode</td><td>tap / hold</td><td>build.undo / build.undo.repeat</td></tr>
+        <tr><td>Pointing trigger</td><td>mode</td><td>press</td><td>build.select</td></tr>
+        <tr><td>Right A</td><td>mode</td><td>tap / hold</td><td>build.tool.last / build.tool.radial</td></tr>
+        <tr><td>Right B</td><td>mode</td><td>tap / hold</td><td>build.gizmo.toggle / build.context.radial</td></tr>
+        <tr><td>Right grip</td><td>mode</td><td>press</td><td>build.take</td></tr>
+        <tr><td>Left grip</td><td>mode</td><td>press</td><td>build.grab</td></tr>
+      </table>
+      <p><b>Outside the map</b>, the renderer still acts on the controllers directly: the left X press flips flight (a counted toggle), and the right trigger pressed with its ray within 12 cm of the left grip summons the browser's panel (the proposal's "point at the left controller" gesture). The left X therefore both flips flight and, on tap or hold, makes the talk actions.</p>
+
+      <h2 id="hands">Tracked hands</h2>
+      <p>With no controller held, a tracked hand is read as a controller that points along its aim pose: its <b>index pinch is the trigger</b> (pressing past 0.6, letting go under 0.4; the fingertip distance stands in when the runtime gives no strength, full at 1.5 cm, none at 4.5 cm). A pinch therefore reaches the map as <code>xr.trigger</code>, and presses, clicks the menu and selects as the trigger does. That is the only hand input in use.</p>
+      <p>The table has hand lines that <b>nothing sends a signal for</b>: no code produces them, so they cannot fire today:</p>
+      <table>
+        <tr><th>Signal</th><th>Band</th><th>Form</th><th>Action</th></tr>
+        <tr><td>hand.palm.left</td><td>reserved</td><td>hold</td><td>browser.menu</td></tr>
+        <tr><td>hand.summon.point</td><td>reserved</td><td>press</td><td>browser.menu</td></tr>
+        <tr><td>hand.palm.right</td><td>reserved</td><td>hold</td><td>system.menu</td></tr>
+        <tr><td>voice.build-mode, voice.play-mode</td><td>mode</td><td>press</td><td>browser.mode.building, browser.mode.using</td></tr>
+        <tr><td>hand.pinch</td><td>base</td><td>press</td><td>world.use</td></tr>
+        <tr><td>hand.fist</td><td>base</td><td>press</td><td>world.grab</td></tr>
+        <tr><td>hand.thumb.right.swipe</td><td>base</td><td>axis</td><td>world.turn.snap</td></tr>
+        <tr><td>hand.thumb.left.tap</td><td>base</td><td>tap</td><td>person.talk.toggle</td></tr>
+      </table>
+
+      <h2 id="pad">Gamepad</h2>
+      <p>The first gamepad connected is read (it works while the window is not focused, so it works in a headset). Left stick walks, right stick looks (12 pixels of look a poll at full over; the headset's head looks instead), dead zone 0.2; the shoulders climb (right) and descend (left) in flight.</p>
+      <table>
+        <tr><th>Input</th><th>Band</th><th>Form</th><th>Action</th></tr>
+        <tr><td>Start</td><td>reserved</td><td>tap / hold 2000 ms</td><td>browser.menu / browser.safe-space</td></tr>
+        <tr><td>South (A)</td><td>overlay</td><td>press</td><td>browser.overlay.click</td></tr>
+        <tr><td>Left stick y, x</td><td>base</td><td>axis</td><td>world.walk.forward, world.walk.strafe</td></tr>
+        <tr><td>Shoulders (pad.rise)</td><td>base</td><td>axis</td><td>world.rise</td></tr>
+        <tr><td>South (A)</td><td>base</td><td>press</td><td>world.use</td></tr>
+        <tr><td>West (X)</td><td>base</td><td>press</td><td>world.flight.toggle</td></tr>
+        <tr><td>East (B)</td><td>world</td><td>press</td><td>the world's primary slot</td></tr>
+      </table>
+      <p>Select is a signal (<code>pad.select</code>) with no binding. The right stick's look is added to the mouse's movement, not mapped.</p>
+
+      <h2 id="reserved">Reserved inputs no world can take</h2>
+      <p>Whatever is bound in bands 1 to 5 cannot be bound by a world. Today that is: Escape (tap, 2 s hold), the left Menu button (tap, 2 s hold), the gamepad's Start (tap, 2 s hold), Ctrl+L, Alt+Left, Alt+Right, Ctrl+D, Ctrl+H, F11, Ctrl+Tab, and the two hand palm signals. A world that tries is refused with a message that names the input and its band. The input check also runs two mutants (the lowest band wins; a world reaches a reserved input) which must fail the check. What the proposal also asked of the reserved region, that worlds may not draw on the left hand or imitate the browser's frame, is not enforced anywhere in this layer.</p>
+
+      <h2 id="questions">Open questions for Jon</h2>
+      <p>The code is a proof of concept of the 2 December proposal (<code>input-standard-proposal</code>), whose decisions D1 to D12 are still Jon's. Where the running code differs from the proposal:</p>
+      <ul>
+        <li><b>Left X: talk, flight, or both.</b> The proposal (D3) moves talk to X and takes flight off X (jump twice instead). The table binds X to talk, but the renderer still flips flight on the same press. Options: remove the renderer's flight toggle and give flight a new route (the proposal's jump-twice, or the world's radial); keep X for flight and move talk; leave both for now.</li>
+        <li><b>The mode switch in a headset.</b> The proposal (D4) has the menu's Using|Building switch first and possibly a stick-click hold. Today the table has Tab, a spoken command (no voice input exists) and the menu's own buttons. Options: leave as is; add the right-stick-click hold; wait for headset testing.</li>
+        <li><b>The browser menu's gestures.</b> The proposal (D2) has the Menu button, the point-at-left gesture and the palm pinch. Today the Menu button and (in the renderer, outside the map) the point-at-left-grip gesture work; no palm gesture exists. The map's <code>hand.summon.point</code> line does nothing because the renderer summons directly. Options: move the summon into the map as a signal so remapping covers it; leave it in the renderer.</li>
+        <li><b>Slots and the world's defaults.</b> The proposal (D5) has primary = jump and secondary = interact. They are written but commented out in the table (they would hide today's E and F). Options: switch them on and move flight off F; keep them off until a world declares slots; offer them only per world.</li>
+        <li><b>Y in the headset.</b> Proposal D6: undo on Y while building, mute in Using. The code has Y as the person's radial in Using, undo in Building, and the radial has one working item (mute). Decide whether Y tap should mute (the proposal) or repeat the radial's last choice (the code).</li>
+        <li><b>No world receives an action yet.</b> The map's slots work, but nothing delivers an action to a world's code or ConeScript; Player carries out the <code>world.*</code> names itself. How an action reaches a world (a trigger message of what shape, to which part) is the actions design's question; this page cannot describe it because it does not exist.</li>
+        <li><b>Mouse look and the right button.</b> The proposal makes pointer lock with a centre dot the default and right click the world's. The shell holds the right button for looking, which the map never sees; the table's Building fly camera (<code>held.flycam</code>, right mouse) cannot come on. Options: send mouse.right as a signal and let the shell stop using it; keep the shell's look and drop the fly camera line; make look a mode.</li>
+        <li><b>Chat keys.</b> The proposal keeps Enter and T for text chat. The table has Enter (person.text.open) and sends T as a signal with no line. Add a line or drop T.</li>
+        <li><b>Gamepad.</b> The proposal's Select = the person's radial; the code gives Select no binding, and has West = flight and East = the world's primary which the proposal does not list.</li>
+        <li><b>Safe space and the reserved region.</b> The 2 s holds are mapped; safe space is a placeholder that prints a line. The rule that worlds may not draw on the left hand (D7, D10) is not enforced yet.</li>
+        <li><b>Not built from the proposal:</b> snap turn by stick (bound, not carried out; the renderer does not set the right stick's x), hand gestures (palm, thumb swipe and tap, fist), voice commands, microgestures, comfort presets and remapping by the person, the legend on the wrist, command search, the keyboard window in the headset, one-handed play. Each is a separate piece of work, not a choice.</li>
+        <li><b>Hold times.</b> Radial on R is a 150 ms hold, the proposal says 500 ms for holds (the 2 s safe space hold is the same). Keep 150 ms for keys, or one value.</li>
+      </ul>
+
+      <p><a href="visitors.html">&larr; Visitors and their actions</a> | <a href="index.html">Contents</a></p>
+    </div>
+  </body>
+</html>

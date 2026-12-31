@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Materials - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Materials</div>
+    </div>
+    <div class="text">
+      <p>A <b>material</b> describes a surface: its color, how glossy it is, whether light passes through it, what light it gives off itself. Every drawn part names one shape and one material; the shape says where the surface is, the material how it answers light. A material is a value of type <code>material</code> with an identity: several parts may refer to one material, as several references point at one struct, and then one change to it (the dusk glow) reaches every part drawn in it. This page covers the material type and its fields, how parts refer to materials, the kinds of material the browser offers, the per-part tint, and the renderer settings that sit on materials and parts. Images painted onto materials are on <a href="textures.html">Textures and surface patterns</a>.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Emission</dt><dd>Light a surface gives off itself, whatever lights it, in <b>nits</b> (candela per square meter: a screen's or a lamp's surface brightness). Written <code>glow</code>.</dd>
+        <dt>Roughness</dt><dd>0 a mirror, 1 fully matte, in a physically based material.</dd>
+        <dt>Metalness</dt><dd>0 not metal, 1 metal: a metal's reflection takes its color, a non-metal's does not.</dd>
+        <dt>Tone mapping</dt><dd>The last step of drawing a picture, squeezing brightnesses from moonlight to sunlight into what a screen shows. A common choice is AgX, which pales very bright colors toward white.</dd>
+        <dt>Bloom</dt><dd>A soft halo spread round very bright points of the picture, which makes emission read as glowing.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="material-held-by-a-part">A material, and what holds it</h3>
+      <p>A material is a kind of named thing of its own, written <code>material name: constructor(...)</code> under whatever holds it, and may have fields. It is not a part: it has no place. The world holding a <code>folder</code> named <code>materials</code> is a convention of arrangement, not meaning: a material may equally be held by the cottage model or by one lantern. It lasts as long as its holder, and anyone refers to it by path.</p>
+<pre>
+folder materials {                                    // a folder: a holder with no place
+  material lanternBlack: shiny(srgb(12, 13, 17), highlight: 0.9, shininess: 90);      // the stakes
+  material lanternMetal: shiny(srgb(88, 62, 40), highlight: 0.22, shininess: 12);     // a bracket
+  material lanternHead  : [shiny(srgb(88, 62, 40), highlight: 0.22, shininess: 12),
+                       litByLayers([world, interior]),                           // frame, roof, plinth
+                       glowing(color: glassColor, strength: glow)]
+  {
+    calc glow: nits = ...;                         // worked out below
+  }
+  material lanternGlass: [shiny(srgb(255, 205, 130), highlight: 0.45, shininess: 30),
+                      translucent(covers: 0.12),                                 // the panes and lining
+                      glowing(color: glassColor, strength: glow)]
+  {
+    calc glow: nits = ...;                         // worked out below
+  }
+  material lanternBulb  : [matte(srgb(255, 214, 122)),                               // the filament
+                       glowing(color: lampColor, strength: glow)]
+  {
+    calc glow: nits = ...;                         // worked out below
+  }
+  material room     : [shaded(rooms, color: srgb(150, 120, 92), ambient: 0.25), // the rooms behind the windows
+                       glowing(color: roomColor, strength: glow)]
+  {
+    calc glow: nits = ...;                         // worked out below
+  }
+  material windowGlass: clearGlass(bends: 1.5, thickness: 6 mm,
+                                 inside: leavesAfter(10 cm, (0.86, 0.93, 0.88)));
+  material cottageBoards: [pbr(color: white, roughness: 1),
+                       paintedBy(surfacepatterns.PlankParams.siding(512, seed: 1928))];
+}
+</pre>
+      <p>A surface's color is written <code>srgb(r, g, b)</code>, 0 to 255 (the screen's familiar numbers), turned into linear values for lighting; a glow's color is linear, <code>color(r, g, b)</code> (<a href="values.html#colors">Values: colors</a>).</p>
+      <p><b>How the lines are laid out.</b> A material is a constructor, or a list of a base material (a constructor) and its modifiers, in brackets and separated by commas; a line ending in a comma goes on, and its continuation lines are indented further than the <code>material</code> word, aligned under the first item by custom. What the material holds (its <code>calc glow</code>) goes between the braces <code>{ }</code> that follow the whole line (<a href="parts.html#how-you-write-it">Parts</a>). The room material is one of the browser's own shaders, <code>rooms</code>: a warm beige room by day lit by a quarter of the ambient light, and at night the glow its <code>glow</code> gives.</p>
+      <p><b>The <code>rooms</code> material goes on a part whose shape fills the window opening.</b> The shader draws the room as seen through that shape, so the shape is a flat rectangle, a little behind the glass, with its texture coordinates running 0 to 1 across the window (the island puts each one 9 mm behind its pane). A room behind a window 0.82 m wide and 1.31 m tall:</p>
+<pre>
+fn windowRoom(w: meters, h: meters) shape {
+  uvAt(face([(0, 0, 0), (w, 0, 0), (w, h, 0), (0, h, 0)]), p => (p.x / w, p.y / h))
+}
+
+part gableRoom: windowRoom(0.82 m, 1.31 m),
+  material: materials.room,
+  at: (-0.42 m, 3.8 m, -9 mm);
+</pre>
+
+      <h3 id="glow">A glow: its color and its strength</h3>
+      <p><code>glowing(color: c, strength: s)</code> is a material modifier: the surface gives off light of color <code>c</code> at brightness <code>s</code>, in nits, whatever lights it. The glow is <code>c</code> with each of its channels multiplied by <code>s</code>: a color of (1, 0.3, 0.045) at a strength of 2800 gives off (2800, 840, 126) nits. <code>strength</code> may be a number of nits, or the name of a value of the material itself, as <code>glow</code> is above: the glow then follows that value, and a <code>calc</code> there moves every surface drawn in the material. The color says which light; the value says how much. The lantern's three glowing materials share one pattern with different colors: the bulb glows in the lamp's own color, <code>lampColor</code> (linear (1, 0.397, 0.0953), about 2700 K), and the glass and the bronze head in a deeper amber, <code>glassColor</code> (1, 0.3, 0.045), so the tone map leaves the panes amber rather than peach. Both colors are <code>let</code>s of the world, named once (<a href="ex-lantern.html">The lanterns</a>).</p>
+
+      <h3 id="part-drawn-in-a-material">A part drawn in a material</h3>
+<pre>
+model lanternHead {
+  part glass: panes(size), material: materials.lanternGlass;
+  part bulb: filament(size), material: materials.lanternBulb;
+}
+</pre>
+      <p><code>material:</code> names a material by path (<a href="parts.html#part-options">Parts: options</a>). Inside a model a part's other names are relative (<code>glass</code>, <code>self.parent.lantern[13]</code>); a material held at the world's root is named from the root, so the same line works in every copy wherever it is placed. A part refers; it never describes a look of its own and names a shared one at once.</p>
+
+      <h3 id="one-value-reaching-every-user">One value reaching every user</h3>
+<pre>
+calc glow: nits = lampLevel * bulbBrightness.at(eveningHour(hour(now(world))));   // in lanternBulb's braces
+calc glow: nits = materials.lanternBulb.glow * 0.09;                              // in lanternGlass's braces
+calc glow: nits = materials.lanternBulb.glow * 0.0015;                            // in lanternHead's braces
+calc glow: nits = materials.lanternBulb.glow * 0.4;                               // in room's braces
+</pre>
+      <p>The bulb material's glow is the world's lamp level times the brightness for the hour: about 2800 nits at dusk (17:28), falling to 1.3 nits from 20:00, because the picture's exposure rises about 5000-fold over the evening. The brightness is world data, a <a href="values.html#curves">curve</a> held in the world's <code>let</code> <code>bulbBrightness</code>: eight evening hours and the bulb's radiance at each, blended on a log scale, a morning hour read as the evening hour mirrored about noon by the world's function <code>eveningHour</code> (both written out on <a href="lights.html#worlds-lamp-level">Lights: the world's lamp level</a>). The glass glows at 0.09 of it, the bronze head at 0.0015, a faint warm lift, not a light, and a lit room behind a window at 0.4. Since every bulb is drawn in this one material, one formula lights fourteen lanterns.</p>
+      <p><b>Delivery is the engine's business.</b> Content states what the glow is at every moment. When a changed value is sent to the renderer (only once it has moved by more than a hundredth, say), and any counts kept of what was sent, belong to the engine: content neither states nor reads them. A test that wants to see them uses the browser's test tooling (<a href="outside.html#test-hooks">Outside the content: test hooks</a>).</p>
+
+      <h3 id="one-part-different-the-tint">One part different: the tint</h3>
+<pre>
+model pathLantern: lanternHead {
+  var gain: number = 1,
+    within: 1 ..= nearGain;                           // brighter while someone is near
+  glass.tint: gain;                                   // a setting of glass: this lantern's parts only, a number, a gray
+  bulb.tint:  gain;                                   // likewise bulb (open: how a copy sets a setting of a part it inherits is settled with models)
+}
+</pre>
+      <p>Every drawn part has a setting <code>tint</code>, a <code>color</code> whose default is white, which may be a formula on the part's own line, or, if declared <code>var</code>, written by a <code>set</code>. A tint multiplies one part's color and glow, and the colors of a painted material too (the image's texels times the tint); white means "as the material is". The conifers' age tint is the part's tint, a color whose components pass 1 (it runs from about (2.7, 3.0, 1.0) for a young tree to (0.78, 0.86, 0.92) for an old one), and a tree's foliage takes its part's tint. It may be written as a <code>color</code>, or as a number <code>n</code>, meaning the gray <code>(n, n, n)</code>: a gain of 1.45 makes the glass and bulb 1.45 times as bright in every color, with their hue unchanged. The material is untouched and the other thirteen lanterns stay as they are. It is the one per-part change to a shared material: the material says what the surface is, the part may only scale it.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="material-type">The material type</h3>
+      <p>"Shared" is not a kind. The type is <code>material</code>; sharing is only several parts referring to one instance. An instance has identity and may have changing fields (the bulb's glow); it lives wherever it is held (the world, the cottage model, one lantern) and lasts as long as its holder. Sharing across kinds is common: lantern and wall lantern; rocks and edging stones; oak for doors, beams and hulls; one wetness darkening every surface in rain.</p>
+
+      <h3 id="sharing-is-meaning-or-mechanism">Sharing is meaning or mechanism</h3>
+      <p>A shared material is sharing a change can observe: if a change to it would reach several users, it is meaning, and the renderer may never split it. Sharing that nothing can observe (twelve lanterns drawn as copies of one mesh, which nothing changes) is a resource choice, the browser's. The two forms of a glow differ in meaning, not only in cost:</p>
+      <table>
+        <tr><th></th><th>A glow on the shared material</th><th>A glow field on each lantern</th></tr>
+        <tr><td>How many values</td><td>one</td><td>fourteen</td></tr>
+        <tr><td>What a change reaches</td><td>every part drawn in the material; nothing can light one alone</td><td>one lantern; lighting all is fourteen changes, or a rule on the model run per copy</td></tr>
+        <tr><td>What can differ</td><td>only a tint</td><td>anything</td></tr>
+        <tr><td>What must be kept in step</td><td>one value, or none if every browser works it out from the clock</td><td>fourteen</td></tr>
+      </table>
+      <p>The lanterns mean both at once: one shared glow for the schedule, and a per-lantern multiplier (the tint) for nearness. The content says which it means.</p>
+
+      <h3 id="order-does-not-change-meaning">Order does not change meaning</h3>
+      <p>A material is defined once, in its own place. Two definitions under one path are refused when the world is loaded. A part whose material has not yet arrived waits for it, or is drawn with a stand-in and corrected; it never defines it. Removing an object never removes a material its parts used, unless the object holds it.</p>
+
+      <h3 id="where-a-materials-fields-live">Where a material's fields live</h3>
+      <p>A material's field lives where the rules that read and write it run. The glow is a formula of the clock and the lamp level, so every browser could work it out for itself. Network cost never appears in content.</p>
+
+      <h3 id="kinds-of-material">The kinds of material</h3>
+      <p>The browser offers one material record, filled by constructors and changed by modifiers:</p>
+      <table>
+        <tr><th>Constructor</th><th>What it describes</th></tr>
+        <tr><td><code>matte(color)</code></td><td>a color with no shine (no highlight)</td></tr>
+        <tr><td><code>shiny(color, highlight: fraction, shininess: number)</code></td><td>a color plus a highlight of a strength (0 to 1) and tightness: the older Blinn-Phong formula</td></tr>
+        <tr><td><code>pbr(color: color, roughness: fraction | image = 1, metal: fraction = 0)</code></td><td>the physically based description, the metallic-roughness model used by glTF and most engines, which never reflects more light than it receives. The defaults are a fully matte non-metal. <code>roughness</code> may be a number or a one-channel image made by <code>painted(valueAt: ...)</code> (<a href="textures.html#painted">Textures: painting an image</a>)</td></tr>
+        <tr><td><code>clearGlass(bends: number, thickness: meters, inside: leavesAfter(distance, color))</code></td><td>glass that bends light (<code>bends</code> is its index of refraction), dimmed by its color inside; ray-traced where the graphics card can, else drawn by bending the picture already drawn</td></tr>
+        <tr><td><code>shaded(shader, ...)</code></td><td>one of the browser's own shaders by name, with its own named values: <code>terrain</code>, <code>water</code>, <code>brook</code>, <code>rooms</code> (the rooms behind the windows: <code>color:</code>, <code>ambient:</code>), the view surface</td></tr>
+      </table>
+      <p><b>A bare color is not a material.</b> Wherever a material goes (<code>material:</code>, the list that makes one), write one: the plainest material of a color <code>c</code> is <code>pbr(color: c)</code>, fully matte and not metal.</p>
+      <p>Modifiers, each changing one setting, follow the constructor as the later items of a list, <code>[constructor, modifier, ...]</code>: <code>specular(amount: number)</code> (the specular highlight as a share of the usual: <code>specular(amount: 0)</code> takes the shine off altogether, and the island's conifer needles are <code>specular(amount: 0.12)</code>), <code>backlit(share: number)</code> (lit from behind when the sun is behind it: the maple leaves; a bird's wing is <code>backlit(share: 0.25)</code>, the side away from the sun taking a quarter of the diffuse light the side facing it takes; the share is a <b>factor that may exceed 1</b>, since a thin leaf passes more than it receives in its own color: the maple's is <code>backlit(share: 1.2)</code> and the conifers' <code>0.9</code>; written bare, <code>backlit</code> takes the browser's usual share), <code>fluttering(amount: angle)</code> (the most a leaf turns about its stem, each on its own period of 0.6 s to 1.8 s: the maples' <code>fluttering(amount: 0.12 rad)</code>, about 7 degrees; it needs the foliage to carry its leaves' pivots, <code>sway: true</code>, <a href="generators.html#variants-a-few-grown-many-placed">Generators</a>), <code>translucent(covers: fraction)</code> (see-through by blending: <code>covers</code> is how much of what lies behind it is hidden), <code>dispersing</code>, <code>frosted</code>, <code>litByLayers</code> (which lights reach it), <code>cutOut(threshold: fraction)</code> (holes where an image's alpha is below the threshold: the needle cards, <code>cutOut(threshold: 0.5)</code>), <code>glowing(color:, strength:)</code> (<a href="#glow">above</a>), and <code>paintedBy(image)</code>, which works on every kind (<a href="textures.html">Textures</a>). The ConeScript names on this page are provisional spellings; the vocabulary names for materials are not yet chosen, but each is spelled one way everywhere in this manual.</p>
+      <p><b>Two-sided.</b> A shape's faces are one-sided: a face is seen only from the side it faces (<a href="shape-tools.html#primitives">Shape tools: primitives</a>). A thin sheet seen from either side, such as a wing or a leaf, is drawn with the material option <code>twoSided: true</code>, a named option of the material, not an item of its list: <code>material birdWing: [pbr(color: color(0.075, 0.062, 0.05), roughness: 1), backlit(share: 0.25)], twoSided: true</code>. The side turned away from the eye is shaded as if it faced it.</p>
+      <p>Underneath, the render package's material record (<code>PbrMaterial</code>) is far richer: base color, metallic, roughness, clearcoat, a thin iridescent film, wetness, textures for color, metal-roughness, normals and occlusion, emission, alpha mode and cut-off, transmission, flutter, specular scale, light layers, sheen, anisotropy, subsurface scattering, glass with index, thickness, absorption and dispersion, and builders for standard, chitin, glowing, translucent, cut-out, coated, iridescent, wet, soaked, velvet, brushed, skin, wax, glass, frosted, reflective and caustic-receiving surfaces. A world's vocabulary of materials would be drawn from this, not from <code>Look</code>.</p>
+      <p>The <code>pbrmaterial</code> package says what goes into a physically based material, as opposed to how it is lit: its per-texel output is a base color, roughness, metallic, occlusion, wear and grime, baked into a texture set (<code>bakeTextureSet</code>). It has no layered materials and no material graph; parameter fields evaluated in shaders (a film's thickness, a wet mask) and GPU bakes are not built.</p>
+
+      <h3 id="two-models-of-gloss">Two ways of describing gloss</h3>
+      <p>"Shiny" and "pbr" describe the same thing, a surface's gloss, in two ways, and a world's numbers mean different things in each: in <code>shiny(..., highlight: 0.22, ...)</code> 0.22 is the strength of a Blinn-Phong highlight, not a roughness. A world written against one renderer's way fixes that renderer. Which the vocabulary offers is open.</p>
+
+      <h3 id="light-color-and-surface-color">Light color and surface color</h3>
+      <p>A light's color is the mix of wavelengths it gives off; a surface's color is its reflectance, the share of each color it sends back. What is seen is the light's color times the surface's: a shirt shows green only under light that contains green. An example lamp has four warm colors tuned by eye against its picture: the lamp's own, about 2700 K, linear (1, 0.397, 0.095), for the bulb's glow and interior light; a deeper amber (1, 0.3, 0.045) for the glass "so that the tone mapping leaves the interior amber and not peach"; the light thrown on the ground deeper still (1, 0.14, 0.01), because grass reflects mostly green; and a room's (1, 0.25, 0.028). The content there compensates for the grass and the tone map. Whether content states physical quantities (2700 K, a reflectance) or colors as they should look is open.</p>
+
+      <h3 id="renderer-concerns-on-materials-and-parts">Renderer concerns on materials and parts</h3>
+      <p>Several settings on materials and parts exist for the renderer, not for what the thing is:</p>
+      <ul>
+        <li id="layers"><b>Light layers.</b> <code>world</code> is the built-in layer: every material and every light is on it unless it says otherwise. <code>litByLayers([...])</code> puts a material on the layers it lists instead, so a material lit by both names both, <code>litByLayers([world, interior])</code>. Any other layer name (<code>interior</code>) is a layer of this world, with no declaration needed (<a href="lights.html#light-layers">Lights: light layers</a>). Each lantern has a second, small light on the <code>interior</code> layer, which only the head's material answers to, so the frame reads as lit from inside without the light brightening the grass a meter away; the ground, the stakes and the bracket name no layers, so they are on <code>world</code> alone. The bracket and the head are two materials of the same color for this reason alone.</li>
+        <li><b>See-through.</b> <code>translucent(covers: 0.12)</code> sets alpha 0.12 and blending; the renderer must then draw every see-through thing after every opaque one, sorted back to front by object, testing depth without recording it. Light does not bend through it, and it casts no shadow by the renderer's own rule.</li>
+        <li><b>Clear glass requires a closed volume,</b> a shape a ray can enter and leave: each window pane is a 6 mm slab. A flat pane would draw wrongly, with no error. A material can place requirements on a shape.</li>
+        <li id="shadows"><b>Casts no shadow</b> is set on a part, not on its material, with the part option <code>castsShadow: false</code>: <code>part bulb: filament(size), material: materials.lanternBulb, castsShadow: false</code>. Every drawn part casts a shadow unless it says so. The bulb casts none (it is the light), nor do the lantern's plinth and tracery, made a part of their own because a point light's shadow of thin bars on the ground was a hard sunburst. Whether a light casts shadows is the light's own argument, <code>castsShadow: true</code> (<a href="lights.html#shadows">Lights: shadows</a>).</li>
+        <li><b>One material a part.</b> A thing drawn in two materials is two parts (a draw request names one mesh and one material), so the tree divides by draw call: the labyrinth is one part for each of its 19 materials.</li>
+      </ul>
+      <p>Whether these may appear in content at all, as declarations, or must be stated as requirements ("the light inside reaches the ground"; "the frame is lit from within") that the browser meets as it can, is open.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="textures.html">Textures and surface patterns</a>: images painted by recipe, mapping.</li>
+        <li><a href="lights.html">Lights</a>: light layers, the lamp level, light color.</li>
+        <li><a href="subscriptions.html">Subscriptions</a>: <code>calc</code> on a material's value.</li>
+        <li><a href="parts.html">Parts</a>: holding, lifetime by holder, paths.</li>
+        <li><a href="construction.html">Construction</a>: the shape a material is drawn on; one description, several products.</li>
+        <li><a href="cameras.html">Cameras and views</a>: the view-surface look of mirrors and portals.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>May a renderer concern appear in content?</b> Shadow casting, light layers, shadow-only parts: as declarations; never, only requirements; or some derived (a see-through part casts no shadow) and the rest requirements. This page writes layers and shadow switches as declarations (<a href="#layers">light layers</a>, <a href="#shadows">casts no shadow</a>); shadow-only parts, and requirements in their place, remain open.</li>
+        <li><b>Physical or perceived color?</b> Physical quantities and the engine answers for tone mapping; the color as it should look; or both, chosen per value.</li>
+        <li><b>Emission on the material or the part?</b></li>
+        <li><b>One glass or two?</b> The lanterns' see-through amber and the windows' refracting glass: two names, or one glass with qualities, the browser choosing the method and checking the shape.</li>
+        <li><b>One material a part,</b> or several over regions of a shape, split by the browser for drawing?</li>
+        <li><b>Which way of describing gloss:</b> only physically based, translating the rest, or several?</li>
+        <li><b>Override beyond tint:</b> may a part override a material's roughness or paint, and how does that differ from a material of its own?</li>
+        <li><b>Local or world-wide:</b> may a subtree (the labyrinth) hold materials only its parts name? (By "lifetime by holder", yes; how names resolve is open.)</li>
+        <li><b>Who may write a formula for a material</b> that reaches several objects, and where in the content it belongs.</li>
+        <li><b>Changing a definition while running:</b> the glow is a <code>calc</code>; replacing the leaf paint for autumn changes the definition itself.</li>
+        <li><b>Arrival order:</b> whether definitions always travel first, or what a part looks like while it waits.</li>
+        <li><b>A look from where you are:</b> a color chosen from the facing, the height or the side seen, not from texture coordinates: a wing darker above and paler below, a body shading from belly to back by the way its surface faces, a ground chosen from its slope and the distance to the eye. A bird stands in four parts (body, beak, tail, wings) for one mesh. A design question (<a href="terrain.html#open">Terrain</a>).</li>
+      </ol>
+
+      <p><a href="terrain.html">&larr; Terrain</a> | <a href="index.html">Contents</a> | <a href="textures.html">Textures and surface patterns &rarr;</a></p>
+    </div>
+  </body>
+</html>

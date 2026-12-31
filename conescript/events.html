@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Events and Triggers - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Events and Triggers</div>
+    </div>
+    <div class="text">
+      <p>An <b>event</b> says: when this happens, do that, once. Dusk comes, and the lamps start to fade up. A cap is clicked, and the balloon takes off. A visitor asks a guard a question, and the guard answers. In a program a function runs when another function calls it; in a world nothing calls the lantern. Its logic says what it is watching for and decides, when that happens, whether to act. The thing watched for is the <b>trigger</b>; what is done is the <b>handler</b>, an acting block.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+<pre>
+on(trigger, action)
+on(trigger, { ...an acting block in Cone's form... })
+</pre>
+      <p><code>on</code> takes one action, or one acting block that does several, in order.</p>
+<pre>
+on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), ease: linear, from: current, begin: dusk.due)));
+on(dawn, start(transition(lampLevel, to: 0, over: world(15 min), ease: linear, from: current, begin: dawn.due)));
+</pre>
+      <p>When the world's day reaches dusk, the lamp level fades in a straight line from wherever it is to 1 over a quarter of an hour of the world's day (15 s of simulation time when the day lasts 24 minutes, <a href="values.html#day-length">Values: the day length</a>), counted from the moment dusk was due, not from when the message was read; a clock set forward past dusk finds the lamps already lit. A dusk while the lamps are on changes nothing.</p>
+
+      <h2 id="triggers">Triggers</h2>
+      <table>
+        <tr><th>Trigger</th><th>Fires when</th><th>Carries</th></tr>
+        <tr><td colspan="3"><b>Messages from the browser's vocabulary</b></td></tr>
+        <tr><td><code>dusk</code>, <code>dawn</code></td><td>The world's day clock passes the hour the sky gives, <code>sky.duskHour</code> or <code>sky.dawnHour</code> (<a href="sky-and-weather.html#dusk-and-dawn">Sky and weather</a>).</td><td>The moment it was due: <code>dusk.due</code>.</td></tr>
+        <tr><td><code>clicked(part)</code></td><td>Any visitor clicks the part: the click picks the nearest part its ray from the eye meets, at any distance, so a part hidden behind another cannot be clicked (the balloon's cap, behind the basket's walls, only from inside).</td><td>The part.</td></tr>
+        <tr><td><code>entered(z)</code>, <code>left(z)</code></td><td>A body comes into or goes out of zone <code>z</code>, declared in a part's braces as <code>zone z: sphere(...)</code> (<a href="#zones">Zones</a>, one mechanism for triggers, zones, portal mouths and waking regions).</td><td>The zone; the body, written <code>by: v</code>.</td></tr>
+        <tr><td><code>created</code></td><td>The part has just been made, at load or by a spawn (loading.html).</td><td>&mdash;</td></tr>
+        <tr><td><code>hardLanding(b, speed:, cost:)</code></td><td>A body lands hard (<a href="physics.html#built-in-rules-and-their-numbers">Physics: the built-in numbers</a>).</td><td>The body <code>b</code>, its landing speed and the cost to its health, bound by the handler: <code>on(hardLanding(b, speed: s, cost: c), ...)</code>.</td></tr>
+        <tr><td><code>struck(p, by: q)</code></td><td>The body <code>p</code>, asleep, is woken by a touch from a moving body <code>q</code>, however lightly; bodies asleep together with it wake and are struck too (<a href="physics.html#body-events">Physics: a body's events</a>).</td><td>The body; the moving body that touched, <code>by: q</code>.</td></tr>
+        <tr><td><code>cameToRest(p)</code></td><td>The body <code>p</code> falls asleep: by the engine's own stillness rule, or put to sleep with <code>sleep(p)</code>.</td><td>The body.</td></tr>
+        <tr><td colspan="3"><b>Actions by bodies</b> (visitors.html)</td></tr>
+        <tr><td><code>action(name, value, to: target, by: v)</code></td><td>A body performs a named action: a visitor through their input, a villager through its mind.</td><td>The value it carries, the part or place it is aimed at, the body that acted.</td></tr>
+        <tr><td colspan="3"><b>Messages from parts</b></td></tr>
+        <tr><td><code>message(name, from: p)</code></td><td>Another part, or a world rule, sends the message (actions.html, <code>send</code>).</td><td>The message's typed value; its sender.</td></tr>
+        <tr><td colspan="3"><b>Arrivals and the world's own reports</b></td></tr>
+        <tr><td><code>arrived</code></td><td>A part's content is ready; <code>created</code> runs once it has (loading.html).</td><td>&mdash;</td></tr>
+        <tr><td><code>joined</code>, <code>departed</code></td><td>A visitor comes into the world, or leaves it.</td><td>The visitor.</td></tr>
+        <tr><td><code>refused(reason)</code></td><td>A request this part sent was refused (<a href="actions.html#what-it-means">Actions: what it means</a>).</td><td>The reason.</td></tr>
+        <tr><td><code>overBudget</code></td><td>A handler on this part ran past its budget and was stopped (<a href="#bounded-running">Bounded running</a>).</td><td>&mdash;</td></tr>
+        <tr><td colspan="3"><b>An animator's own events</b> (animators.html)</td></tr>
+        <tr><td><code>started(h)</code>, <code>repeated(h)</code></td><td>The animator with handle <code>h</code> starts; it begins another round.</td><td>For <code>repeated</code>, the count.</td></tr>
+        <tr><td><code>ended(h)</code></td><td>The animator with handle <code>h</code> finishes, is stopped, or is superseded.</td><td>The reason: finished, stopped or superseded.</td></tr>
+        <tr><td><code>marker(h, name)</code></td><td>The animator passes a named moment, such as a clip's mark.</td><td>&mdash;</td></tr>
+        <tr><td colspan="3"><b>Conditions</b></td></tr>
+        <tr><td><code>became(c)</code></td><td>The condition <code>c</code> turns true.</td><td>&mdash;</td></tr>
+        <tr><td><code>held(c, for: d)</code></td><td>The condition has been true for the duration <code>d</code> without a break.</td><td>&mdash;</td></tr>
+      </table>
+      <p>Every trigger is a verb, called like a function, with names that bind what the action carries. Three are available on all of them: <code>to:</code> binds the receiver, <code>by:</code> binds who sent it (what it binds depends on the trigger: a click binds the player, a body entering a zone binds the body), and inside the handler <code>due</code> is the moment the action was due, not the step that delivered it. A trigger written about a part (<code>clicked(cap)</code>) listens at that part even when it is written on another. One written with <code>to:</code>, or with no part, listens at the part it is written on, and hears the verb when it is sent to that part or to anything beneath it that did not answer. An action is <b>handled</b> when a trigger at its receiver answered it; only an unhandled action passes to the parent. Triggers fall into two kinds: a <b>request</b> (<code>ask</code>, <code>press</code>) may be refused; a <b>report</b> (<code>clicked</code>, <code>entered</code>, <code>ended</code>) says what the browser found, and only the browser can raise it.</p>
+<p><b>A message is its own trigger.</b> A world declares a message by sending it, and the message's name and its typed value are the trigger: <code>send(zapLanded(on: t), to: world)</code> raises it for the whole world, and <code>on(zapLanded(on: b), ...)</code> handles it, with <code>b</code> bound to the value it carried. The two are a pair. <code>message(name, from: p)</code> is the same trigger when the handler needs the sender.</p>
+      <p>The spoken word has its own trigger, <code>spoke(speaker, words, to: v)</code>, which the world answers to show speech (visitors.html). Further engine messages, <code>contact</code> and <code>covered</code>, and a seat's <code>seated</code>, are still to be settled.</p>
+
+      <h3 id="conditions-became-and-held">Conditions: became and held</h3>
+      <p>A condition is a trigger. <code>became(c)</code> fires once, at the moment <code>c</code> turns true; <code>held(c, for: d)</code> fires once <code>c</code> has held that long. The engine watches a condition only when its inputs change, and fires only when the condition changes, never every tick. A condition held for a time is a small state machine (waiting, counting, fired) that the content should not have to write; <code>held</code> says it in one word.</p>
+<pre>
+// The looking-glass opens
+each v in visitors {                                    // one watch for each visitor
+  on(held(still(v) &amp;&amp; inFront(v, of: glass, from: 0.6 m, to: 5.5 m, across: 2.5 m)
+          &amp;&amp; facing(v, toward: glass, within: 45.57 deg),
+          for: 3 s),
+    set(open, true))
+}
+// ... and closes once nobody has been near for 10 s
+on(held(open &amp;&amp; !near, for: 10 s), set(open, false))
+</pre>
+      <p>A condition over visitors' bodies is written <code>each v in visitors</code> around the rule, Cone's loop: it makes one rule for each visitor, and <code>v</code> is that visitor inside it.</p>
+      <p>Three conditions about a body are defined here, with the island's numbers:</p>
+      <ul>
+        <li><code>still(b)</code> is true while <code>b</code>'s speed is under 0.05 m/s, it is on the ground, and it is not walking (it is not pushing forward).</li>
+        <li><code>inFront(b, of: pane, from:, to:, across:)</code> is true while <code>b</code> is on the side the pane faces, between <code>from</code> and <code>to</code> out from its plane, and no more than <code>across</code> to either side of its middle. The looking-glass uses 0.6 m, 5.5 m and 2.5 m. It measures along the pane's own axes and says nothing of height, so the looking-glass's own rule also asks <code>onIsland(v)</code> (above y = -150 m): a body in the labyrinth 300 m below is not in front of the glass.</li>
+        <li><code>facing(b, toward: p, within: angle)</code> is true while the forward part of <code>b</code>'s heading, towards <code>p</code>, is above the cosine of <code>angle</code>. The island uses a cosine of 0.7, which is <code>within: 45.57 deg</code>.</li>
+      </ul>
+      <p><b>There is no time-based <code>while</code></b>, for now. (Cone's <code>while</code> loop, a loop inside a block, is a different thing; that the two share a word is listed under Open questions.) "While X, do Y" is written as an entry and an exit, <code>on(became(c), ...)</code> and <code>on(became(!c), ...)</code>, or as a calc when Y is a value, as the lanterns' nearness is. A <code>while</code> that expands to the pair may be added once it is clear how far the pair goes: swimming while deep enough, a control usable while inside a circle of influence.</p>
+
+      <h3 id="timers">Timers: a delayed action</h3>
+<p>A timer is an action that is delivered later. <code>after</code>, <code>at</code> and <code>every</code> take a built action and return a handle; <code>cancel</code> withdraws it. When the time comes the action arrives like any other, and its <code>due</code> is the moment it was set for. No separate "rang" message is needed: the bell receives <code>ring</code>.</p>
+<pre>
+let h = after(3 s, ring(to: bell));        // once, 3 s of simulation time from now
+let h = at(moment, ring(to: bell));             // once, at a stated moment
+let h = every(world(1 h), ring(to: bell));      // repeating, on the world's day clock
+cancel(h);
+</pre>
+<p>Every duration names its clock. A <code>sim</code> timer stops while its scene is paused; a <code>world</code> timer counts the world's day, so an hourly bell rings in every scene at once. A pending timer belongs to the part that set it and is cancelled when the part is removed. The number of pending timers is limited, and at the limit the timer is not set and the part is sent <code>refused(queueFull)</code>. The other ways to wait stay: an animator's <code>delay:</code> for a change of value, and <code>held</code> for a condition that must last. A timer fills the gap between them: do this once, later, with no value to animate and no condition to hold.</p>
+<p><b>Actions inside an animator.</b> An animator may carry actions as its keys, so that something happens at a stated moment of a clip:</p>
+<pre>
+start(together([
+clip(humanbody.jab, on: body),
+actions([key(0.25 s, testBlade(to: self)),                  // at the clip's quarter-second
+key(0.40 s, play(sounds.whoosh, at: hand))])
+]));
+</pre>
+<p><code>actions([...])</code> is built and started like any animator, so it nests in <code>together</code>, <code>sequence</code> and <code>stagger</code>. Started in the past (<code>begin: dusk.due</code>), it does not send the keys already gone by, in keeping with the rule that no event of skipped time is raised.</p>
+
+<a id="areas"></a>
+      <h3 id="zones">Zones: sensing</h3>
+      <p><b>One form.</b> A zone is a space in a part's frame, moving with it, and it has a name of its own. It is written in the part's braces, and registered once, when the part is made. A part may hold several zones, each named:</p>
+<pre>
+zone name: sphere(radius: 4 m), at: (0, 0.2, 0);
+zone name: box(width: 2 m, height: 2 m, depth: 1 m);
+zone name: intersection([cylinder(radius: 15 m), halfSpace(facing: up)]), at: (0, 10, 0);
+zone name: halfSpace(facing: down), at: (0, -20, 0);
+
+model pathLantern: lanternHead {
+  calc near: bool = occupied(post.nearby, by: me),
+    lives: client;                                        // each visitor's own, a calc: their own lantern brightens
+  part post: stake(),
+    material: materials.lanternBlack
+  {
+    zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
+  }
+}
+</pre>
+      <p>The space is written with the same <code>sphere</code>, <code>box</code> and <code>cylinder</code> calls a shape uses, read as the space inside them (<a href="shape-tools.html#volumes">Shape tools: primitives as volumes</a>). Rules read a zone through its name, and the zone's line places it with <code>at:</code>, <code>rotation:</code> and <code>scale:</code> (one number), as a part's line does, in its part's frame. A zone may be unbounded:</p>
+      <ul>
+        <li><b>A box or cylinder with its height left out</b> has no limit in height: <code>zone yard: box(width: 20, depth: 12), at: (0, 0, 5);</code> is the courtyard at any height.</li>
+        <li><b><code>halfSpace(facing: d)</code></b> is all the space on the side of a plane that it faces: <code>zone fell: halfSpace(facing: down), at: (0, -20, 0);</code> is everything below -20 m, anywhere. The labyrinth's <code>underground</code> is <code>zone underground: halfSpace(facing: down), at: (0, -150, 0);</code>.</li>
+        <li><b>Zones combine</b> with the words drawn shapes use: <code>union</code> (either), <code>intersection</code> (both) and <code>difference</code> (the first and not the second), their pieces placed inside with <code>move</code> and <code>turn</code>. Over a tower's base at any height: <code>zone tower: intersection([cylinder(radius: 15 m), halfSpace(facing: up)]), at: (0, 2, 0);</code>. An L-shaped room is a <code>union</code> of two moved boxes; a ring path is the <code>difference</code> of a wide cylinder and a narrow one.</li>
+      </ul>
+      <p>The test is by a point: the body's reference point, the height of its feet (or the ear, for a sound), so every combination is exact. An unbounded zone is always checked.</p>
+      <table>
+        <tr><th>Written</th><th>Meaning</th></tr>
+        <tr><td><code>occupied(z)</code></td><td>a <code>bool</code>: true while any body is inside zone <code>z</code></td></tr>
+        <tr><td><code>occupied(z, by: me)</code></td><td>true while <b>this machine's visitor</b> is inside: the body the person at this machine drives. On each visitor's machine it has its own value; a field defined from it has <code>lives: client</code> (<a href="fields.html">Fields</a>)</td></tr>
+        <tr><td><code>occupied(z, by: visitors)</code></td><td>true while any body driven by a visitor is inside: a villager or a guard does not count. <code>by:</code> takes <code>me</code>, <code>visitors</code>, or a part, a body or a place, which is tested by its height and position (<code>occupied(underground, by: ear)</code>, <code>occupied(underground, by: v)</code>)</td></tr>
+        <tr><td><code>entered(z)</code>, <code>left(z)</code></td><td>triggers: a body came in, went out; <code>by: v</code> names it (<a href="#triggers">Triggers</a>)</td></tr>
+      </table>
+      <p>The content says what space to watch and whose presence counts; the browser does the watching, by a plain point test each frame with no physics. <code>me</code> is never a person: it is the body this machine's visitor drives, compared as any body is (<a href="visitors.html">Visitors</a>). What else a zone senses (props, a named kind, how many, who left) is still being worked out.</p>
+
+      <h4>One mechanism for triggers, zones and waking</h4>
+      <p>A zone is <b>a volume a part holds</b>, written in the one form above: on a part with no drawing, or on a drawn part (the basket, the post). It states <b>what it senses</b>: visitors, any body, props, a named kind. It sends <code>entered</code> and <code>left</code>, with who, and <code>held</code> conditions can be written against it. The same mechanism serves five uses:</p>
+      <table>
+        <tr><th>Use</th><th>Examples</th><th>Where the use is described</th></tr>
+        <tr><td><b>Triggers</b></td><td>the balloon's basket; the lantern stakes' nearness</td><td><a href="#triggers">Triggers</a>, above; <a href="ex-balloon.html">The balloon ride</a>; <a href="ex-lantern.html">The lanterns</a></td></tr>
+        <tr><td><b>Zones with settings</b></td><td>sheltered; underwater, where posture changes to swimming; a sound zone</td><td><a href="sky-and-weather.html">Sky and weather</a>; <a href="sounds.html">Sounds</a></td></tr>
+        <tr><td><b>Portal mouths</b></td><td>crossing the zone is the passage</td><td><a href="physics.html#gates">Physics: gates</a>; <a href="portals.html">Portals</a></td></tr>
+        <tr><td><b>Waking regions</b></td><td>the zone a region can be seen from; an eye entering it wakes the region</td><td><a href="worlds.html#waking">Worlds: waking a region</a></td></tr>
+        <tr><td><b>Ownership of space</b></td><td>what the server tracks per zone</td><td><a href="distribution.html">Distribution</a></td></tr>
+      </table>
+      <p>A waking zone senses eyes (cameras drawing a picture; which ones is open on <a href="cameras.html#open">Cameras</a>) rather than bodies; a portal mouth senses whatever may pass (<a href="portals.html#pass">Portals: who and what may pass</a>).</p>
+
+      <h2 id="handlers-are-acting-blocks">Handlers are acting blocks</h2>
+      <p>What follows the trigger is an <b>acting block</b>. It may calculate first, under local names, and then act; its actions are done in order (blocks.html). A single action may follow the trigger directly, <code>on(dusk, start(...))</code>; anything more is a block in braces, with semicolons, and Cone's <code>if</code>, <code>else if</code>, <code>else</code> and <code>match</code> choose among actions.</p>
+<pre>
+// The guards' riddle
+on(action(ask, q, to: g, by: v), {
+  if within(v, g, 4 m) {
+    if asked[v] {
+      say(g, "You have had your question.", to: v);
+    } else {
+      set(asked[v], true);
+      say(g, answer(g, q), to: v);
+    }
+  }
+})
+</pre>
+      <p>A visitor within 4 m asks one of four questions; the guard answers once, and to any second question says "You have had your question." A functional guard, <code>if(condition, action, ...)</code>, has no <code>else</code>: this reply would need two guards that each tested <code>asked[v]</code>, and their order would matter; a six-way reply written as a chain of guards could fire two branches. Cone's <code>else</code> and <code>match</code> remove that trap, and the functional guard is not used.</p>
+
+      <h3 id="calculate-and-kick-off">Calculate and kick off</h3>
+      <p>"Calculate something and kick something off" needs no third kind of block. It is two lines: a <code>calc</code> that calculates, and an <code>on(became(...))</code> watching it (subscriptions.html). The calculation stays pure; the rule fires once, however often the value is recalculated.</p>
+
+      <h3 id="guard-against-the-default">A guard against the default</h3>
+      <p>Starting an animator on a value that another animator is writing replaces the older one, from the current value (animators.html). Where that is wrong, the handler says so with a guard. The balloon ignores a click during its ride; a body ignores a second hail while it is hailing:</p>
+<pre>
+on(clicked(cap), {
+  start(keys(cap.dip, [key(0 s, (0, -2 cm, 0)), key(0.25 s, (0, 0, 0))], ease: steps(1)));   // dip: a var of the cap, read by its at:
+  if !riding {
+    set(launched, now(sim));
+    start(ride);
+  }
+})
+</pre>
+      <p>Every click dips the cap 2 cm for a quarter of a second, even one the balloon ignores; a click during the dip starts a new one that takes over. Whether a guard is how every exception to "the newest takes over" is written is open.</p>
+
+      <h2 id="what-a-handler-returns">What a handler returns</h2>
+      <p>A response returns <b>nothing</b> by default. Two cases may want a returned value:</p>
+      <ul>
+        <li><b>A reply to a question.</b> Logic asking another part and using its answer: <code>let a = ask(guard, whichDoor);</code> (an illustration). The recommendation is that a reply be a message back to the sender, tied to the one it answers, so that nothing ever waits across the network.</li>
+        <li><b>Whether the event was handled.</b> A click on the balloon's cap should not also run a click rule the balloon itself might have (an illustration). Without "handled", every enclosing part that listens for clicks would hear every click inside it.</li>
+      </ul>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="who-receives-an-event">Who receives an event</h3>
+      <ul>
+        <li><b>Vocabulary messages</b> go to every part that handles them: the world clock's engine delivers <code>dusk</code>; nothing in the content calls it.</li>
+        <li><b>A rule written on a model runs per copy</b>; one reading and writing only common fields runs once (<a href="models.html#rules-on-a-model-run-per">models.html</a>).</li>
+        <li><b>An action aimed at a part with no handler</b> passes to its parent: the riddle's <code>ask</code> is aimed at a guard, but the guard type has no handler for it, so it reaches the hall, which holds both guards and the liar. The recommendation: a message passes up only when unhandled, on up to the world, then is ignored.</li>
+        <li><b>World rules</b> are events on the world, or on a region part such as an arena, and apply within it. A rule for every scene is on the world itself; a rule for one scene is on that scene (<a href="worlds.html">Worlds, scenes and regions</a>).</li>
+      </ul>
+
+      <h3 id="when-it-runs">When it runs</h3>
+      <p>Events are handled first in each tick, before animators are stepped and calcs recomputed; they may start or stop animators. <b>A part's <code>on(created, ...)</code> runs before any message to it is handled</b>: a world that arrives after dusk sets its lamps on with its start act before it reads its first <code>dusk</code> or <code>dawn</code>, so the two can never race (<a href="loading.html#start-order">Loading: start comes before every message</a>). Messages sent while handling are, as recommended, delivered later in the same step in the order sent, with a limit on how many rounds a chain may take; the order between several receivers of one message is not to be relied on.</p>
+<p><b>A handler's changes take effect together, when it finishes, or not at all.</b> It reads the world as it stood when it began, and its own <code>set</code> does not change what a later line of the same block reads: <code>set(count, count + 1); set(count, count + 1)</code> adds one, not two. An author who needs the running value keeps it in a local name, as in a step function. If the handler runs past its budget it is stopped, none of its changes happen, and its part is sent <code>overBudget</code>.</p>
+
+      <h3 id="who">Who may change what</h3>
+      <ul>
+        <li><b>Anything in the world can find and change anything else by its path.</b> There is no private and no public in content, and nothing to lock. A handler on the ice may change the skater's speed, and a trade may move a backpack from one visitor to another. Keeping a part's own changes inside that part, with triggers coming in, is good style, not a rule; a part's functions are there for others to call.</li>
+        <li><b>Each rule acts as if it ran alone:</b> it sees one consistent world, and its changes take effect whole. The order in which rules run within the same moment is not to be relied on. The exception is actions: within one moment, actions run in the order the server received them, so of two casts on one body the later one wins.</li>
+<li><b>What only a person can do.</b> An act with consequences outside the world (crossing a portal, taking focus on a page, following a link) happens only when the person's own act, a key or a click, began the chain a moment before. A rule cannot make that act for them, and a rule that answers a person's act does not inherit it. So a world may respond to what a person chose; it cannot choose for them.</li>
+<li><b>Reaching outside the world.</b> A world may ask the browser to open a portal, offer a link, offer focus on a page the person just clicked, offer a body to inhabit, make its verbs available for binding, buzz a hand, or open, navigate or close a page on one of its own parts. The browser judges each, and the world gets back only that the page changed, never what is on it. Anything else addressed to the person, the browser or a page is refused with <code>notAllowed</code>; the world is told, and nothing outside it is disturbed.</li>
+      </ul>
+
+      <h3 id="where-it-runs">Where it runs</h3>
+      <p>Where a handler runs follows from what it reads and writes: the riddle's handler reads a server-only field, so it runs on the server. Rules that write fields living on the server or on both run only on the server; reactions that only show (a smile, a wince) may run in each view. To begin with the server runs the world's logic. <b>A rule inside a part with <code>lives: client</code> runs on each visitor's machine, and only there</b>: it is how a sound or a flash is played in each view when the server has sent the message that asks for it (<a href="sounds.html#one-shot-play">Sounds: a one-shot play</a>).</p>
+
+      <h3 id="bounded-running">Bounded running</h3>
+      <p>Each block runs within a budget, counted in units of work and not in time, so that every machine makes the same decision about whether a handler finished. A handler does not yield: it finishes within its budget or is dropped whole, and long work is spread over steps by the author, with timers or animators. So a runaway loop in one world cannot stall a server shared by everyone in it. A chain of reactions is limited in length: when the limit is reached the action is not delivered, its sender is sent <code>refused(chainLimit)</code>, and the queues and timers are limited too. A limit that is reached is always reported, never silent.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="actions.html">Actions</a>: what a handler may do.</li>
+        <li><a href="subscriptions.html">Calcs</a>: the values conditions watch.</li>
+        <li><a href="animators.html">Animators</a>: started by handlers; their ends and markers are triggers.</li>
+        <li><a href="visitors.html">Visitors</a>: actions as triggers; speech.</li>
+        <li><a href="#zones">Zones</a>, above: what <code>entered</code> and <code>left</code> watch.</li>
+        <li><a href="blocks.html">Blocks</a> and <a href="control-flow.html">control flow</a>: what an acting block may contain.</li>
+      </ul>
+
+      <h2 id="second-trigger-while-one-is-running">A second trigger while one is running</h2>
+      <p>A second trigger can be met in different ways: a dusk while the lamps are lit changes nothing; a click during the cap's dip holds the cap down longer; a click during the ride is ignored; a press during a hail is ignored; a spell during a spell replaces it, starting afresh.</p>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b><code>while</code>:</b> Cone's <code>while</code> is a loop inside a block; the "while X, do Y" over time that the design leaves out for now would be a different thing under the same word.</li>
+        <li><b>Whether a handler may stop early</b> with <code>return</code>, as a Cone function may.</li>
+        <li><b>Ranging over visitors: closed.</b> A condition over visitors' bodies is written <code>each v in visitors</code> around the rule, Cone's loop, so <code>held</code> and <code>became</code> are per body (<a href="#conditions-became-and-held">Conditions: became and held</a>). The island's glass counts only the first still body it finds, and a second does not restart the count; the manual's rule gives each visitor a count of their own, and the first to stand for 3 s opens it.</li>
+        <li><b>Time since a value changed</b> ("at least 1.1 s in this mode") cannot be said with <code>held</code> alone; something like <code>since(mode)</code> would be needed.</li>
+        <li><b>State machines cost bookkeeping:</b> one <code>on(became(mode == X), start(moves.X))</code> per mode.</li>
+        <li><b>Collisions beyond waking.</b> <code>struck</code> tells of a sleeping body woken by a touch; whether a world needs a message for every hard contact between bodies already awake (a pin striking a pin mid-tumble, for a sound), and with what threshold, is open.</li>
+        <li><b>Where an event runs: closed.</b> A rule inside a part with <code>lives: client</code> runs on each visitor's machine and only there (<a href="#where-it-runs">Where it runs</a>).</li>
+        <li><b>Message delivery:</b> bubbling to the parent, timing and order, replies, and who sees a message.</li>
+        <li><b>What a zone senses;</b> zones across regions; who left. <a href="#zones">Zones: sensing</a> says what a zone senses and who left; a zone spanning a waking and a sleeping region remains open (<a href="worlds.html#open">Worlds, scenes and regions</a>).</li>
+        <li><b>Zones with settings</b>: whether "underwater, so swimming" and "sheltered" are settings on a zone that every engine reads, and how a body's posture follows them.</li>
+      </ul>
+
+      <p><a href="subscriptions.html">&larr; Calcs</a> | <a href="index.html">Contents</a> | <a href="actions.html">Actions &rarr;</a></p>
+    </div>
+  </body>
+</html>

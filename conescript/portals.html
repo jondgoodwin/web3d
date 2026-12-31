@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Portals - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Portals</div>
+    </div>
+    <div class="text">
+      <p>A <b>portal</b> is the 3-D web's hyperlink: a part that names a destination, and takes a visitor there. One mechanism serves every jump. The destination is:</p>
+      <ul>
+        <li><b>another place in the same scene</b>, a shortcut;</li>
+        <li><b>another scene of the same world</b>: the island to the labyrinth;</li>
+        <li><b>another world entirely</b>: a Myst linking book, which takes the reader to the age it describes.</li>
+      </ul>
+      <p>Scenes share nothing except their portals (<a href="worlds.html#scenes">Worlds: scenes</a>), so a portal is the only way between them. This page says what a portal names, what crossing does, what can be seen through it, how ready its destination must be, and who and what may go through. How a window is drawn is on <a href="cameras.html#window">Cameras and views</a>; how crossing is enforced is on <a href="physics.html#gates">Physics: gates</a>.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Arrival</dt><dd>A named place a scene publishes as somewhere a portal may land a visitor, as a web page publishes named anchors. It says where you stand and which way you face.</dd>
+        <dt>Mouth</dt><dd>The opening of a portal: the zone a visitor crosses (<a href="events.html#zones">Events: zones</a>), and the surface a window is drawn on.</dd>
+        <dt>Passage</dt><dd>What crossing a portal's mouth does: the visitor's body moves to the portal's destination.</dd>
+        <dt>Window</dt><dd>Seeing the destination through the mouth, drawn live as a picture.</dd>
+      </dl>
+
+      <h2 id="arrivals">Arrivals are published</h2>
+      <p>A scene publishes named arrival places: <code>arrivals.gate</code>, <code>arrivals.throneRoom</code>. A portal names one, as a link names <code>page.html#section</code>. Each arrival gives a place and a <b>facing</b>, the direction you face when you arrive there:</p>
+<pre>
+folder arrivals {
+  arrival gate,
+    at: (0, 0, 291),
+    facing: (0, 0, -1);          // you arrive looking down the corridor
+}
+</pre>
+      <ul>
+        <li><b>Across worlds, only published arrivals can be named.</b> A world decides where strangers may enter it.</li>
+        <li><b>A link cannot drop a visitor inside a wall.</b> An arrival is a place the world's designer chose and the world stands behind.</li>
+        <li>Within one world, a portal may also name a place that is not published, as a page may link within itself.</li>
+      </ul>
+
+      <h2 id="where-you-face">Where you land, and which way you face</h2>
+      <p>What crossing does depends on what the portal names:</p>
+      <ul>
+        <li><b>A place in the same scene.</b> The portal can name just a place, with no arrival: <code>to: (40 m, 0, -12 m)</code>. Crossing shifts you there and you keep your facing and your motion, as if you had stepped through a doorway. If the portal gives a <code>facing:</code> of its own, you face that way instead.</li>
+        <li><b>An arrival</b>, whether in this scene, another scene or another world. You land where the arrival says, facing the way it says. Whatever way you were facing before has no meaning there.</li>
+      </ul>
+      <p>So the author chooses how a portal feels. A shortcut across a garden keeps you moving as you were. A door into another scene or another world puts you where the designer wants you, looking where they want you to look.</p>
+
+      <h2 id="aspects">Passage and window</h2>
+      <p>A portal has two aspects, either or both:</p>
+      <ul>
+        <li><b>The passage:</b> what crossing does. The visitor's body moves to the portal's destination, keeping or taking a facing as above. The crossing itself is a zone crossed (<a href="events.html#zones">Events: zones</a>), enforced as a gate is (<a href="physics.html#gates">Physics: gates</a>).</li>
+        <li><b>The window:</b> whether the destination can be seen through the mouth, drawn live as a picture from a camera at the far side (<a href="cameras.html#window">Cameras and views</a>).</li>
+      </ul>
+      <p>Four kinds of portal fall out of these:</p>
+      <table>
+        <tr><th>Kind</th><th>Passage</th><th>Window</th></tr>
+        <tr><td>A closed door, a linking book</td><td>yes</td><td>no</td></tr>
+        <tr><td>A painting, a scrying pool</td><td>no</td><td>yes</td></tr>
+        <tr><td>The looking-glass, an archway</td><td>yes</td><td>yes</td></tr>
+        <tr><td>Two-way</td><td colspan="2">two portals, a mouth at each end, each naming the other's side</td></tr>
+      </table>
+      <p>A window with no passage is the far-seeing element of <a href="cameras.html">Cameras and views</a>, aimed at an arrival rather than a place in the same scene.</p>
+
+      <h2 id="ready">Being ready</h2>
+      <p>A portal declares itself, and that is all the browser needs to know to prepare what lies beyond. The content states the requirement, never the mechanism:</p>
+      <ul>
+        <li><code>arrival: instant</code>: the browser must have the destination built before the visitor can reach the mouth;</li>
+        <li><code>arrival: mayFade</code>: a short transition is acceptable;</li>
+        <li>how likely the visitor is to use it, if the designer knows.</li>
+      </ul>
+      <p>The browser decides when to fetch, build and warm the destination, by distance, approach and budget (<a href="loading.html#waking">Loading: preparing and waking</a>). A window needs at least the part of its destination it shows, so a portal with a window asks for that much before its mouth can be seen; whether that follows by itself or is stated is open.</p>
+
+      <h2 id="pass">Who and what may pass</h2>
+      <p>Rules on the portal decide:</p>
+      <ul>
+        <li><b>who may cross:</b> one holding a key, one at a stage of a quest, a visitor but not a villager;</li>
+        <li><b>what crosses with them:</b> what they hold, a companion, a ball thrown through.</li>
+      </ul>
+      <p>What is not allowed to cross stays behind.</p>
+      <p>The other rules here stay prose. A gate's <code>when:</code> may read the body that crosses, which is how it keeps a prop or a plain walker out: <code>when: b =&gt; b.active &amp;&amp; !b.isProp</code> lets through any body that is not a prop (<a href="physics.html#gates">Physics: gates</a>).</p>
+
+      <h3 id="worlds">Crossing into another world</h3>
+      <ul>
+        <li><b>Only the visitor, and what the destination world accepts, goes through.</b> The visitor arrives as their own avatar, presented by the destination world as it chooses (<a href="avatars.html">Avatars</a>).</li>
+        <li><b>A world may show a piece of another world; it can never push its parts into one.</b> A portal to another world is a piece of that world, named by its address, which this world chooses to place, the way a web page shows a picture from another site. The host decides where it stands and what it may do while it is there. What a world gave a visitor while there (a lantern in the hand, a mount) stays behind unless the world grants it as something to carry, and the destination accepts it.</li>
+        <li><b>Going through leaves the old world behind.</b> As with a link on the web, the browser lets go of the world being left once the crossing is under way; the destination never shuts the old world down, the browser does. Going back later is a new arrival, not an undo.</li>
+        <li><b>Leaving is always possible.</b> The browser's reserved actions, leave and portal home among them, are not portals a world declares and cannot be blocked by one, not even mid-crossing (<a href="visitors.html">Visitors: three tiers</a>; <a href="outside.html">Outside the content</a>). If the destination cannot be reached, the visitor lands in the browser's own home world.</li>
+      </ul>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>No spelling is chosen. As an illustration only, the looking-glass as one portal, with the labyrinth as its own scene:</p>
+<pre>
+scene labyrinth {                                             // illustration
+  folder arrivals {
+    arrival gate, at: (0, 0, 291);                            // illustration: the corridor's mouth
+    arrival throneRoom, at: (...);                            // illustration
+  }
+}
+
+part cottage {
+  var open: bool = false,
+    lives: both;
+  part glass: portal(to: labyrinth.arrivals.gate,         // illustration: no spelling chosen
+                     passage: true, window: true,
+                     arrival: instant,
+                     mouth: glassPane(1.0 m, 1.7 m)),
+    at: (1.5 m, 1.4 m, -6.034 m),
+    rotation: rotation(180 deg),   // the pane's center, facing north
+    active: open;
+}
+
+part shop {
+  part door: portal(to: otherWorld.arrivals.market,       // illustration: how a world is named is open
+                    passage: true, window: false,
+                    arrival: mayFade);
+}
+
+part garden {
+  part shortcut: portal(to: (40 m, 0, -12 m),             // a place in this scene: you keep your facing
+                        passage: true, window: true,
+                        mouth: archway(1.2 m, 2.2 m));       // illustration
+}
+</pre>
+      <p>The pane and the gate are one part: the shift from mouth to arrival is worked out by the browser from the two places, so a window and a passage cannot disagree (<a href="ex-looking-glass.html">The looking-glass</a>).</p>
+
+      <h2 id="what-it-means">What it means</h2>
+      <h3 id="crossing-changes-coordinate-system">Crossing changes coordinate system</h3>
+      <p>Between scenes there is no shared space, so a portal into another scene cannot shift you by an offset: it puts you at the arrival, in the arrival's scene, facing the arrival's way. A portal to a place in the same scene is a shift within one space: your place changes, and your facing and motion carry on unless the portal gives a facing.</p>
+      <h3 id="window-shows-the-destination-as-it">A window shows the destination as it is there</h3>
+      <p>What is seen through a window is drawn as the destination scene is drawn: its own light, its own sky or none, its own exposure (<a href="cameras.html">Cameras: each picture is lit by the place it shows</a>).</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="worlds.html">Worlds, scenes and regions</a>: what a portal joins.</li>
+        <li><a href="cameras.html#window">Cameras and views</a>: drawing the window.</li>
+        <li><a href="physics.html#gates">Physics: gates</a> and <a href="events.html#zones">zones</a>: crossing the mouth.</li>
+        <li><a href="loading.html#waking">Loading</a>: preparing the destination.</li>
+        <li><a href="avatars.html">Avatars</a>: what arrives in another world.</li>
+        <li><a href="outside.html">Outside the content</a>: the browser's own way home.</li>
+        <li><a href="ex-looking-glass.html">The looking-glass</a>, a worked example.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Spelling:</b> a portal as a thing a part is (<code>portal(...)</code>), its mouth as a shape or another part, its arrival named by path.</li>
+        <li><b>How another world is named:</b> an address, as a web link has, and what a portal shows when that world cannot be reached.</li>
+        <li><b>Two-way portals:</b> two declarations, or one that makes both mouths; one way stated or by absence.</li>
+        <li><b>How "who may pass" is written:</b> a condition on the portal, or a handler that refuses; what a refused visitor meets at the mouth (a wall, a closed door, a word).</li>
+        <li><b>What stays behind:</b> what happens to something held that may not cross (dropped at the mouth, kept by the world for the visitor's return).</li>
+        <li><b>What a destination world accepts:</b> how a world states what it takes in, and how a giving world marks a thing as carryable.</li>
+        <li><b>A window into another world:</b> drawing a stranger's world live inside this one means loading it; whether that is allowed, and under what limits.</li>
+        <li><b>How likely a portal is to be used:</b> its form, and whether it is worth stating.</li>
+        <li><b>Arrival when the place is occupied:</b> two visitors arriving at one arrival at once.</li>
+        <li><b>Scenes, or one space</b> (a design question): whether a place like the labyrinth is its own scene, entered at an arrival, or a place in the island's own space, reached by a shift as the island's looking-glass does today (<a href="worlds.html#open">Worlds</a>). Each portal's behavior is defined either way; which a world should use is open.</li>
+        <li><b>Gates without portals:</b> whether every gate (the corridor that will not end) becomes a portal within one scene.</li>
+      </ul>
+
+      <p><a href="worlds.html">&larr; Worlds, scenes and regions</a> | <a href="index.html">Contents</a> | <a href="packages.html">The vocabulary and packages &rarr;</a></p>
+    </div>
+  </body>
+</html>

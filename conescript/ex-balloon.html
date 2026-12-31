@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>The Balloon Ride - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: The Balloon Ride</div>
+    </div>
+    <div class="text">
+      <h2 id="what-the-balloon-is">What the balloon is</h2>
+      <p>A hot-air balloon stands in the cottage's backyard, 24 m behind the back wall: an envelope about 20 m from its mouth to its crown, painted in 24 gores with bands of chevrons, a short skirt below the mouth, and under it a burner on a dark steel frame, a square ring 2.75 m above the basket's floor holding one copper-wound burner can over the middle. Below hangs a wicker basket, 1.9 m square inside, its walls 1.1 m high, open at the front so you can walk straight in. Inside, on the back rail, is the launch button: a red cap 14 cm across. Even on the ground the burner fires: a roaring flame 3 s on in every 4, with a small pilot light that never goes out.</p>
+      <p>Click the cap and it dips 2 cm for a quarter of a second. If the balloon is on the ground, it takes off on the ride: 170 seconds up through twelve points, straight up 25 m clear of the pines, out over the lawn and the east lowland, to its highest point 150 m up over the mouth of the cove, round over the west coast and the west lowland, and down behind the cottage onto its spot. It starts from rest and speeds up over the first 20 s, flies at one speed, and slows to rest over the last 20 s. As it goes it turns, so that a rider standing at the open front faces a chosen view at each point: across the lowland, up the path to the hill, the whole island from the top. The burner keeps time with the ride: 3.2 s in every 5 while it climbs, a short 1.5 s burst every 20 s after the top, and silence for the last 45 s as it sinks to land. Whoever stands in the basket is carried. A click during the ride dips the cap but changes nothing else.</p>
+
+      <h2 id="listing">The listing</h2>
+<pre>
+part balloon, at: (-10, land.height((-10, 0, 300)), 300) {   // the backyard, 24 m behind the cottage's back wall
+  let seed     : count = 1783;                          // every random draw in it: the Montgolfiers' year
+  var launched: moment = never, lives: server;          // when the last ride began: the one stored value
+  calc riding   : bool = launched != never &amp;&amp; now(sim) - launched &lt; ride.length();
+
+  // ===== Fixed values its shapes read by name (common: one value, never passed) =====
+  let gores    : count = 24, common: true;              // a multiple of 4: the cables gather at the frame's corners
+  let fat      : number = 1.04, common: true;           // the envelope's width, 1 as photographed
+  let bottom   : meters = -5.58 m, common: true;        // the rig in meters from the mouth: the basket's bottom,
+  let floorTop : meters = -5.46 m, common: true;        // its floor's top (12 cm thick),
+  let wallTop  : meters = floorTop + 1.1 m, common: true;     // its walls' top,
+  let rimTop   : meters = -4.30 m, common: true;        // the leather roll's top,
+  let inside   : meters = 0.95 m, common: true;         // half its inside's width (1.9 m square),
+  let outside  : meters = 1.02 m, common: true;         // half its outside's (walls 7 cm thick),
+  let ringY    : meters = -2.71 m, common: true;        // the burner's square ring (2.75 m over the floor),
+  let ring     : meters = 0.55 m, common: true;         // the ring's corners, out along each axis,
+  let nozzle   : meters = ringY + 0.55 m, common: true;     // and the burner can's nozzle
+  let meterUnit: number = 1 / 9, common: true;          // a meter in the envelope's own units (it is drawn 9 m to a unit)
+  let panel    : List[color] = [srgbFraction(0.98, 0.86, 0.06), srgbFraction(0.02, 0.60, 0.58),
+                                   srgbFraction(0.16, 0.34, 0.78), srgbFraction(0.13, 0.15, 0.40),
+                                   srgbFraction(0.02, 0.60, 0.58), srgbFraction(0.98, 0.86, 0.06)],
+                   common: true;                        // the chevrons' six: yellow, teal, blue, navy, teal, yellow
+
+  folder paints {                                      // the balloon's own materials
+    material envelopePaint: [shiny(white, highlight: 0.12, shininess: 12),
+                         paintedBy(painted(size: (gores * 32 texels, 1024 texels), samples: 2, colorAt: chevronAt))];
+    material skirtPaint    : matte(color(0.405, 0.005, 0.0032));   // the red paint's numbers squared and halved
+    material cableBlack    : matte(color(0.04, 0.04, 0.04));
+    material charcoalSteel: shiny(srgb(44, 46, 50), highlight: 0.45, shininess: 30);
+    material oldCopper     : shiny(srgb(150, 68, 36), highlight: 0.9, shininess: 40);
+    material brass         : shiny(srgb(176, 136, 44), highlight: 0.9, shininess: 50);
+    material wicker        : [matte(white), paintedBy(painted(size: (256 texels, 256 texels), wraps: true, colorAt: wickerAt))];
+    material darkLeather   : shiny(srgb(62, 36, 22), highlight: 0.15, shininess: 10);
+    material buttonRed     : shiny(srgb(210, 30, 24), highlight: 0.6, shininess: 40);
+  }
+
+  // ===== The paints: functions of a texel's place =====
+  fn tri(x: number) number { abs(2 * fract(x) - 1) }   // a triangle wave, 1 to 0 to 1
+  fn chevronAt(uv: (number, number)) color {          // u round the envelope, v up from the mouth
+    let g = floor(uv.0 * gores);                       // which gore
+    let paint = if uv.1 &lt; 0.3 { panel[g % 3] }       // plain gores at the foot ...
+      else if uv.1 &gt; 0.84 { panel[(g + 1) % 3] }          // ... and at the crown; between, bands dipping
+      else { panel[[3, 4, 3, 5][floor((uv.1 - 0.3) * 8 + 1.4 * tri(uv.0 * gores / 4 + 0.5)) % 4]] };
+    if fract(uv.0 * gores) &lt; 1 / 16 { mix(black, paint, 0.75, in: srgb) } else { paint }   // the load tape, darker
+  }
+  fn wickerAt(uv: (number, number)) color {           // strands over and under, 16 cells a tile each way
+    let cx = uv.0 * 16;
+    let cy = uv.1 * 16;
+    let cell = (floor(cx), floor(cy));
+    let strand = if (cell.0 + cell.1) % 2 == 0 { sin(180 deg * fract(cy)) } else { sin(180 deg * fract(cx)) };
+    let shade = (0.45 + 0.55 * strand) * (1 + 0.12 * (2 * hash(seed, cell) - 1));    // each cell jittered
+    srgbFraction(0.80 * shade, 0.52 * shade, 0.26 * shade)   // the wicker's color, shaded on its sRGB numbers
+  }
+
+  // ===== The shapes: the envelope's in its own units, the rig's in meters =====
+  fn balloonEnvelope() shape {                                      // 24 gores, in units of 9 m
+    let lathed = lathe(profile: outline.bezier(controls: [(0.24, 0), (0.95 * fat, 0.62), (1.5 * fat, 2.3), (0, 2.2)],
+                                               segments: 24),
+                       axis: up, angle: 360 deg, steps: gores * 4);
+    let onTape = fn(p: surfacePoint) bool { fract(p.along * gores + 0.001) &lt; 0.002 &amp;&amp; p.around &lt; 0.999 };
+    let taped = crease(lathed, edges: where(onTape), sharpness: 2);                   // the load tapes
+    let bulged = displace(taped, by: fn(p: surfacePoint) meters {
+      0.045 * length((p.position.x, 0, p.position.z)) * sin(180 deg * fract(p.along * gores))
+    });
+    subdivide(bulged, levels: 2)
+  }
+  fn skirtCone() shape {                                            // below the mouth, narrower at its foot
+    solidify(lathe(profile: [(0.2, -0.15), (0.225, -0.07), (0.24, 0)], steps: gores * 2),
+             thickness: 0.006, offset: 0, even: false, rim: true)
+  }
+  fn cableSet() shape {                                             // from each tape's foot to the frame's nearest corner, in meters
+    let corner = (length((ring, 0 m, ring)), ringY, 0);             // a corner of the ring, turned onto +x
+    let tapes = List[shape]() &lt;-
+      each k in (1 - gores / 8) ..= gores / 8 yield                 // six tapes: a quarter of the 24
+        sweep(profile: outline.polygon(sides: 3, radius: 1.44 cm),  // the skirt's foot: 0.2 and -0.15 of a unit
+              spine: spine.line(from: (1.8 m * cos(360 deg * k / gores), -1.35 m, -1.8 m * sin(360 deg * k / gores)),
+                                to: corner),
+              caps: false);
+    let quarter = join(tapes);
+    turn(arrayRadial(quarter, count: 4, axis: up), by: 45 deg, about: up)          // four corners, on the diagonals
+  }
+  fn tube(from: point, to: point, radius: meters) shape {           // a straight six-sided tube
+    sweep(profile: outline.polygon(sides: 6, radius: radius), spine: spine.line(from: from, to: to))
+  }
+  fn burnerRing() shape {                                           // the frame, in meters
+    let corners = [(ring, ringY, ring), (ring, ringY, -ring), (-ring, ringY, -ring), (-ring, ringY, ring)];
+    let pieces = List[shape]() &lt;-
+      sweep(profile: outline.polygon(sides: 6, radius: 3 cm), spine: spine.points(points: corners, closed: true),
+            caps: false),                                           // the square ring
+      each (sx, sz) in [(1, 1), (1, -1), (-1, -1), (-1, 1)] yield   // four uprights, rim corner to ring corner
+        tube(from: (sx * (outside - 5 cm), rimTop, sz * (outside - 5 cm)), to: (sx * ring, ringY, sz * ring),
+             radius: 3.5 cm),
+      each (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] yield     // four spokes in to the can
+        tube(from: (dx * 0.24, ringY, dz * 0.24), to: (dx * ring, ringY, dz * ring), radius: 3 cm),
+      lathe(profile: [(0, ringY - 9 cm), (0.26, ringY - 9 cm), (0.26, ringY + 42 cm),
+                      (0.2, ringY + 50 cm), (0.17, nozzle), (0, nozzle)], steps: 24),   // the one burner can
+      move(box(width: 0.2, height: 0.18, depth: 12 cm), by: (-0.52, -4.42, -inside + 6 cm));      // the button's mount
+    join(pieces)
+  }
+  fn wickerBasket() shape {                                         // floor, side walls, back; open at the front (+z)
+    let walls = join([
+      move(box(width: 2 * outside, height: floorTop - bottom, depth: 2 * outside), by: (0, bottom, 0)),  // the floor
+      move(box(width: outside - inside, height: wallTop - bottom, depth: 2 * outside), by: (-(outside + inside) / 2, bottom, 0)),   // left
+      move(box(width: outside - inside, height: wallTop - bottom, depth: 2 * outside), by: ((inside + outside) / 2, bottom, 0)),   // right
+      move(box(width: 2 * inside, height: wallTop - bottom, depth: outside - inside), by: (0, bottom, -(outside + inside) / 2))]); // back
+    uvBox(walls, size: 0.4 m)                                       // the wicker repeats every 40 cm
+  }
+  fn buttonCap() shape {                                            // a red disc 14 cm across, flat-shaded
+    creaseAngle(lathe(profile: [(0, 0), (7 cm, 0), (7 cm, 3.5 cm), (0, 3.5 cm)], steps: 32), angle: 0 deg)
+  }
+  // burnerCoil (spine.helix, mirrored), valveBlock and basketRim are written the same way, not shown
+
+  // ===== The moving tree: the envelope is its root, 9 m a unit, turned 0.3 rad (17.2 deg) as it stands =====
+  part envelope: balloonEnvelope(),
+    material: paints.envelopePaint,
+    at: (0, -bottom, 0),
+    rotation: rotation(0.3 rad),
+    scale: 9
+  {
+    part skirt : skirtCone(),   material: paints.skirtPaint;                   // no at: at the envelope's origin
+    part cables: cableSet(),
+      material: paints.cableBlack,
+      at: (0, 0, 0),
+      unscaled: true;   // in true meters
+    part burner: burnerRing(),
+      material: paints.charcoalSteel,
+      at: (0, 0, 0),
+      unscaled: true   // in true meters
+    {
+      part coil  : burnerCoil(), material: paints.oldCopper;
+      part valves: valveBlock(), material: paints.brass;
+      part flame : effect(vfx.layers([core, tongue, embers]), seed: seed),
+        at: (0, nozzle, 0),
+        firing: burst(now(sim)).contains(now(sim));        // while the burst in force holds the present moment
+      part pilot : effect(vfx.layers([pilot]), seed: seed, start: 0 s, stop: never),  at: (5 cm, nozzle + 1 cm, 0);
+      sound roar  : audiomixer.fire(crackle: 0.4, roar: 1, heardTo: 140 m, seed: 31, bus: effects, refDistance: 3 m,
+                                   rolloff: 1.0, priority: 3, attack: 0.1 s, release: 0.5 s),
+        at: (0, nozzle, 0),
+        gain: if flame.firing { 1.5 } else { 0 };
+    }
+    part basket: scale(wickerBasket(), by: meterUnit), material: paints.wicker {   // 1.9 m square inside, open at the front; scaled with the envelope
+      platform(self, floor: floorTop * meterUnit,                            // the numbers are in the envelope's units: meters times unit
+               standOn: move(box(width: 2 * inside * meterUnit, depth: (inside + outside) * meterUnit),
+                             by: (0, 0, (outside - inside) * meterUnit / 2)),   // no height: any height
+               walls: (wallTop - floorTop) * meterUnit, on: [left, right, back]);
+      zone aboard: box(width: 2 * inside * meterUnit, height: 2 m * meterUnit, depth: (inside + outside) * meterUnit),
+                   at: (0, (floorTop - 0.1 m) * meterUnit, (outside - inside) * meterUnit / 2);     // who steps in
+      part rim: scale(basketRim(), by: meterUnit), material: paints.darkLeather;
+      part cap: scale(buttonCap(), by: meterUnit),
+        material: paints.buttonRed,
+        at: (-0.52 m, -4.24 m + dip, -inside + 6 cm) * meterUnit      // on the mount, at the back rail
+      {
+        var dip: length = 0 m;                                       // how far the cap is pressed down
+
+        // the launch button: every click dips the cap; a click on the ground starts the ride
+        on(clicked, {
+          start(keys(dip, [key(0 s, -2 cm), key(0.25 s, 0 m)], ease: steps(1)));
+          if !riding {
+            set(launched, now(sim));
+            start(ride);
+          }
+        });
+      }
+    }
+  }
+
+  // the course: meters from the balloon's rest place (east, up, south), in the balloon's frame
+  let course: spine = spine.through(points: [
+      (0, 0, 0),                                                      // on its spot
+      (0, 25, 0),                                                     // straight up, clear of the pines
+      (40, 60, 50),                                                   // over the lawn
+      (120, 110, 140),                                                // the east lowland
+      (70, 140, 260),                                                 // over the cove's east shore
+      (-20, 150, 350),                                                // the top
+      (-220, 140, 280),                                               // the west coast
+      (-250, 130, 120),                                               // the west lowland
+      (-150, 100, 0),                                                 // north-west
+      (-50, 50, -30),                                                 // coming down behind the cottage
+      (0, 25, 0),                                                     // over the spot
+      (0, 0, 0)],                                                     // landed
+    pointNames: [(summit, 5)]);                                       // the sixth point, counting from 0, is called summit
+  // the view a rider should face at each point, a flat point (x, z) in meters from the spot, or None: face as it stands
+  let views: List[?(meters, meters)] = [None, None, (-190, 200), (-190, 0), (-110, -50), (-10, -300),
+                                        (110, -50), (210, 220), (110, 260), (0, 150), None, None];
+  let ride: animator = along(envelope.place, spine: course, over: 170 s,
+                             ease: ends(20 s), face: byPoint(views));
+
+  // the burner's burst in force at a moment: a few named steps, one stored moment
+  fn burst(t: moment) span {
+    let landed        = launched + ride.length();                 // 170 s after the launch
+    let reachedSummit = launched + ride.timeAt(along: course.pointNamed(summit));   // about 70 s in
+    let quiet         = landed - 45 s;
+    if launched == never {
+      pulse(from: start(sim), every: 4 s, for: 3 s, at: t)         // on the ground, never flown: counted from the world's start
+    } else if t >= landed {
+      pulse(from: landed, every: 4 s, for: 3 s, at: t)             // on the ground again
+    } else if t &lt; reachedSummit {
+      pulse(from: launched, every: 5 s, for: 3.2 s, at: t)         // climbing
+    } else if t &lt; quiet {
+      pulse(from: reachedSummit, every: 20 s, for: 1.5 s, at: t)   // cruising
+    } else {
+      until(pulse(from: reachedSummit, every: 20 s, for: 1.5 s, at: quiet), quiet)   // sinking
+    }
+  }
+}
+</pre>
+
+      <h2 id="walking-through-it">Walking through it</h2>
+
+      <h3 id="one-part-one-stored-moment">One part, one stored moment</h3>
+      <p><code>balloon</code> is a single <a href="parts.html">part</a> placed at its spot in the world's frame. Of all its <a href="fields.html">declared values</a>, only <code>launched</code> is a <code>var</code> that rules write: the moment of the last launch, <code>never</code> until the first, kept on the <code>server</code> (<a href="distribution.html">Distribution</a>). Everything else that changes is worked out from it and the clock. <code>riding</code> is a <code>calc</code>: true while less than the ride's length has passed since the launch; it is worked out again whenever what it reads changes, never stored and never set, so to end a ride early the content would change <code>launched</code>, not <code>riding</code>. <code>never</code> is the empty moment (<a href="values.html#time">Values: moments</a>), tested first because a moment minus <code>never</code> has no meaning.</p>
+      <p>The balloon holds its own <a href="materials.html">materials</a> in a <code>folder</code> member, <code>paints</code>, which has no frame and is named <code>paints.wicker</code> from inside the balloon; they last as long as the balloon does. The numbers are sRGB colors with each Blinn-Phong highlight's strength and tightness (<a href="materials.html">Materials: the kinds</a>). The envelope and the wicker are painted by the balloon's own functions (<a href="textures.html#painted">Textures: painting an image</a>): <code>chevronAt</code> gives each of the 768 by 1024 texels of the envelope's image (32 across each gore) the mean of 2 by 2 samples of the chevron pattern, read through the lathe's texture coordinates, which run once round and once up the outline by length; <code>wickerAt</code> paints a tiling image (<code>wraps: true</code>) of 256 by 256 texels, one sample each, 16 strands each way, over and under, each cell's shade jittered by <code>hash(seed, cell)</code>, a fixed number for the cell, defined to the bit so every machine draws the same weave (<a href="expressions.html#hash">Expressions: what hash is</a>); the basket's <code>uvBox</code> repeats it every 40 cm. The paints are the sRGB fractions of the balloon's paint table, <code>srgbFraction(...)</code>, and both images darken by a share of the sRGB numbers, as a paint program does: the tape with <code>mix(black, paint, 0.75, in: srgb)</code>, the wicker by multiplying its sRGB fractions by the shade. Their samples are averaged on the sRGB numbers too (<a href="values.html#colors">Values: colors</a>; <a href="textures.html#painted">Textures: painting an image</a>). The skirt's color is the red paint's numbers squared and halved.</p>
+
+      <h3 id="envelopes-shape">The envelope's shape</h3>
+      <p>The envelope is a <a href="construction.html">construction pipeline</a>: a shape function with no inputs, <code>fn balloonEnvelope() shape { ... }</code>, written as a block, each step's product named and handed to the next, each changing what the last made. It lathes a curve from the mouth to the crown in 96 steps round, four to each of 24 gores. It creases the load tapes: <code>where(onTape)</code> chooses the edges up each gore's side, where the lathe's <code>along</code> (the fraction of the turn) is a whole number of 24ths, short of the crown, and <code>crease</code> keeps them sharp for two levels of smoothing, so a valley stays at each. It pushes each gore out between its tapes by up to 0.045 of its distance from the axis, reading <code>along</code> again. It subdivides twice. The order is the meaning: the gores are bulged on the coarse cage so the smoothing rounds each one between sharp tapes. Every name in it is in the <a href="shape-tools.html">Appendix: shape tools</a>; the browser cuts the result into triangles when the part draws it (<a href="sculpt.html">Sculpting</a>).</p>
+
+      <h3 id="moving-tree">The moving tree</h3>
+      <p>The <code>envelope</code> part is the root of everything that flies: the skirt, the cables, the burner and everything on it, the basket and its rim and cap are written inside it, so they are placed in its frame and move when it moves (<a href="frames.html">Frames: a path is a chain of frames</a>). It stands 5.58 m up in the balloon's frame (<code>-bottom</code>), so the basket's bottom is on the ground, and is drawn 9 m to a unit and turned 0.3 rad (about 17&deg;) as it stands, so the basket's open front faces south-south-east down the lawn route; <code>rotation: rotation(0.3 rad)</code> and <code>scale: 9</code> are options of the placing (<code>rotation(angle, about: direction = up)</code> turns about <code>up</code> unless told otherwise), and the scale is a frame scale: it shares the one built shape and rebuilds nothing (<a href="frames.html#scaled">Frames: a turn and a scale</a>; <a href="construction.html#two-kinds-of-scale">Construction: two kinds of scale</a>).</p>
+      <p><b>Two sets of units.</b> Everything inside the envelope is in the envelope's own units, before its scale: the envelope's outline is about 1 unit wide, and the skirt, at the envelope's origin with no <code>at</code>, is drawn in units too (<a href="construction.html#units-in-a-scaled-part">Construction: units in a scaled part</a>). The rig was measured in meters (a basket 1.9 m square, a floor 5.46 m below the mouth). The burner and the cables are placed with <code>unscaled: true</code>: their own units are true meters, whatever the envelope's scale, while they still turn and fly with it (<a href="frames.html#scaled">Frames: a turn and a scale</a>), so their shapes and the flame's place are written in meters, as measured. The basket is not: it is scaled with the envelope, like the skirt, and so is everything under it. Its shape is the measured one scaled by <code>meterUnit</code> (a ninth), and its platform, its zone and the cap's place are written in the envelope's units, each meter number times <code>meterUnit</code>. The meters come out the same. The cables start at the skirt's foot, 0.2 and 0.15 of a unit out and down, which is 1.8 m and 1.35 m.</p>
+      <p><b>Fixed values, read by name.</b> The gores, the width and the rig's measurements are common <code>let</code>s of the balloon, and its shapes read them without being passed them (<a href="construction.html#shape-is-a-function">Construction: what a shape reads</a>). <code>burnerRing</code> calls the balloon's own shape function <code>tube</code> eight times, as it would a tool. The envelope's bulge is <code>0.045</code> of a point's distance from the axis, <code>length((x, 0, z))</code>, which is a length: units follow algebra (<a href="values.html#units-algebra">Values</a>). The cap is shaded flat, with no smoothing across any edge: <code>creaseAngle(..., angle: 0 deg)</code>.</p>
+      <p>The burner holds an <a href="effects.html">effect</a> and a <a href="sounds.html">sound</a> as members. <code>flame</code> is three layers of particles (a short bright core, a long orange tongue, embers) with the balloon's seed; <code>pilot</code> starts at once and its stop never comes, a part of its own so that a burst can end without putting it out; <code>roar</code> is the audio mixer's fire recipe, placed at the nozzle, so it follows the balloon as it flies. The flame, the pilot and the roar stand at <code>nozzle</code>, the can's top, in the burner's meters. The cap stands on its mount 0.52 m to a rider's right as they face out of the front, 6 cm in from the back wall.</p>
+
+      <h3 id="riders-carried-by-a-platform">Riders carried by a platform</h3>
+      <p>Two calls in the basket's body, each naming the part as <code>self</code>, say what it is, for the engines (<a href="physics.html">Physics</a>). <code>platform(self, ...)</code>: its floor's top at <code>floorTop</code>, 12 cm above its bottom, holds up whoever stands in the rectangle <code>standOn</code>, inside the walls from the back wall out to the open front's edge; its left, right and back walls, 1.1 m high (<code>wallTop - floorTop</code>), stop them; and when the basket moves they are carried with it (<a href="physics.html#platforms-carrying">Physics: platforms</a>). <code>zone aboard: box(...)</code>, a zone named <code>aboard</code>: a box the width of its inside, from 0.1 m under the floor's top to 1.9 m over it, registered once with the basket and moving with it; who steps in is told to the world, and <code>occupied(basket.aboard)</code> reads it as a value (<a href="events.html#zones">Events: zones</a>). Carrying is execution state, not content: a rider in the basket keeps their own path, and the engine moves them with the floor (<a href="parts.html">Parts: a path is identity, not location</a>). Nothing in the listing moves a rider; the platform does.</p>
+
+      <h3 id="course-and-the-ride">The course and the ride</h3>
+      <p><code>course</code> is a <code>let</code> holding a <code>spine</code>, a line in space (<a href="shape-tools.html">Appendix: shape tools</a>): <code>spine.through</code> makes a smooth centripetal Catmull-Rom curve (a curve through every point that never overshoots into a loop, however unevenly the points are spaced) through the twelve points. The points are offsets from the envelope's rest place, in the balloon's frame, which is the envelope's parent's: the first is (0, 0, 0), the rest place itself, and the ride adds each offset to it. Points 1 and 10 are 25 m straight over the first, so the balloon leaves and lands straight up and down. The highest point, 150 m up over the cove's mouth, is called <code>summit</code> in <code>pointNames</code> so the burner can ask when it is reached: <code>course.pointNamed(summit)</code> is its distance along the course.</p>
+      <p><code>views</code> gives, for each of the twelve points, a flat point (x, z, in meters from the spot) that a rider should face, or <code>None</code>: face as the balloon stands. The first, second, tenth and eleventh points are <code>None</code>; the other eight name a view.</p>
+      <p><code>ride</code> is one <a href="animators.html">animator</a>, built once and held in a <code>let</code> of type <code>animator</code>: <code>along</code> carries <code>envelope.place</code> along the course over 170 s of simulation time (the default clock, so <code>sim</code> is not written). It moves at one speed by arc length, so the speed is even however far apart the points are; <code>ease: ends(20 s)</code> eases only the ends, rising from rest over the first 20 s and falling to rest over the last 20 s, the ramps fixed durations so that a longer ride lengthens only the steady part; <code>face: byPoint(views)</code> turns the envelope towards each point's view, each heading taken the short way round from the one before, so over the whole ride it turns once round. The heading is a second value the same position drives, not a second animator (<a href="animators.html">Animators: along a curve</a>). The ride is pure: its value at any moment is a formula of the time since it started, so a visitor who arrives mid-ride sees the balloon where it is.</p>
+
+      <h3 id="launch-button">The launch button</h3>
+      <p>The click handler is an <a href="events.html">event</a> with an acting block in braces (<a href="blocks.html#acting">Blocks</a>), written inside the cap's own braces, so <code>clicked</code> means a click on the cap. Any visitor may click it, from any distance: the click picks the nearest part along the eye's ray, and the basket's walls hide the cap from outside, so it is reachable only from inside (<a href="events.html#triggers">Events: clicked</a>). Its first act dips the cap: a <code>keys</code> animator on the cap's own <code>var dip</code>, which its <code>at</code> adds to its height, of two keys, down 2 cm at once, up again 0.25 s later, with <code>ease: steps(1)</code> so it jumps rather than glides (<a href="actions.html">Actions: a timed step</a>). A second click during the dip starts a new one, which takes over, so the cap stays down 0.25 s after the latest click. Its second act is guarded by Cone's <code>if</code> (<a href="control-flow.html#if">Control flow</a>): only on the ground does a click set <code>launched</code> and <code>start</code> the ride. "The newest takes over" would restart the ride from wherever it had got to; the guard is how this exception is written (<a href="animators.html">Animators: open questions</a>).</p>
+
+      <h3 id="burners-schedule">The burner's schedule</h3>
+      <p><code>burst</code> is a <a href="functions.html">function</a> on the balloon, a <a href="blocks.html#value">value block</a> in a few named steps: when the ride lands (launch plus the ride's length), when it reaches the summit (launch plus the time the ride reaches the point named <code>summit</code>, about 70 s in), when the quiet begins (45 s before landing). Then one <code>if ... else if ... else</code> chooses the rhythm: on the ground 3 s on in every 4, counted from the moment the world began, <code>start(sim)</code> (the clock is named here because it is a moment, not a length of time); climbing 3.2 s in every 5; after the summit 1.5 s in every 20; in the last 45 s nothing, a burst in progress cut short where the quiet begins. Each choice is a <code>span</code>, the burst of the period that holds the moment (<a href="blocks.html#value">Blocks: the calls it uses</a>). The names are <code>summit</code> (a point of the course) and <code>reachedSummit</code> (a moment): one name for both would read as a moment defined from itself, which the hiding rule refuses (<a href="blocks.html">Blocks: local names</a>). <code>ride.length()</code> and <code>ride.timeAt(along: ...)</code> ask the animator questions (<a href="animators.html#asking-an-animator">Animators: asking an animator</a>); moving a point of the course moves the schedule with it.</p>
+      <p>Two formulas, written on the flame's and the roar's own lines, bind the result: the flame fires while the burst in force holds the present moment, and the roar's gain is 1.5 exactly when the flame burns and 0 otherwise, swelling with a short attack and dying away with a longer release. Each burst's particles are seeded from the balloon's seed and the moment the burst starts, so every machine draws the same burst and no two bursts look alike (<a href="effects.html">Effects</a>). The whole schedule is a formula of the clock and one stored moment: nothing has to be sent while the balloon flies.</p>
+
+      <p><a href="ex-lantern.html">&larr; The lanterns</a> | <a href="index.html">Contents</a> | <a href="ex-riddle.html">The riddle of the two guards &rarr;</a></p>
+    </div>
+  </body>
+</html>

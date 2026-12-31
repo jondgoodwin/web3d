@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Appendix: Shape Tools - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: Shape Tools</div>
+    </div>
+    <div class="text">
+      <p>This appendix lists every tool a shape may call, with its exact spelling, its parameters (their types, units and defaults), what it returns, and what it does, in one line. <a href="sculpt.html">Sculpting</a> explains the tools in plain words, in the same four groups, with an example for each; this page is where to look up a call. A name used in a shape that is not on this page, and is not the world's own, is not vocabulary.</p>
+
+      <h2 id="how-to-read-the-tables">How to read the tables</h2>
+      <ul>
+        <li><b>Coordinates.</b> Meters, right-handed: x to the right, y up, z toward the viewer (so north, away from the viewer, is <code>-z</code>). A point is <code>(x, y, z)</code>; a point of a flat outline is <code>(x, y)</code>.</li>
+        <li><b>Named directions.</b> <code>up</code> (0, 1, 0), <code>down</code> (0, -1, 0), <code>right</code> (1, 0, 0), <code>left</code> (-1, 0, 0), <code>front</code> (0, 0, 1), toward the viewer, and <code>back</code> (0, 0, -1). Any three numbers may stand for a direction; they need not be of length 1.</li>
+        <li><b>Angles carry their unit:</b> <code>90 deg</code>, <code>1.2 rad</code>. A positive turn is counterclockwise seen from the tip of its axis, looking back toward the origin.</li>
+        <li><b>Lengths</b> are meters. A plain number where a length is wanted is meters; another unit may be written (<code>6 mm</code>, <code>2 cm</code>), and a point or a range may mix the two (<a href="values.html#units-in-shapes">Values: plain numbers in shapes</a>). Inside a part placed with <code>scale: k</code>, meters are the part's own units, before the scale; a part placed with <code>unscaled: true</code> is in true meters again (<a href="frames.html#scaled">Frames: a turn and a scale</a>).</li>
+        <li><b>Shapes calling shapes.</b> A shape is a function, <code>fn name(...) shape { ... }</code>. A world's own shape may call another of its shapes as it calls a tool, and may read the fixed values in scope (<a href="construction.html#shape-is-a-function">Construction: a shape is a function</a>).</li>
+        <li><b>Types</b> in the tables: <code>meters</code>, <code>angle</code>, <code>count</code> (a whole number, 0 or more: <a href="values.html#count">Values: counts</a>), <code>number</code>, <code>fraction</code> (0 to 1), <code>bool</code>, <code>text</code>, <code>point</code> <code>(x, y, z)</code>, <code>flat point</code> <code>(x, y)</code>, <code>direction</code>, <code>range</code> (<code>a ..= b</code>), <code>shape</code>, <code>outline</code> (a flat outline), <code>spine</code> (a line in space, called a spine so that it is never confused with a part's path), <code>Frame</code>, <code>selection</code>, lists, written <code>List[T]</code> (<code>List[point]</code>, <code>List[shape]</code>), and functions, written <code>fn(p: point) meters</code>.</li>
+        <li><b>Numbers.</b> The maths functions (<code>sin</code>, <code>sqrt</code>, <code>lerp</code>, <code>fract</code> and the rest) are listed once, with what each does with units, on <a href="expressions.html#maths">Expressions: maths functions</a>.</li>
+        <li><b>Arguments.</b> A parameter without a default (in the tables, one written without <code>= value</code>) may be given by position, in the table's order, or by name. A parameter with a default must be named, and may be left out. Positional arguments come first; after the first named argument every argument is named: <code>subdivide(s, levels: 2)</code>, <code>panes(size)</code>, <code>tube(from: a, to: b, radius: 3 cm)</code> (<a href="expressions.html#first-argument">Expressions: calls</a>). In every row the parameters without defaults come first.</li>
+        <li><b>Ranges.</b> Wherever a tool takes an extent, a range <code>a ..= b</code> may be given. Either end may come first: <code>-1 * (0.052 ..= 0.062)</code> is the extent from -0.062 to -0.052.</li>
+        <li><b>A list of flat points</b> may be given wherever an <code>outline</code> is wanted; it means <code>outline.points(points: the list, closed: false)</code>.</li>
+        <li><b>Every tool returns a new value.</b> Nothing is changed in place: <code>subdivide(s, levels: 2)</code> leaves <code>s</code> as it was.</li>
+        <li><b>A refused input drops the part, and the rest of the world loads.</b> A tool that cannot do what it is asked (a boolean of a solid that is not closed, a bevel wider than its faces allow) leaves out the part whose shape it was making, with one message naming the part and saying why. Every other part is built as written. There is no list of problems to read in content.</li>
+        <li><b>Joining.</b> A shape's body is an ordinary block, whose value is its last line. Several pieces are joined by <code>join([...])</code>, one list of shapes. A list built by a loop uses Cone's own collection form, <code>List[shape]() &lt;- box(...), each f in 0 ..&lt; 4 yield turn(side, by: f * 90 deg, about: up);</code>, and then <code>join(pieces)</code> (<a href="blocks.html#join">Blocks: joining shapes</a>).</li>
+        <li><b>(to be built)</b> marks a tool that is specified here but not yet in the browser's library. Every other tool exists; its ConeScript spelling is a binding over the library's own. A tool marked (to be built) is written exactly as its row says, as the examples write it: the row is its design, and a world that names one loads in any browser that has it.</li>
+      </ul>
+
+      <h2 id="group-1-outlines-and-spines">Group 1. Outlines and spines</h2>
+
+      <h3 id="outlines-flat-shapes-in-x-y">Outlines: flat shapes in (x, y)</h3>
+      <p>An outline is a list of flat points, open or closed. A closed outline that runs counterclockwise (seen with x to the right and y up) makes solids whose faces face outward.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it makes</th></tr>
+        <!-- Cone: sculpt.Profile.fromPoints -->
+        <tr><td><code>outline.points(points: List[flat point], closed: bool = true)</code></td><td><code>outline</code></td><td>the points as given, in order</td></tr>
+        <!-- Cone: sculpt.Profile.polygon -->
+        <tr><td><code>outline.polygon(sides: count, radius: meters)</code></td><td><code>outline</code></td><td>a regular polygon centered on (0, 0), its first corner at (radius, 0), counterclockwise</td></tr>
+        <!-- Cone: sculpt.Profile.circle -->
+        <tr><td><code>outline.circle(radius: meters, segments: count = 32)</code></td><td><code>outline</code></td><td>a circle centered on (0, 0) as <code>segments</code> straight pieces</td></tr>
+        <!-- Cone: sculpt.Profile.rectangle -->
+        <tr><td><code>outline.rectangle(width: meters, height: meters)</code></td><td><code>outline</code></td><td>a rectangle centered on (0, 0), <code>width</code> along x and <code>height</code> along y</td></tr>
+        <!-- Cone: sculpt.Profile.roundedRectangle -->
+        <tr><td><code>outline.roundedRectangle(width: meters, height: meters, radius: meters, segments: count = 4)</code></td><td><code>outline</code></td><td>the same with quarter-circle corners of <code>radius</code>, each <code>segments</code> pieces</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>outline.ellipse(width: meters, height: meters, segments: count = 32)</code> (to be built)</td><td><code>outline</code></td><td>an ellipse centered on (0, 0), <code>width</code> across and <code>height</code> high. Like the polygon, its first corner is at (<code>width</code> / 2, 0), on the +x side, and the corners follow counterclockwise, evenly spaced in angle; <code>segments: 6</code> puts corners at 0, 60, 120 ... degrees from +x</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>outline.arc(radius: meters, from: angle, to: angle, segments: count = 16)</code> (to be built)</td><td><code>outline</code></td><td>an open arc of a circle centered on (0, 0), from angle <code>from</code> to <code>to</code>, 0 deg along +x</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>outline.star(tips: count, outer: meters, inner: meters)</code> (to be built)</td><td><code>outline</code></td><td>a star of <code>tips</code> points: corners alternately <code>outer</code> and <code>inner</code> from (0, 0), the first tip at (outer, 0)</td></tr>
+        <!-- Cone: sculpt.Profile.fromCubic, sculpt.Profile.fromQuadratic (geomath.CubicBezier2, QuadraticBezier2) -->
+        <tr><td><code>outline.bezier(controls: List[flat point], segments: count = 16)</code></td><td><code>outline</code></td><td>an open curve: a quadratic Bezier for three control points, a cubic for four, sampled evenly in <code>segments</code> pieces</td></tr>
+        <!-- Cone: sculpt.Profile.hull -->
+        <tr><td><code>outline.hull(points: List[flat point])</code></td><td><code>outline</code></td><td>the smallest convex outline holding every point, counterclockwise</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>outline.offset(outline: outline, by: meters)</code> (to be built)</td><td><code>outline</code></td><td>the outline grown outward by <code>by</code> (shrunk inward when negative), its corners rounded</td></tr>
+        <!-- Cone: sculpt.fractal + sculpt.fractalRefine -->
+        <tr><td><code>outline.roughen(outline: outline, amplitude: meters, seed: count, levels: count = 4, roughness: fraction = 0.5)</code></td><td><code>outline</code></td><td>the outline made rough, as a coastline is: each edge split <code>levels</code> times, each new point pushed sideways by a random amount from the seed, smaller at each level by <code>roughness</code></td></tr>
+      </table>
+
+      <p><b>An outline answers what a spine answers.</b> For an outline <code>o</code>, <code>o.length()</code>, <code>o.spotAt(distance)</code>, <code>o.frameAt(distance)</code> and <code>o.fromEnd(distance)</code> mean what they mean for a spine (<a href="#what-a-spine-answers">below</a>), with flat points: <code>distance</code> is measured along the outline from its first point, and the frame lies in the outline's plane. A search such as "the first point of the outline at a height" is a loop written with these, a <code>while</code> that steps <code>distance</code> along and tests <code>o.spotAt(distance).y</code>; there is no separate call for it. (To be built, with the spine's queries.)</p>
+      <p><b>An outline is also a flat area.</b> A closed outline answers <code>o.contains(p)</code>: <code>true</code> when the place <code>p</code> lies inside it. An outline laid on the land's plan names its points as (x, z), and <code>contains</code> reads the x and z of the place it is given, whatever its height. This is how a world states a flat area of the land, such as the dressed area where vegetation is laid out (<a href="ex-terrain.html">The land</a>); there is no separate polygon type. (To be built, with the spine's queries.)</p>
+
+      <h3 id="spines-lines-in-space">Spines: lines in space</h3>
+      <p>A spine is a line of points in space, open or closed: the line an outline is swept along. It carries a <b>frame</b> at every point: the way it runs, and two directions across it that turn as little as the spine allows. (It is called a spine so that it is never confused with the path of a part, <code>a.b</code>.)</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it makes</th></tr>
+        <!-- Cone: sculpt.Path.fromPoints -->
+        <tr><td><code>spine.points(points: List[point], closed: bool = false)</code></td><td><code>spine</code></td><td>straight pieces through the points, in order</td></tr>
+        <!-- Cone: sculpt.Path.line -->
+        <tr><td><code>spine.line(from: point, to: point, segments: count = 1)</code></td><td><code>spine</code></td><td>a straight line in <code>segments</code> equal pieces</td></tr>
+        <!-- Cone: sculpt.Path.circle -->
+        <tr><td><code>spine.circle(radius: meters, segments: count = 32)</code></td><td><code>spine</code></td><td>a closed circle about the origin, flat in y = 0, starting at (radius, 0, 0) and running counterclockwise seen from above</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>spine.arc(radius: meters, from: angle, to: angle, segments: count = 16)</code> (to be built)</td><td><code>spine</code></td><td>part of that circle, from angle <code>from</code> to <code>to</code>, 0 deg at (radius, 0, 0)</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>spine.helix(radius: meters, rise: meters, turns: number, segments: count = 32)</code> (to be built)</td><td><code>spine</code></td><td>a spiral about the y axis from (radius, 0, 0), climbing <code>rise</code> each turn, counterclockwise seen from above; <code>segments</code> pieces a turn. To wind the other way, mirror what is swept along it: <code>scale(s, by: (1, 1, -1))</code></td></tr>
+        <!-- Cone: none (to be built, sculpt; sculptbrush.splinePoints is a point list) -->
+        <tr><td><code>spine.through(points: List[point], segments: count or fn(chord: meters) count = 8, kind: centripetal or uniform = centripetal, ends: doubled or extrapolated = extrapolated, closed: bool = false, pointNames: List[(name, count)] = [])</code> (to be built)</td><td><code>spine</code></td><td>a smooth curve through every point (not a polyline), <code>segments</code> pieces between each two (or, given a function of the distance between the two points, the count it answers for that pair). Its length is measured from 64 samples in each segment between two points, a fixed number, whatever <code>segments</code> says. <code>pointNames</code> gives names to points, each as a name and the point's number counting from 0 (the balloon's course names its highest point <code>summit</code>, <code>pointNames: [(summit, 5)]</code>). <code>centripetal</code>, the default, is a Catmull-Rom spline that never loops between unevenly spaced points. <code>uniform</code> is the plain Catmull-Rom spline, which swings out where points are unevenly spaced; the island's pins, amphora handles, walkway and brook use it. <code>ends</code> says how an open spine's first and last pieces are carried on: <code>extrapolated</code>, the default, by a point mirrored past the first and last (the pins and handles); <code>doubled</code>, by the first and last points themselves repeated (the walkway and the brook). A closed spine wraps and has no ends</td></tr>
+        <!-- Cone: sculpt.Path.fromCubic, sculpt.Path.fromQuadratic -->
+        <tr><td><code>spine.bezier(controls: List[point], segments: count = 16)</code></td><td><code>spine</code></td><td>a quadratic (three controls) or cubic (four) Bezier curve, its directions from the curve</td></tr>
+        <!-- Cone: sculpt.Path.fromCubics -->
+        <tr><td><code>spine.beziers(curves: List[List[point]], segments: count = 16, closed: bool = false)</code></td><td><code>spine</code></td><td>cubic Bezier curves end to end, each of four controls, each beginning where the last ends</td></tr>
+      </table>
+
+      <h3 id="what-a-spine-answers">What a spine answers</h3>
+      <p>In the table, <code>s</code> is a spine.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it answers</th></tr>
+        <!-- Cone: sculpt.Path.length -->
+        <tr><td><code>s.length()</code></td><td><code>meters</code></td><td>the spine's length, the closing piece included when it is closed</td></tr>
+        <!-- Cone: none (to be built, sculpt: make frameAtDistance public) -->
+        <tr><td><code>s.frameAt(distance: meters)</code> (to be built)</td><td><code>Frame</code></td><td>the frame <code>distance</code> along the spine from its start; past an open spine's ends it carries on straight, and round a closed one it wraps</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.headingAt(along: meters)</code> (to be built)</td><td><code>direction</code></td><td>the way the spine runs at that distance, a direction of length 1 (the frame's <code>along</code>); like <code>frameAt</code> and <code>spotAt</code> it accepts a distance below 0 or past the end, and carries the end straight on</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.pointNamed(name)</code> (to be built)</td><td><code>meters</code></td><td>the distance along the spine at the point given that name in <code>pointNames</code></td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.spotAt(distance: meters, across: meters = 0)</code> (to be built)</td><td><code>point</code></td><td>the point (x, y, z) <code>distance</code> along the spine, moved <code>across</code> sideways in the frame there (opposite <code>frame.x</code>): to the right as you look along the spine, to the left when negative. On a spine the land lays on its surface (the walkway, <a href="terrain.html">Terrain</a>), the point is on the ground.</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.fromEnd(distance: meters)</code> (to be built)</td><td><code>meters</code></td><td>the distance along the spine of the place <code>distance</code> back from its end: its length minus <code>distance</code></td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.points()</code> (to be built)</td><td><code>List[point]</code></td><td>the spine's points as it was built: for <code>through</code>, the points given and the points that cut each pair into <code>segments</code> pieces. There is a point for each piece, not one for each meter of the spine's length (the island's walkway and brook cut each pair into one piece for each whole meter between the two points, and one more, so their points fall about a meter apart). A world that works on a spine point by point (pressing a walkway into the ground, reading a brook's levels) works on exactly these</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.nearest(p, within: d)</code> (to be built)</td><td><code>?(meters, meters)</code></td><td>the point of the spine nearest the place <code>p</code>, read on its <code>x</code> and <code>z</code> for a spine laid on the land: the distance to it and the distance along the spine at it, as a pair <code>(distance, along)</code>; <code>None</code> if the spine is not within <code>d</code> of <code>p</code>. How the answer is found (the land keeps a grid of distances) is the engine's business</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>s.indexAt(along: meters)</code>, <code>s.alongAt(index: number)</code> (to be built)</td><td><code>number</code>; <code>meters</code></td><td>the number of the control point at a distance along the spine, with a fraction for the way on to the next (<code>11.5</code> is half way from the twelfth point given to the thirteenth, counting the first as 0); and back, the distance along at a control number. A table with a value for each control point is a <a href="values.html#curves">curve</a> read at this number</td></tr>
+        <!-- Cone: sculpt.Frame.place -->
+        <tr><td><code>frame.place(at: flat point)</code></td><td><code>point</code></td><td>a flat point placed in the frame, as an outline's points are placed across a spine</td></tr>
+      </table>
+      <p>A <code>Frame</code> has four parts: <code>frame.origin</code> (a point), <code>frame.along</code> (the way the spine runs), and <code>frame.x</code> and <code>frame.y</code>, the directions an outline's x and y are laid along when it is placed across the spine. On a spine that does not run straight up or down, <code>frame.y</code> starts as near to <code>up</code> as it can be, and <code>frame.x</code> then points to the left as you look along the spine. On a spine that starts straight up, <code>frame.y</code> starts toward <code>front</code> and <code>frame.x</code> toward <code>left</code>. After the start, each frame is turned as little as possible from the one before.</p>
+
+      <h2 id="group-2-making-solids">Group 2. Making solids</h2>
+
+      <h3 id="primitives">Primitives</h3>
+      <p>Every primitive gets its <b>natural texture coordinates</b>, the ones that suit its form (<a href="sculpt.html">Sculpting: what a drawn shape gets</a>):</p>
+      <ul>
+        <li><code>box</code>: per face. Each of the six faces runs 0 to 1 in u and in v, from its lower left to its upper right seen from outside.</li>
+        <li><code>sphere</code>: spherical. u runs once round the y axis, 0 to 1; v runs from the bottom pole (0) to the top pole (1).</li>
+        <li><code>cylinder</code>, <code>cone</code> and <code>torus</code>: cylindrical. u runs once round the axis, 0 to 1; v runs along the axis (or round the tube, for a torus), 0 to 1. A cylinder's or cone's caps are flat discs, read across the disc.</li>
+        <li><code>plane</code> and <code>disc</code>: flat, 0 to 1 across the sheet.</li>
+        <li><code>face</code> and <code>bar</code>: box-projected, each face taking the two axes it faces least along, one unit to a meter.</li>
+      </ul>
+      <p>Any of them is changed by a tool in "Texture coordinates" below.</p>
+      <p>A primitive is made at the origin, and a shape is placed in one of two ways: by the line that names it, with <code>at:</code>, <code>rotation:</code> or <code>scale:</code> (<a href="parts.html">Parts</a>); or, inside a shape, by <code>move</code>, <code>turn</code> and <code>scale</code> (<a href="#placing-a-shape">Placing a shape</a>). <code>move(s, by: offset)</code> does what the <code>at:</code> option does, and <code>turn(s, by: angle, about:)</code> what <code>rotation: rotation(angle, about:)</code> does; only the form of the argument differs.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it makes</th></tr>
+        <!-- Cone: none (to be built, sculpt; mesh.PolyMesh.cube has one size only) -->
+        <tr><td><code>box(width: meters, height: meters, depth: meters)</code> (to be built)</td><td><code>shape</code></td><td>a box of six four-cornered faces, <code>width</code> across in x, <code>height</code> up in y and <code>depth</code> across in z, standing with the middle of its foot on the origin</td></tr>
+        <!-- Cone: none (to be built, sculpt; shapefit.cylinderMesh is an authoring copy) -->
+        <tr><td><code>cylinder(radius: meters, height: meters, segments: count = 32, caps: bool = true)</code> (to be built)</td><td><code>shape</code></td><td>a round column about a vertical axis, standing with the middle of its foot on the origin, closed at each end when <code>caps</code></td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>cone(bottom: meters, height: meters, top: meters = 0, segments: count = 32, caps: bool = true)</code> (to be built)</td><td><code>shape</code></td><td>a cone about the y axis standing on y = 0, radius <code>bottom</code> at its foot and <code>top</code> at its head (a cut-off cone when <code>top</code> is above 0). Its first corner is on +x and the rest follow counterclockwise seen from above, so <code>segments: 4</code> is a pyramid whose corners point along the axes; turn it 45 deg for one whose sides face them</td></tr>
+        <!-- Cone: none (to be built, sculpt; mesh.Mesh.sphere and shapefit.sphereMesh exist as triangles / an authoring copy) -->
+        <tr><td><code>sphere(radius: meters, segments: count = 32)</code> (to be built)</td><td><code>shape</code></td><td>a ball centered on the origin, <code>segments</code> slices round and half as many from pole to pole</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>torus(major: meters, minor: meters, segments: count = 32, sides: count = 16)</code> (to be built)</td><td><code>shape</code></td><td>a ring about the y axis, flat in y = 0: its tube's center <code>major</code> from the axis, the tube <code>minor</code> in radius</td></tr>
+        <!-- Cone: none (to be built, sculpt; mesh.Mesh.plane is fixed at 2 by 2) -->
+        <tr><td><code>plane(size: (meters, meters), segments: (count, count) = (1, 1))</code> (to be built)</td><td><code>shape</code></td><td>a flat sheet in y = 0 facing up, centered on the origin, <code>size</code> across in x and z, cut into a grid</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>disc(radius: meters, segments: count = 32)</code> (to be built)</td><td><code>shape</code></td><td>a flat round face in y = 0 facing up, centered on the origin</td></tr>
+        <!-- Cone: none (to be built, sculpt; mesh.PolyMesh.fromPolygons underneath) -->
+        <tr><td><code>face(points: List[point])</code> (to be built)</td><td><code>shape</code></td><td>one flat polygon through three or more points (three make a triangle), one-sided: it faces the side from which the points are seen to run counterclockwise (the right-hand rule: curl the fingers of the right hand along the points, and the thumb points the way it faces). The ceiling of a lantern, seen from below, runs counterclockwise from below and faces down. A sheet meant to be seen from both sides (a wing) is drawn with a material that is <code>twoSided: true</code> (<a href="materials.html">Materials</a>). Its texture coordinates are box-projected (above)</td></tr>
+        <!-- Cone: none (to be built, sculpt; a sweep of a rectangle along a line) -->
+        <tr><td><code>bar(from: point, to: point, width: meters, thickness: meters, facing: direction = front)</code> (to be built)</td><td><code>shape</code></td><td>a straight bar of rectangular section centered on the line from <code>from</code> to <code>to</code>: <code>thickness</code> along <code>facing</code>, <code>width</code> across the line and <code>facing</code>; closed at both ends</td></tr>
+      </table>
+
+      <h3 id="volumes">Primitives as volumes</h3>
+      <p><code>sphere</code>, <code>box</code> and <code>cylinder</code> also describe a space: the inside of the surface they would make. Written as above, and placed by the naming line in the frame of the part they belong to, they give a <a href="events.html#zones">zone</a> its volume: <code>zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0)</code> is the ball of 4 m round a point 0.2 m up a lantern's post. As a volume, <code>segments</code> and <code>caps</code> mean nothing and are left out: the sphere is exactly round. Three things are for volumes only. A <code>box</code> or <code>cylinder</code> with <code>height:</code> left out has no limit in height. <code>halfSpace(facing: direction)</code> is all the space on one side of a flat boundary through its origin, the side it faces (a volume only; <code>plane</code> stays the drawn sheet): <code>halfSpace(facing: down)</code> placed at <code>(0, -20, 0)</code> is everything below -20 m. And volumes combine with <code>union</code>, <code>intersection</code> and <code>difference</code> (<a href="#booleans">Booleans</a>), so the column of a 15 m cylinder from 2 m up is <code>intersection([cylinder(radius: 15 m), halfSpace(facing: up)])</code> placed at <code>(0, 2, 0)</code>. See <a href="events.html#zones">Zones</a>.</p>
+
+      <h3 id="generators-an-outline-turned-into-a">Generators: an outline turned into a solid</h3>
+      <p>Each generator leaves three channels on its shape (<a href="sculpt.html">Sculpting: channels</a>): <code>uv</code>, texture coordinates on the face corners, each 0 to 1 by length; and on the points <code>along</code>, how far the outline had traveled (0 to 1), and <code>around</code>, where on the outline the point came from (0 to 1 by the outline's length, from its first point to its last).</p>
+      <p><b>A lathe is a sweep round a circle.</b> It carries the outline round the axis as a sweep carries it along a spine, so its channels mean the same: <code>along</code> runs <i>round the turn</i>, 0 where the outline starts and 1 when it has come all the way round, and <code>around</code> runs <i>along the outline</i>, from its first point to its last. The turn starts at +x (for the default axis, <code>up</code>) and runs toward -z, counterclockwise seen from above: a quarter of the way round is at -z. The channel along the outline is 0 at the outline's first point and 1 at its last, in proportion to the outline's length. The texture coordinates read the same way: <code>u</code> is the turn's fraction, <code>v</code> the fraction along the outline. On a lathed post, <code>along</code> goes round the post and <code>around</code> goes up it; on the balloon's envelope, <code>along * 24</code> is a whole number on each gore's edge, and <code>around</code> is 1 at the crown.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it makes</th></tr>
+        <!-- Cone: sculpt.lathe -->
+        <tr><td><code>lathe(profile: outline, axis: direction = up, angle: angle = 360 deg, steps: count = 32)</code></td><td><code>shape</code></td><td>the outline turned about an axis through the origin, in <code>steps</code> equal steps. An outline point (x, y) is x out from the axis and y along it. A whole turn closes the solid; points on the axis become one point. Faces face outward when a closed outline runs counterclockwise, or an open one runs up the axis on the +x side: from a lower point to a higher one, however far out it goes on the way (a can's outline from the axis out, up and back in to the axis faces outward).</td></tr>
+        <!-- Cone: sculpt.extrude -->
+        <tr><td><code>extrude(profile: outline, direction: (meters, meters, meters), segments: count = 1, caps: bool = true)</code></td><td><code>shape</code></td><td>the outline, lying flat in z = 0, moved along <code>direction</code> (its length is the depth) in <code>segments</code> equal steps; a closed outline's ends are closed when <code>caps</code></td></tr>
+        <!-- Cone: sculpt.sweep -->
+        <tr><td><code>sweep(profile: outline, spine: spine, twist: angle = 0 deg, startScale: number = 1, endScale: number = 1, caps: bool = true)</code></td><td><code>shape</code></td><td>the outline placed across the spine at each of its points (its x along <code>frame.x</code>, its y along <code>frame.y</code>), turned by <code>twist</code> over the whole length and scaled from <code>startScale</code> to <code>endScale</code>, both in proportion to length; no widening at sharp corners. <code>caps</code> closes the two ends of a closed outline swept along an open spine; a closed spine has no ends, so there it closes nothing</td></tr>
+        <!-- Cone: sculpt.sweepScaled -->
+        <tr><td><code>sweepScaled(profile: outline, spine: spine, scale: fn(u: fraction) number, twist: angle = 0 deg, caps: bool = true)</code></td><td><code>shape</code></td><td>the same, the outline scaled by <code>scale(u)</code>, u its fraction of the way along (0 at the start, 1 at the end)</td></tr>
+        <!-- Cone: sculpt.loft -->
+        <tr><td><code>loft(profiles: List[outline], frames: List[Frame], count: count = 0, between: count = 0, smooth: bool = false, caps: bool = true)</code></td><td><code>shape</code></td><td>a skin through several outlines, outline k placed in frame k: outlines of different counts and shapes are matched point to point so the skin does not twist. <code>count</code> 0 keeps every outline's own points; above 0, every outline is resampled to that many. <code>between</code> adds rings between each two; <code>smooth</code> curves them through the outlines rather than running straight.</td></tr>
+        <!-- Cone: sculpt.loftAlong -->
+        <tr><td><code>loftAlong(profiles: List[outline], spine: spine, stations: List[fraction] = [], count: count = 0, between: count = 0, smooth: bool = false, caps: bool = true)</code></td><td><code>shape</code></td><td>the same skin with outline k placed across the spine at <b>station</b> k: the fraction <code>stations[k]</code> of the spine's length (0 its start, 1 its end), rising. With no stations given, the outlines are spread evenly. Outlines are placed as a sweep places them. Its faces face outward, away from the spine: a closed outline is first turned counterclockwise, so every station runs the same way. With <code>caps: true</code> (the default) each end is closed by one flat face, making a closed solid; <code>caps: false</code> leaves both ends open, a skin only (the lantern's roof, which sits on its fascia). A worked example is on <a href="sculpt.html">Sculpting</a>. <b>A spine that does not start upward</b> (a leg or an arm hanging down): the profile's y is the first frame's <code>y</code>, <code>s.frameAt(0).y</code>, so draw each outline with that direction in mind. A ring whose middle is off the spine is written as an outline of points (<code>outline.points</code>); <code>outline.ellipse</code> is centered.</td></tr>
+      </table>
+
+      <h2 id="group-3-combining-and-placing">Group 3. Combining and placing</h2>
+
+      <h3 id="placing-a-shape">Placing a shape</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: none (to be built, sculpt; joinPlaced with one part does it today) -->
+        <tr><td><code>move(s: shape, by: (meters, meters, meters))</code> (to be built)</td><td><code>shape</code></td><td>the shape moved by the offset</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>turn(s: shape, by: angle, about: direction = up, origin: point = (0, 0, 0))</code> (to be built)</td><td><code>shape</code></td><td>the shape turned by the angle about the line through <code>origin</code> along <code>about</code>, counterclockwise seen from the axis's tip</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>scale(s: shape, by: number or (number, number, number), origin: point = (0, 0, 0))</code> (to be built)</td><td><code>shape</code></td><td>the shape scaled about <code>origin</code>: uniformly by one number, or along x, y and z by three; a negative factor reflects it, and its faces are turned to face outward again</td></tr>
+        <!-- Cone: none (to be built, sculpt; the island's crRigid adds a piece wholly one bone's) -->
+        <tr><td><code>onBone(s: shape, bone: bone)</code> (to be built)</td><td><code>shape</code></td><td>the shape tied wholly to one bone of a body's skeleton, so it moves with that bone. Its points are written in the body's <b>rest-pose coordinates</b>: where the point is when the body stands in its rest pose, in the body's own frame (<a href="fitted.html#attachment-at-run-time">Fitted bodies: attachment at run time</a>). Used inside <code>join([...])</code>, the pieces tied to different bones make <b>one skinned mesh</b>, for one part in one material</td></tr>
+        <!-- Cone: none (to be built, sculpt; the mannequin's chainBlend and addChained do it for one body) -->
+        <tr><td><code>skinChain(s: shape, bones: List[bone], joints: List[point], blend: List[meters])</code> (to be built)</td><td><code>shape</code></td><td>the shape skinned along a chain of bones, its weights blended across each joint. <code>joints</code> are the points where one bone ends and the next begins, one fewer than <code>bones</code>; <code>blend[j]</code> is the half-width either side of joint <code>j</code> over which the weights pass from one bone to the next by a smooth step, and outside every blend a point is wholly its segment's bone. A point's place along the chain is its nearest point on the chain's segments, the end segments carried on straight. The knee, the elbow and the waist are so skinned, where <code>onBone</code> would crease them</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>inFrame(s: shape, frame: Frame)</code> (to be built)</td><td><code>shape</code></td><td>the shape, written upright about the origin with its y axis along its own length, placed in a frame got from a spine (<code>s.frameAt(distance)</code>): the origin to <code>frame.origin</code>, its x axis to <code>frame.x</code>, its y axis to <code>frame.along</code> and its z axis to the cross of the two. The horn-flower's petals, heart and leaves are carried into the stalk's frames so. The stalk's own path, its cut and its radius (<code>hornPath</code>, <code>hornCut</code>, <code>hornRadius</code>) are the stage horn's, another piece: the flower names them as that piece's own, with its own length, cut and rings</td></tr>
+        <!-- Cone: none (to be built, sculpt; symmetrize cuts only at its own plane, booleans need a closed solid) -->
+        <tr><td><code>cut(s: shape, plane: (direction, point), keep: front or back)</code> (to be built)</td><td><code>shape</code></td><td>the shape cut by a plane, given as the direction it faces and a point on it, keeping the side the direction points to (<code>front</code>) or the other (<code>back</code>). Faces the plane crosses are cut, and the cut is left open (no cap), so a dome cut at its equator is a skin open underneath. The shape need not be closed</td></tr>
+      </table>
+
+      <h3 id="joining-and-copying">Joining and copying</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: sculpt.join -->
+        <tr><td><code>join(shapes: List[shape])</code></td><td><code>shape</code></td><td>the shapes in the list as one shape, nothing welded; channels of the same name become one. A list that a loop makes is built with <code>List[shape]() &lt;- ..., each ... yield ...</code> (<a href="blocks.html#join">Blocks: joining shapes</a>).</td></tr>
+        <!-- Cone: sculpt.mirrorWith (sculpt.mirror when the flips are false) -->
+        <tr><td><code>mirror(s: shape, normal: direction = right, origin: point = (0, 0, 0), merge: meters = 0.0001, flipU: bool = false, flipV: bool = false)</code></td><td><code>shape</code></td><td>the shape and its reflection in the plane through <code>origin</code> facing <code>normal</code>; points within <code>merge</code> of their reflections are welded into one, stitching the seam (see "Stitching", below). <code>flipU</code> and <code>flipV</code> mirror the copy's texture coordinates.</td></tr>
+        <!-- Cone: sculpt.symmetrize -->
+        <tr><td><code>symmetrize(s: shape, normal: direction = right, origin: point = (0, 0, 0), merge: meters = 0.0001)</code></td><td><code>shape</code></td><td>the half on the side <code>normal</code> points to kept, the other half replaced by its reflection, and the two stitched along the plane; faces the plane crosses are cut</td></tr>
+        <!-- Cone: sculpt.arrayLinear -->
+        <tr><td><code>arrayLinear(s: shape, count: count, offset: (meters, meters, meters), merge: meters = 0.0001)</code></td><td><code>shape</code></td><td><code>count</code> copies in a row, copy k moved by <code>offset</code> times k; touching copies are stitched within <code>merge</code></td></tr>
+        <!-- Cone: sculpt.arrayRadial -->
+        <tr><td><code>arrayRadial(s: shape, count: count, axis: direction = up, angle: angle = 360 deg, origin: point = (0, 0, 0), merge: meters = 0.0001)</code></td><td><code>shape</code></td><td><code>count</code> copies turned about an axis: spread evenly round a whole turn, or from 0 to <code>angle</code>, the last at <code>angle</code>, for any other</td></tr>
+        <!-- Cone: sculpt.arrayAlongPath -->
+        <tr><td><code>arrayAlongSpine(s: shape, spine: spine, count: count, merge: meters = 0.0001)</code></td><td><code>shape</code></td><td><code>count</code> copies spaced evenly along the spine, each placed rigidly in the spine's frame there: the shape's x along <code>frame.x</code>, its y along <code>frame.y</code> and its z along the spine, so a shape built along +z follows the spine</td></tr>
+        <!-- Cone: sculpt.weld -->
+        <tr><td><code>weld(s: shape, distance: meters)</code></td><td><code>shape</code></td><td>points closer than <code>distance</code> merged into one</td></tr>
+        <!-- Cone: sculpt.join + sculpt.boundaryLoop + sculpt.bridgeLoops -->
+        <tr><td><code>bridge(a: shape, b: shape, cuts: count = 0, smoothness: number = 0)</code> (to be built)</td><td><code>shape</code></td><td>two shapes, each with one open edge loop, joined into one by a band of faces from the one loop to the other; <code>cuts</code> rings across the band, curved by <code>smoothness</code></td></tr>
+      </table>
+      <p id="stitching"><b>Stitching, in <code>mirror</code>, <code>symmetrize</code> and the arrays.</b> Points closer than <code>merge</code> are welded into one: the copies' neighboring points, or a point and its reflection. Each welded point's shading direction follows <code>creaseAngle</code> like any other point's (so a weld across a sharp edge still shows the edge). Texture coordinates stay per piece: they belong to the face corners, not the points, so a seam keeps both pieces' coordinates and the image is not smeared across it. A <b>negative</b> <code>merge</code> turns stitching off, so the pieces are only joined. <code>merge: 0 m</code> still welds points that coincide exactly, as the library does (a lone <code>0 m</code> is not "off"). Only points of neighboring copies are welded, never two points of one copy.</p>
+
+      <h3 id="booleans">Booleans</h3>
+      <p>Each takes one list of shapes, as <code>join</code> does: <code>union([a, b, c])</code>, <code>difference([a, b, c])</code> (a with b and c cut out). The same three words combine <a href="#volumes">volumes</a> for zones, where any volume may be used. For drawn shapes, every shape must be a closed solid whose faces face outward; otherwise the part is left out (the rest of the world loads). The result is exact, the same on every machine.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: sculpt.booleanUnion, sculpt.booleanWith(op: BooleanUnion) when crease > 0 -->
+        <tr><td><code>union(shapes: List[shape], crease: number = 0)</code></td><td><code>shape</code></td><td>everything inside any of them. With <code>crease</code> above 0, the line where the two surfaces meet is creased that sharply, so smoothing keeps it.</td></tr>
+        <!-- Cone: sculpt.booleanDifference, sculpt.booleanWith -->
+        <tr><td><code>difference(shapes: List[shape], crease: number = 0)</code></td><td><code>shape</code></td><td>what is inside the first and inside none of the rest: the rest cut out of the first</td></tr>
+        <!-- Cone: sculpt.booleanIntersection, sculpt.booleanWith -->
+        <tr><td><code>intersection(shapes: List[shape], crease: number = 0)</code></td><td><code>shape</code></td><td>what is inside all of them</td></tr>
+        <!-- Cone: none (to be built; a box volume handed to sculpt.booleanDifference) -->
+        <tr><td><code>notch(at: part, wide: meters, deep: meters)</code> (to be built)</td><td><code>shape</code></td><td>a slot to cut out of a wall's block with <code>difference</code>: <code>wide</code> across, centered on the part (a pane), cut <code>deep</code> into the block from the side the pane is on, and the full height of the block it cuts. The block is the shape the <code>difference</code> takes it from, so the slot never stops short of its top or its foot. <a href="physics.html#gates">Physics: gates</a> uses it for the looking-glass.</td></tr>
+      </table>
+
+      <h2 id="group-4-changing-a-solid">Group 4. Changing a solid</h2>
+
+      <h3 id="selections-saying-which-faces-edges-or">Selections: saying which faces, edges or points</h3>
+      <p>A selection names part of a shape without numbering its points. The same selection serves wherever a tool asks for faces, edges or points: an edge is chosen when both its ends are, a face when all its corners are, unless the row says otherwise.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it chooses</th></tr>
+        <!-- Cone: binding (every element) -->
+        <tr><td><code>all</code></td><td><code>selection</code></td><td>everything</td></tr>
+        <!-- Cone: none (to be built, sculpt; maskByNormal chooses points) -->
+        <tr><td><code>facing(direction: direction, within: angle = 30 deg)</code> (to be built)</td><td><code>selection</code></td><td>the faces whose outward direction is within <code>within</code> of <code>direction</code>; as edges or points, those of these faces</td></tr>
+        <!-- Cone: none (to be built, sculpt; maskByBox chooses points) -->
+        <tr><td><code>inBox(x: range, y: range, z: range)</code> (to be built)</td><td><code>selection</code></td><td>the points inside the box; any of the three may be left out, and that axis is then unbounded</td></tr>
+        <!-- Cone: sculpt.bevelSelectByAngle -->
+        <tr><td><code>sharperThan(angle: angle)</code></td><td><code>selection</code></td><td>the edges where the two faces meeting differ in direction by more than <code>angle</code>; as points, the points on them</td></tr>
+        <!-- Cone: sculpt.bevelSelectByChannel, sculpt.maskByChannel -->
+        <tr><td><code>byChannel(name: text)</code></td><td><code>selection</code></td><td>whatever has a value above 0 in the channel <code>name</code>: points, or edges and faces when the channel is on edges or faces</td></tr>
+        <!-- Cone: none (to be built, sculpt; boundaryLoop walks one loop) -->
+        <tr><td><code>boundary</code> (to be built)</td><td><code>selection</code></td><td>the open edges, those with a face on one side only, and the points on them</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>where(test: fn(p: surfacePoint) bool)</code> (to be built)</td><td><code>selection</code></td><td>the points for which the test is true (see "A point's values", below)</td></tr>
+      </table>
+
+      <h3 id="editing-faces">Editing faces</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: sculpt.extrudeFaces, sculpt.extrudeFacesAlong, sculpt.extrudeIndividual -->
+        <tr><td><code>extrudeFaces(s: shape, faces: selection, distance: meters, individual: bool = false)</code><br><code>extrudeFaces(s: shape, faces: selection, offset: (meters, meters, meters))</code></td><td><code>shape</code></td><td>the chosen faces pushed out <code>distance</code> along their region's outward direction (or each along its own, when <code>individual</code>), or all moved by one <code>offset</code>, joined to where they were by walls of faces</td></tr>
+        <!-- Cone: sculpt.inset, sculpt.insetIndividual -->
+        <tr><td><code>inset(s: shape, faces: selection, thickness: meters, depth: meters = 0, individual: bool = false)</code></td><td><code>shape</code></td><td>each region of chosen faces shrunk inside a border <code>thickness</code> wide, then moved <code>depth</code> out (in when negative)</td></tr>
+        <!-- Cone: sculpt.solidify -->
+        <tr><td><code>solidify(s: shape, thickness: meters, offset: number = -1, even: bool = true, rim: bool = true)</code></td><td><code>shape</code></td><td>a sheet given thickness: a second skin <code>thickness</code> away, behind the sheet at <code>offset</code> -1, centered at 0, in front at 1 (<code>offset</code> runs from -1 to 1); <code>rim</code> closes the open edges between the skins; <code>even</code> keeps the thickness even at folds</td></tr>
+        <!-- Cone: sculpt.bevelEdgesWith (weights from the selection) -->
+        <tr><td><code>bevel(s: shape, edges: selection, width: meters, segments: count = 1, roundness: fraction = 0.5, clamp: bool = true)</code></td><td><code>shape</code></td><td>the chosen edges cut back <code>width</code> into <code>segments</code> faces: a flat chamfer at 1 segment, rounder with more; <code>roundness</code> 0.5 is a circular profile, lower hollows it, higher squares it; <code>clamp</code> keeps neighboring bevels from overlapping. Open edges cannot be beveled.</td></tr>
+        <!-- Cone: sculpt.bevelVerticesWith -->
+        <tr><td><code>bevelCorners(s: shape, points: selection, width: meters, segments: count = 1)</code></td><td><code>shape</code></td><td>the chosen corners cut off <code>width</code> along each edge</td></tr>
+      </table>
+
+      <h3 id="refining-and-reducing">Refining and reducing</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: sculpt.subdivide -->
+        <tr><td><code>subdivide(s: shape, levels: count = 1)</code></td><td><code>shape</code></td><td>Catmull-Clark smoothing <code>levels</code> times: every four-cornered face split in four and every point moved toward its neighbors, so a coarse cage becomes a smooth surface; creased edges stay sharp; every channel is carried</td></tr>
+        <!-- Cone: sculpt.decimate -->
+        <tr><td><code>decimate(s: shape, ratio: fraction)</code></td><td><code>shape</code></td><td>the shape cut to <code>ratio</code> of its triangles by collapsing the edges whose loss changes it least; the result is triangles</td></tr>
+        <!-- Cone: sculpt.dissolvePlanar -->
+        <tr><td><code>dissolvePlanar(s: shape, within: angle = 5 deg)</code></td><td><code>shape</code></td><td>neighboring faces that differ in direction by at most <code>within</code> merged into one, and points in straight runs dropped</td></tr>
+        <!-- Cone: sculpt.voxelRemeshWith -->
+        <tr><td><code>voxelRemesh(s: shape, voxel: meters, keepVolume: bool = false)</code></td><td><code>shape</code></td><td>a closed shape rebuilt as an even skin of four-cornered faces about <code>voxel</code> across, its channels carried from the nearest point; <code>keepVolume</code> moves each new point onto the old surface</td></tr>
+        <!-- Cone: sculpt.Multires.fromMesh + unpackDetail + apply -->
+        <tr><td><code>multires(base: shape, levels: count, detail: data)</code></td><td><code>shape</code></td><td>the base subdivided <code>levels</code> times with stored detail added at each level: the surface an authoring tool sculpted, carried as a coarse base and a file of its detail</td></tr>
+      </table>
+
+      <h3 id="deforming-moving-points-keeping-faces-and">Deforming: moving points, keeping faces and channels</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: sculpt.bend -->
+        <tr><td><code>bend(s: shape, angle: angle, axis: direction = front, along: direction = up, origin: point = (0, 0, 0))</code></td><td><code>shape</code></td><td>the shape's length along <code>along</code> curled through <code>angle</code> about <code>axis</code>, keeping its length; with the defaults, a shape standing up bends toward -x</td></tr>
+        <!-- Cone: sculpt.twist (both forms) -->
+        <tr><td><code>twist(s: shape, angle: angle, along: direction = up, origin: point = (0, 0, 0))</code><br><code>twist(s: shape, angleAt: fn(u: fraction) angle, along: direction = up, origin: point = (0, 0, 0))</code></td><td><code>shape</code></td><td>each point turned about the line through <code>origin</code> along <code>along</code>, from none at one end of the shape to <code>angle</code> at the other; or by <code>angleAt(u)</code>, u the point's fraction of the way along</td></tr>
+        <!-- Cone: sculpt.taper (both forms) -->
+        <tr><td><code>taper(s: shape, factor: number, along: direction = up, origin: point = (0, 0, 0))</code><br><code>taper(s: shape, scaleAt: fn(u: fraction) number, along: direction = up, origin: point = (0, 0, 0))</code></td><td><code>shape</code></td><td>each point's distance from that line scaled by 1 at one end of the shape to 1 + <code>factor</code> at the other; or by <code>scaleAt(u)</code></td></tr>
+        <!-- Cone: sculpt.deform -->
+        <tr><td><code>deform(s: shape, to: fn(p: point) point)</code></td><td><code>shape</code></td><td>every point moved to <code>to(p)</code></td></tr>
+        <!-- Cone: sculpt.deformAlong -->
+        <tr><td><code>deformAlong(s: shape, offset: fn(u: fraction) (meters, meters, meters), along: direction = up)</code></td><td><code>shape</code></td><td>every point moved by <code>offset(u)</code>, u its fraction of the way along: a sway, a shear, a swell to one side</td></tr>
+        <!-- Cone: sculpt.curveDeform -->
+        <tr><td><code>curveDeform(s: shape, spine: spine, along: direction = front, up: direction = up, origin: point = (0, 0, 0))</code></td><td><code>shape</code></td><td>the shape laid along the spine, its <code>along</code> direction following the spine and its <code>up</code> the spine's <code>frame.y</code>; not stretched to the spine's length. Put <code>origin</code> at the end that should sit at the spine's start.</td></tr>
+        <!-- Cone: sculpt.Lattice.regular + Lattice.movePoint + sculpt.latticeDeform -->
+        <tr><td><code>lattice(s: shape, x: range, y: range, z: range, moves: List[((count, count, count), (meters, meters, meters))], points: (count, count, count) = (2, 2, 2), smoothness: linear or bernstein or bspline = bspline)</code></td><td><code>shape</code></td><td>a cage of control points over the box, <code>points</code> along each axis; each move shifts control point (i, j, k) by an offset, and the shape inside follows smoothly</td></tr>
+        <!-- Cone: sculpt.smooth; sculpt.smoothTaubin when keepVolume -->
+        <tr><td><code>smooth(s: shape, factor: fraction = 0.5, iterations: count = 1, keepVolume: bool = false)</code></td><td><code>shape</code></td><td>each point moved <code>factor</code> of the way toward its neighbors' middle, <code>iterations</code> times; <code>keepVolume</code> smooths without shrinking</td></tr>
+        <!-- Cone: sculpt.shrinkwrapTo with Shrinkwrap.nearestSurface / project / nearestVertex / targetNormal -->
+        <tr><td><code>shrinkwrap(s: shape, onto: shape, mode: nearestSurface or project(along: direction) or nearestPoint or targetNormal = nearestSurface, offset: meters = 0)</code></td><td><code>shape</code></td><td>every point moved onto the other shape's surface (to its nearest point, along a direction, to its nearest point of the mesh, or along that surface's direction), then <code>offset</code> out from it</td></tr>
+      </table>
+
+      <h3 id="detailing">Detailing</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: sculpt.displaceAlongNormal (channel form) -->
+        <tr><td><code>displace(s: shape, channel: text, amount: meters)</code></td><td><code>shape</code></td><td>every point moved out along its surface's direction by <code>amount</code> times its value in the channel</td></tr>
+        <!-- Cone: none (to be built, sculpt; displaceAlongNormalBy takes a point's number today) -->
+        <tr><td><code>displace(s: shape, by: fn(p: surfacePoint) meters)</code> (to be built)</td><td><code>shape</code></td><td>every point moved out along its surface's direction by <code>by(p)</code> (in when negative); the function reads the point's position and channels</td></tr>
+        <!-- Cone: sculpt.ribField with sculpt.RibField.plain (sharpness set) -->
+        <tr><td><code>ribs(s: shape, into: text, frequency: number, seed: count, sharpness: number = 3)</code></td><td><code>shape</code></td><td>a channel named <code>into</code> of rib heights, 0 to 1: <code>frequency</code> ribs from end to end, read from the generator's <code>along</code> and <code>around</code>; <code>displace</code> turns it into shape</td></tr>
+        <!-- Cone: sculpt.marginRing with sculpt.MarginRing.plain -->
+        <tr><td><code>marginRing(s: shape, into: text, frequency: number, seed: count)</code></td><td><code>shape</code></td><td>a channel of ribs grown as a shell grows them, pulse by pulse at its rim: less regular than <code>ribs</code></td></tr>
+        <!-- Cone: none (to be built, sculpt over noise) -->
+        <tr><td><code>roughen(s: shape, amount: meters, size: meters, seed: count, octaves: count = 4)</code> (to be built)</td><td><code>shape</code></td><td>every point moved in or out along its surface's direction by seeded noise: bumps about <code>size</code> across and up to <code>amount</code> high, with <code>octaves</code> finer layers each half the size</td></tr>
+      </table>
+
+      <h3 id="edges-and-normals">Edges and normals</h3>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: none (to be built, sculpt; writes the "crease" edge channel subdivide reads) -->
+        <tr><td><code>crease(s: shape, edges: selection, sharpness: number = 1)</code> (to be built)</td><td><code>shape</code></td><td>the chosen edges marked sharp for subdivision: they stay sharp for <code>sharpness</code> levels, and for ever at 10 or more</td></tr>
+        <!-- Cone: none (to be built, mesh: triangulate splits normals at edges sharper than the angle) -->
+        <tr><td><code>creaseAngle(s: shape, angle: angle = 30 deg)</code> (to be built)</td><td><code>shape</code></td><td>how sharp an edge must be to show as an edge when the shape is drawn: across edges sharper than <code>angle</code> the shading breaks; elsewhere it is smooth. <code>angle: 0 deg</code> is <b>flat shading</b>: every face is shaded flat, its own direction across the whole face (the launch button's cap)</td></tr>
+      </table>
+
+      <h3 id="texture-coordinates">Texture coordinates</h3>
+      <p>Each replaces the shape's <code>uv</code> channel. <code>size</code> is the meters one repeat of a texture covers.</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it does</th></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>uvPlanar(s: shape, facing: direction = up, size: meters = 1)</code> (to be built)</td><td><code>shape</code></td><td>the texture laid flat across the shape from the direction <code>facing</code>, as a slide projector would</td></tr>
+        <!-- Cone: none (to be built, sculpt; the general tool, the others are special cases) -->
+        <tr><td><code>uvAt(s: shape, f: fn(p: point) (number, number))</code> (to be built)</td><td><code>shape</code></td><td>each point's texture coordinates worked out from its place: <code>f</code> maps the point (in the shape's own coordinates) to <code>(u, v)</code>. A constant is a function that ignores its point: <code>uvAt(handle, p => (0.5, 0.02))</code> puts every point of the handle on one spot of the image, so a handle joined to a jar is painted the color found there</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>uvBox(s: shape, size: meters = 1)</code> (to be built)</td><td><code>shape</code></td><td>each face given the projection along the axis it faces most, <code>size</code> meters a repeat: what <code>face</code> and <code>bar</code> have</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>uvCylindrical(s: shape, axis: direction = up, origin: point = (0, 0, 0), size: meters = 1)</code> (to be built)</td><td><code>shape</code></td><td>u once round the axis, v along it, <code>size</code> meters a repeat</td></tr>
+        <!-- Cone: none (to be built, sculpt) -->
+        <tr><td><code>uvSpherical(s: shape, center: point = (0, 0, 0))</code> (to be built)</td><td><code>shape</code></td><td>u once round the y axis through <code>center</code>, v from the bottom pole to the top</td></tr>
+      </table>
+
+      <h2 id="points-values">A point's values</h2>
+      <p>A function a tool runs for each point of a shape (<code>where</code>, <code>displace(by: ...)</code>) receives a <code>surfacePoint</code>. Its values:</p>
+      <table>
+        <tr><th>Value</th><th>Type</th><th>What it is</th></tr>
+        <tr><td><code>p.position</code></td><td><code>point</code></td><td>where the point is</td></tr>
+        <tr><td><code>p.normal</code></td><td><code>direction</code></td><td>the direction the surface faces there, of length 1</td></tr>
+        <tr><td><code>p.along</code>, <code>p.around</code></td><td><code>fraction</code></td><td>the generator's channels (Group 2), carried through every later tool</td></tr>
+        <tr><td><code>p.uv</code></td><td><code>flat point</code></td><td>the point's texture coordinates; on a seam, those of its first face</td></tr>
+        <tr><td><code>p.name</code></td><td><code>number</code></td><td>any other point channel by its name, such as <code>p.ribs</code> after <code>ribs(s, into: "ribs", ...)</code>; 0 where the shape has no such channel</td></tr>
+      </table>
+
+      <h2 id="numbers-in-shapes">Numbers in shapes</h2>
+      <p>A shape uses the same maths as every other part of a world: <code>min</code>, <code>max</code>, <code>clamp</code>, <code>abs</code>, <code>sign</code>, <code>floor</code>, <code>ceil</code>, <code>round</code>, <code>fract</code>, <code>sqrt</code>, <code>pow</code>, <code>exp</code>, <code>ln</code>, <code>log2</code>, <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan2</code>, <code>pi</code>, <code>lerp</code>, <code>smoothstep</code>, <code>remap</code>, <code>length</code>, <code>distance</code>, <code>dot</code>, <code>cross</code>, <code>normalize</code>, <code>mix</code>, <code>noise</code> and <code>hash</code>, and arithmetic on points and directions (<a href="values.html#vector-arithmetic">Values</a>). There is one list, with each function's arguments and what it does with units, on <a href="expressions.html#maths">Expressions: maths functions</a>. Units follow algebra: <code>sqrt(x * x + z * z)</code> of two lengths is a length, and <code>floor</code> and <code>fract</code> keep their argument's unit; angles go in with their unit (<code>sin(22.5 deg)</code>), and only <code>exp</code>, <code>ln</code>, <code>log2</code> and <code>pow</code> with a fractional exponent need a length divided by its unit first.</p>
+
+      <h2 id="images">Images for materials</h2>
+      <p>Not shape tools, but listed here so every name an example uses can be looked up. Each makes an image that <code>paintedBy(...)</code> lays on a material of any kind (<a href="textures.html">Textures</a>).</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it makes</th></tr>
+        <!-- Cone: surfacepatterns.fillTexels + finishField; the presets PlankParams.siding etc. -->
+        <tr><td><code>surfacepatterns(tile: (meters, meters), texel: fn(u: meters, v: meters) texel)</code>, and the presets <code>surfacepatterns.PlankParams.siding(size, seed:)</code> and the rest</td><td><code>image</code></td><td>a seamless tile and its maps, from a world's own texel function or a preset (<a href="textures.html#pattern-recipes-surfacepatterns">Textures: the pattern recipes</a>)</td></tr>
+        <!-- Cone: surfacepatterns.PatternTexel -->
+        <tr><td><code>texel(color: color, height: fraction = 0, roughness: fraction = 1, cavity: fraction = 1)</code></td><td><code>texel</code></td><td>one point of a tile: its color, and the values its other maps are worked out from</td></tr>
+        <!-- Cone: none (to be built; the island paints its balloon by hand, a loop over texels with 2 x 2 samples) -->
+        <tr><td><code>painted(size: (texels, texels), colorAt: fn(uv: (number, number)) color, samples: count = 1, wraps: bool = false)</code> or <code>painted(size: (texels, texels), valueAt: fn(uv: (number, number)) number, samples: count = 1, wraps: bool = false)</code> (to be built)</td><td><code>image</code></td><td>an image painted over a shape's texture coordinates (with <code>valueAt</code>, a one-channel image of numbers, such as a roughness map: <a href="textures.html#painted">Textures</a>): <code>colorAt</code> called at <code>samples</code> by <code>samples</code> evenly spaced points in each texel, their mean on the sRGB numbers the texel's color; with <code>wraps: true</code> a tile that repeats every 1 in u and v (<a href="textures.html#painted">Textures: painting an image</a>)</td></tr>
+      </table>
+
+      <p><a href="outside.html">&larr; Outside the content</a> | <a href="index.html">Contents</a> | <a href="ex-lantern.html">Appendix: the lanterns &rarr;</a></p>
+    </div>
+  </body>
+</html>

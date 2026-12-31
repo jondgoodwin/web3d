@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Values and Types - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Values and Types</div>
+    </div>
+    <div class="text">
+      <p>A <b>value</b> is a piece of data: a number, true or false, some text, a moment, a color, a position, or a group of these. A value has no agency: it does nothing by itself. Logic computes values from other values, and acts change which value a field holds. Every value has a <b>type</b>, which says what values are allowed, what can be done with them, and how they are encoded. Types are metadata: data about data.</p>
+
+      <p><b>Logic and data.</b> Logic is an executable procedure and has agency; data is passive information that logic operates on. Logic can itself be written down as data (a world's description is data until the browser runs it), but pure data cannot be executed. Data whose single use is built into the browser gets that behavior implicitly: HTML never says "draw me", yet a browser always renders it, and in the browser a hairstyle recipe always means "grow this hair on this head". Much of a world is data of this kind.</p>
+
+      <p>ConeScript's values are Cone's values without anything about memory: a value is never borrowed, pointed at, allocated or freed; it is simply a value. On top of Cone's numbers, booleans, text, structs, enums, options, lists and tuples, a world needs values Cone leaves to libraries: <b>numbers with units and ranges</b>, <b>moments and durations that name their clock</b>, <b>colors</b>, <b>positions</b>, <b>references to parts</b>, and <b>tables keyed by body</b>. This page takes each in turn.</p>
+
+      <p>Contents: <a href="#numbers">numbers</a> &middot; <a href="#units">units</a> &middot; <a href="#ranges">ranges</a> &middot; <a href="#booleans">booleans</a> &middot; <a href="#text">text</a> &middot; <a href="#time">moments, durations and clocks</a> &middot; <a href="#colors">colors</a> &middot; <a href="#positions">positions and vectors</a> &middot; <a href="#curves">curves</a> &middot; <a href="#parts">parts as values</a> &middot; <a href="#enums">enums</a> &middot; <a href="#options">options</a> &middot; <a href="#records">records</a> &middot; <a href="#lists">lists and arrays</a> &middot; <a href="#tuples">tuples</a> &middot; <a href="#tables">tables keyed by body</a> &middot; <a href="#results">results</a></p>
+
+      <h2 id="numbers">Numbers</h2>
+
+      <p>Number literals are written as in Cone (<code>refterm.html</code>, "Literals"):</p>
+<pre>
+123
+3.14159
+1e6           // 1000000.0
+-1_000_000    // underscores are ignored
+0x1000        // hexadecimal
+</pre>
+
+      <p>Cone gives every number a machine type (<code>i32</code>, <code>u8</code>, <code>f64</code>...), chosen by a suffix (<code>65u8</code>) or by the place the literal sits in: a decimal with no suffix is <code>f64</code> unless its place, or the other operand beside it, gives another type. In ConeScript the author states what a number <i>means</i>: its unit, its range and its default. How many bits it takes is the encoding's business, because content states requirements and resources belong to the implementation. A stated range is at once a rule, an editor's slider and an encoding: a number known to lie in a narrow range fits in a byte.</p>
+
+<pre>
+let height: meters = 1.8 m, within: 1.2 ..= 2.4;           // a height, its default, its range
+var gain   : number = 1,              // a plain number, ranged, changed by an animator
+  within: 1 ..= 1.45;
+var lampLevel: fraction = 0,
+  within: 0 ..= 1;
+</pre>
+
+      <p>The number types are <code>number</code> (any real number), <code>fraction</code> (a number from 0 to 1), <code>count</code> (a whole number, 0 or more), and a <b>unit name</b> standing for a number of that unit (<a href="#unit-types">below</a>).</p>
+      <p id="count"><b>Counts</b>. A value that counts things (a lantern's number, a loop's index, a pin's row, the gores of a balloon, a seed) is a <code>count</code>. A loop over <code>0 ..&lt; 10</code> gives counts; a count may index a list. Counts are closed under <code>+</code> and <code>*</code>: the sum or product of counts is a count. <code>-</code> and <code>/</code> on counts give a plain <code>number</code>, because a difference may fall below 0 and a quotient need not be whole: <code>k - first</code> is a number, and <code>row / 2</code> is 1.5 for a row of 3 (<a href="expressions.html#maths">Expressions</a>). A count is a number, so it may be used wherever a number may: <code>row * 0.72 m</code> is meters. A value that is not whole or is below 0, written to a count, is an error, as a value outside a field's range is.</p>
+<pre>
+let gores: count = 24, common: true;             // a balloon's gores
+var row: count = 0;                             // a pin's row, counted in a loop
+</pre>
+
+      <p>Conversions between number types are explicit in Cone (<code>f64.from(six)</code>, <code>refexpr.html</code>, "Numeric conversions"); in ConeScript the unit decides what a conversion means (below).</p>
+
+      <h2 id="units">Units</h2>
+
+      <p><b>What it is.</b> Every number that measures something carries its unit: meters, seconds, nits, degrees. A unit is part of the number's type, not a comment. Cone's own reference gives the reason for typed units: distinct number types for units of measure avoid mistakes "like the loss of the $125 million Mars probe" (<code>refnumber.html</code>, "Custom Number Types"). In ConeScript units are built in rather than written as custom types, because nearly every number in a world measures something.</p>
+
+      <p><b>How you write it.</b> A unit follows its number after a space. These are the units the language provides:</p>
+
+      <table>
+        <tr><th>Kind</th><th>Written</th><th>Example</th></tr>
+        <tr><td>Length</td><td><code>m</code>, <code>cm</code>, <code>mm</code>; as a type <code>meters</code></td><td>a lantern's area is a sphere of <code>4 m</code>; the cap dips <code>2 cm</code></td></tr>
+        <tr><td>Duration</td><td><code>s</code>, <code>min</code>; on another clock: <code>world(15 min)</code>, <code>real(0.2 s)</code></td><td>the lamps fade over a quarter of an hour of the world's day</td></tr>
+        <tr><td>Angle</td><td><code>&deg;</code> or <code>deg</code></td><td>the looking-glass opens for a visitor facing it within about <code>45&deg;</code></td></tr>
+        <tr><td>Share</td><td><code>%</code></td><td>the smile closes <code>99%</code> of its gap in 0.35 s</td></tr>
+        <tr><td>Light</td><td><code>nits</code>, <code>candelaPerNit</code>, <code>lumens</code></td><td>a lantern's light is 0.45 candela for each nit of the bulb</td></tr>
+        <tr><td>Mass</td><td><code>kg</code>; as a type <code>mass</code></td><td>a pin's mass is <code>3 kg</code></td></tr>
+        <tr><td>Frequency</td><td><code>Hz</code>; as a type <code>frequency</code></td><td>a guard's voice is a note of <code>98 Hz</code></td></tr>
+        <tr><td>Speed</td><td><code>m/s</code>; as a type <code>speed</code></td><td>a hard landing at <code>7 m/s</code>; a body's <code>v.speed</code></td></tr>
+        <tr><td>Acceleration</td><td><code>m/s&sup2;</code>; as a type <code>acceleration</code></td><td>a walker gathers speed at <code>12 m/s&sup2;</code></td></tr>
+        <tr><td>Turn rate</td><td><code>rad/s</code>; as a type <code>turnRate</code></td><td>a figure turns at <code>1.05 rad/s</code></td></tr>
+        <tr><td>Rate</td><td><code>rate(<i>amount</i>, per: <i>duration</i>)</code> (<a href="#rates">below</a>)</td><td>a gain that moves <code>rate(0.45, per: 0.4 s)</code></td></tr>
+        <tr><td>Screen size</td><td><code>px</code></td><td>a shape part's <code>detailBySize: [240 px, 80 px]</code>: the part is drawn finest while its bounding sphere is 240 pixels or more across in the drawn image (<a href="parts.html">Parts</a>)</td></tr>
+        <tr><td>Image size</td><td><code>texels</code></td><td>the balloon's paint is <code>(768 texels, 1024 texels)</code>, 32 texels across each gore (<a href="textures.html#painted">Textures: painting an image</a>)</td></tr>
+      </table>
+
+<pre>
+sphere(radius: 4 m), at: (0, 0.2, 0)
+chase(gain, toward: 1.45, speed: rate(0.45, per: 0.4 s))    // a rate: an amount per duration
+chase(smile, toward: 0.85, settle: rate(99%, per: 0.35 s))  // a share of the gap per duration
+</pre>
+
+      <h3 id="unit-types">A unit as a type</h3>
+      <p>A field's type may be a unit name, with an optional range in the field's <code>within:</code> option. The range's bounds are in the type's unit; the default is written with its unit, as any quantity is.</p>
+<pre>
+let base    : meters = 0.24 m;                                       // a length
+let cdPerNit: candelaPerNit = 0.45 candelaPerNit, within: 0 ..= 2;   // a light's candela for each nit of its bulb
+calc glow   : nits = lampLevel * 2800 nits;                          // a surface's brightness, worked out from the lamp level
+let fade    : duration = world(15 min);                              // a length of time, on a named clock
+</pre>
+      <table>
+        <tr><th>Type</th><th>A value of it</th><th>Written</th></tr>
+        <tr><td><code>meters</code></td><td>a length</td><td><code>4 m</code>, <code>2 cm</code>, <code>6 mm</code></td></tr>
+        <tr><td><code>seconds</code></td><td>a length of time with no clock: the unit inside a clock's parentheses</td><td><code>15 s</code>, <code>10 min</code></td></tr>
+        <tr><td><code>duration</code></td><td>a length of time on a clock (<a href="#time">below</a>)</td><td><code>0.4 s</code>, <code>world(15 min)</code></td></tr>
+        <tr><td><code>angle</code></td><td>a turn</td><td><code>90 deg</code>, <code>1.2 rad</code></td></tr>
+        <tr><td><code>mass</code></td><td>an amount of matter</td><td><code>3 kg</code>, <code>25 kg</code></td></tr>
+        <tr><td><code>frequency</code></td><td>how many times a second: a sound's pitch</td><td><code>98 Hz</code>, <code>118 Hz</code></td></tr>
+        <tr><td><code>nits</code></td><td>a surface's brightness</td><td><code>2800 nits</code></td></tr>
+        <tr><td><code>candelaPerNit</code></td><td>a light's strength for each nit of a surface</td><td><code>0.45 candelaPerNit</code></td></tr>
+        <tr><td><code>candela</code>, <code>lux</code>, <code>lumens</code></td><td>a light's strength; light on a surface; a light's total output</td><td><code>100000 lux</code></td></tr>
+      </table>
+      <p>A plain number becomes a quantity by being multiplied by one of the unit: <code>x * 1 nits</code>. Most quantities never need it: a literal takes its unit (<code>2800 nits</code>), arithmetic carries units through, and a <a href="#curves">curve</a> gives back values in the unit of its points.</p>
+
+      <p><b>What it means.</b> Arithmetic follows the units: meters plus meters are meters; a moment plus a duration is a moment; a moment minus a moment is a duration; an amount per duration times a duration is an amount. A unit mismatch (meters plus seconds) is refused when the world is checked: a sum, difference, comparison, <code>min</code>, <code>max</code> or <code>if</code> of two known units that differ, and <code>exp</code>, <code>ln</code> or <code>pow</code> of a length or a duration. The part is left out and counted. Not checked yet: a product's unit (<code>(1 m * 2 s) + 1 m</code>), an <code>if</code> with a length on one side and a plain number on the other, <code>sin</code> of a length, a parameter plus a plain number, and <code>p.x + 0.5</code>. Within one kind, units convert by themselves: <code>2 cm</code> may be added to <code>1 m</code>. A number with no unit is a pure number (a share, a count, a gain). <b>A length compares only with a length.</b> A bare number is not a length in a comparison, so a height tested against 1.433 m is written <code>y &gt;= 1.433 m</code>, never <code>y &gt;= 1.433</code>; the same holds for every unit.</p>
+      <p id="units-algebra"><b>Units multiply and divide as in algebra.</b> Meters times meters are square meters, <code>m²</code>; the square root of square meters is meters; a length divided by a length is a plain number, and so is a duration divided by a duration of the same clock (<code>(now(sim) - began) / 1 s</code> is the seconds since <code>began</code>, to feed <code>sin</code> or <code>smoothstep</code>); nits times candela per nit are candela. So the distance of a point from the y axis is worked out on its lengths as they are, <code>sqrt(p.x * p.x + p.z * p.z)</code>, and comes out in meters, and <code>u / 2.5 cm</code> is a plain number of 2.5 cm cells. A radian is a plain number, so a length times a spin in radians a second is a speed: <code>0.3 m * p.spin</code> is meters a second (<a href="physics.html#reading-a-body">Physics: reading a body</a>). Motion follows the same algebra: <b>a direction times a speed is a velocity</b> (three numbers in meters a second); <b>a velocity times a duration is a length</b>, an offset in meters, that may be added to a place; and <b>a speed times a duration is a length</b>. So <code>wind.at(1800 m) * (now(sim) - start)</code> is an offset in meters, and <code>place + velocity * 2 s</code> is where something moving at <code>velocity</code> has got to in two seconds. Which maths functions keep a unit and which need a plain number is listed with each on <a href="expressions.html#maths">Expressions: maths functions</a>.</p>
+      <p id="units-in-shapes"><b>Plain numbers in shapes.</b> Where a shape tool wants a length, a plain number is read as meters, and this holds for each end of a range and each coordinate of a point, so a point may mix the two: <code>(0.018, base + 4 mm)</code> is a point 18 mm out and 4 mm above <code>base</code>. Adding a plain number to a length is still refused (<code>base + 0.004</code>); write the unit (<code>base + 4 mm</code>). Inside a part given <code>scale: k</code>, "meters" means the part's own units, before the scale; inside a part given <code>unscaled: true</code>, they are true meters again (<a href="frames.html#scaled">Frames: a turn and a scale</a>).</p>
+
+      <p><b>Why.</b> Units serve three readers at once: the checker (a mismatch is caught before the world runs), the authoring tools (a slider labeled in meters), and the encoding (which can choose a precision suited to the quantity).</p>
+
+      <h2 id="ranges">Ranges</h2>
+
+      <p>A range is written with Cone's range operators: <code>a ..= b</code> includes <code>b</code>, <code>a ..&lt; b</code> stops before it (<code>refeach.html</code>, "Number Range Iterator"; <code>refmatch.html</code>, "Range pattern"). In a field's <code>within:</code> option it states the values the field may hold:</p>
+<pre>
+let size: number = 1, within: 0.5 ..= 1;      // a copy may be 0.5 to 1 of the model's size
+var gain: number = 1,
+  within: 1 ..= 1.45;
+let hurts: number, within: 10 m/s ..= 24 m/s;     // a range with units
+</pre>
+      <p><b>Arithmetic on a range</b> works on both its ends: a range times a number scales both ends (<code>-1 * (0.052 ..= 0.062)</code> is the extent from -0.062 to -0.052, as a shape tool reads it), and a range plus or minus a number shifts both (<code>u + (-2 mm ..= 2 mm)</code> is 4 mm centered on <code>u</code>). The number and the range's ends must be in one kind of unit.</p>
+      <p>The same operators make a loop's range (<code>each i in 0 ..&lt; 20</code>, <a href="control-flow.html#each">Control flow</a>) and a range pattern (<code>case 0 ..&lt; 3</code>). What happens when a value written to a field falls outside its range (refused, clamped, or reported) is <a href="#open">open</a>.</p>
+
+      <h2 id="booleans">Booleans</h2>
+      <p>A boolean is <code>true</code> or <code>false</code>, of type <code>bool</code>, as in Cone. Conditions combine with <code>&amp;&amp;</code>, <code>||</code> and <code>!</code>, which stop as soon as the answer is known (<code>refif.html</code>, "Boolean Operators").</p>
+<pre>
+var near: bool = false;
+calc riding: bool = now(sim) - launched &lt; 170 s;      // a bool computed from the clock
+</pre>
+
+      <h2 id="text">Text</h2>
+      <p>Text is written in double quotes, <code>"You have had your question."</code>. ConeScript has one text type, <code>text</code>, where Cone distinguishes an owned <code>String</code> from a borrowed <code>&amp;str</code>; the distinction is about memory, which ConeScript leaves out. Text, formatting and structured dialogue have a page of their own: <a href="text.html">Text and structured text</a>.</p>
+
+      <h2 id="time">Moments, durations and clocks</h2>
+
+      <p><b>What it is.</b> Time is in the language. A <b>moment</b> is a point in time, such as when the balloon was launched. A <b>duration</b> is a length of time, such as 170 seconds. Every duration counts a <b>clock</b>, because a world has more than one kind of time. Simulation time is the default and is not written: <code>0.4 s</code> means 0.4 seconds of it. The other clocks are named when meant: <code>world(15 min)</code>, <code>real(0.2 s)</code>.</p>
+
+      <table>
+        <tr><th>Clock</th><th>Written</th><th>What it counts</th><th>Used for</th></tr>
+        <tr><td>Simulation time</td><td><code>0.4 s</code>; the default, so no clock is named</td><td>the world's tick, which can pause or dilate under load; also called the scene's clock</td><td>nearly everything: motions, effects, a lantern brightening as someone comes near</td></tr>
+        <tr><td>World time</td><td><code>world(15 min)</code></td><td>the world's day and calendar</td><td>things tied to the sky, such as the lamps fading up at dusk</td></tr>
+        <tr><td>Real time</td><td><code>real(0.2 s)</code></td><td>the person's time</td><td>only things about the person rather than the world: interface timing, comfort</td></tr>
+      </table>
+
+      <p><b>What a visitor's machine reads.</b> <code>now(sim)</code> on a visitor's machine is the server's simulation clock as it was last told, stepped forward locally between the times it is told. So a formula of <code>now(sim)</code> and a stored moment gives each machine the same answer to within the little it was last told behind, and a procedural pose is such a formula (<a href="actions.html#what-it-means">Actions</a>).</p>
+
+      <p><b>Why each duration names its clock.</b> A world that changes its day length keeps its evening fades right, because they count world time; and under dilation everything in simulation time slows together, because it all counts the same clock. A duration with no clock would leave which of these happens to chance.</p>
+
+      <h3 id="day-length">The day length: how fast world time runs</h3>
+      <p>World time is driven by simulation time. A world's <b>day length</b>, one of its settings (a <code>let</code> of the world, <a href="fields.html">Fields</a>), says how much simulation time one world day takes, and so how fast the world clock runs against the scene's: pause the simulation and the day stops too. The lanterns' world (<a href="ex-lantern.html">The lanterns</a>) has a day of 24 minutes, which makes its world clock run 60 times as fast as the scene's: an hour of the day is one minute of the scene, and a world minute one scene second. So <code>world(15 min)</code>, its lamps' fade at dusk, lasts 15 seconds of simulation time; a world with a two-hour day would stretch the same fade to 75 seconds, still a quarter of an hour of its evening. A world also says what its day clock reads when simulation time starts: 7:00 in the lanterns' world, its setting <code>startHour</code>.</p>
+<pre>
+let dayLength: duration = 24 min;                       // the world's setting: one day of world time
+let startHour: number = 7, within: 0 ..&lt; 24;        // the world's setting: the day clock's hour at simulation time 0
+</pre>
+
+      <p><b>How you write it.</b></p>
+<pre>
+var launched: moment = never,     // a moment, not yet set
+  lives: server;
+calc riding: bool = now(sim) - launched &lt; 170 s;        // a moment minus a moment is a duration
+// on the material lanternBulb:
+glow: lampLevel * bulbBrightness.at(eveningHour(hour(now(world))));   // the hour, read off world time
+on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), begin: dusk.due)));
+</pre>
+      <ul>
+        <li><code>now(sim)</code>, <code>now(world)</code>: the current moment on a clock. A value defined from <code>now(...)</code> is a value over time with no animator.</li>
+        <li><code>hour(m)</code>: the hour of the day a world-time moment falls in, a <code>number</code> of hours from 0 up to 24 with its fraction: 17.475 is 17:28:30. It is a plain number, not a duration, so it may be compared with <code>17.5</code> and handed to a curve whose points are hours.</li>
+        <li><code>dusk.due</code>: the moment an event was due, which may be in the past. An animator may <code>begin</code> at a past moment, so a machine that reads the event late agrees with one that read it on time, and a clock set forward past dusk finds the lamps already lit.</li>
+        <li><code>launched + ride.length()</code>: a moment plus a duration is a moment.</li>
+        <li><code>start(sim)</code>: the clock's zero, the moment the world began (a ground rhythm counted from it is on from the first moment). <code>pulse</code>, <code>until</code> and the <code>span</code> they make are on <a href="blocks.html#value">Blocks</a>.</li>
+        <li><code>never</code>: a moment that has not happened (the balloon before its first ride). Whether this is a value of its own or an empty <a href="#options">option</a> is <a href="#open">open</a>.</li>
+      </ul>
+
+      <p><b>What it means.</b> Storing a moment and computing from it is how a world keeps time-dependent values cheap to share: a value that is a formula of a start moment costs one stored moment, and any machine can work it out for itself. A loop that adds a little each frame cannot be shared that way. A clock may be paused or run fast; whether it may run backward is <a href="#open">open</a>.</p>
+
+      <h3 id="rates">Rates</h3>
+      <p><b>What it is.</b> A <b>rate</b> is an amount per duration on a clock: how much a value changes, or how much of a gap it closes, in a stated length of time. It is made by <code>rate(amount, per: duration)</code> and has the type <code>rate</code>. Rates are what a chase moves at, what share of its gap a chase settles in a given time, and how fast a motion damps.</p>
+<pre>
+rate(0.02, per: 1 s)                   // 0.02 each simulated second
+rate(nearGain - 1, per: 0.4 s)         // a gain's rise, for a chase's speed
+rate(99%, per: 0.35 s)                 // 99% of the gap in 0.35 s, for a chase's settle
+rate(0.05 m/s, per: 1 s)               // a speed that itself changes by 0.05 m/s each second
+</pre>
+      <p>The amount may carry a unit, and the duration names its clock like any other duration, so a rate counts the clock it is written on. A rate times a duration on the same clock is an amount, and its two parts are fixed when it is made.</p>
+
+      <h2 id="colors">Colors</h2>
+      <p>A color is a value of type <code>color</code>: red, green, blue and opacity. Inside, its numbers are <b>linear</b>: proportional to the light, so that two lights add and a surface's color multiplies the light that falls on it. There are two ways to write one:</p>
+      <table>
+        <tr><th>Written</th><th>Numbers</th><th>Use it for</th></tr>
+        <tr><td><code>srgb(r, g, b)</code></td><td>0 to 255, as a screen or a paint program gives them (the sRGB numbers); turned into linear values</td><td>a surface's color picked by eye: a paint, a wood, the bronze of a lantern, <code>srgb(88, 62, 40)</code></td></tr>
+        <tr><td><code>srgbFraction(r, g, b)</code></td><td>the same sRGB numbers as fractions, 0 to 1 (<code>srgb(204, 133, 66)</code> is about <code>srgbFraction(0.8, 0.52, 0.26)</code>); turned into linear values</td><td>a paint table kept in fractions, as the balloon's is, so a color worked out from one is exact</td></tr>
+        <tr><td><code>color(r, g, b)</code></td><td>linear, 0 to 1 (a light's, a glow's or a tint's may go above 1: the weather tints the sky's fill light by up to 1.06 in blue)</td><td>a light's or a glow's color worked out from physics: the bulb's 2700 K, <code>color(1, 0.397, 0.0953)</code></td></tr>
+      </table>
+      <p>Either may take a fourth number, the opacity, 0 to 1 (1 if left out). The vocabulary names two colors, <code>white</code> and <code>black</code>; any other name (a guard's <code>blue</code>) is a <code>let</code> the world declares, and a world's own <code>white</code> hides the vocabulary's (<a href="parts.html#lookup">Parts: how a name is found</a>).</p>
+<pre>
+let kiltBlue : color = srgb(46, 82, 168);                   // a named color (the west guard's cloth)
+let kilt     : color;                                       // the guard model's
+part westGuard : guard(kilt: kiltBlue, height: 1.82 m);
+let amber = color(1, 0.3, 0.045);                          // linear: the lantern glass's glow
+</pre>
+      <p><code>srgb()</code> keeps the true sRGB curve. The island's creature code reads its sRGB numbers with a plain gamma of 2.2 instead, a small difference that no one can see in a picture.</p>
+      <p><b>Color arithmetic</b> works on the linear numbers, one channel at a time:</p>
+      <ul>
+        <li><code>a + b</code> adds two colors, as two lights falling on one place add; <code>a * b</code> multiplies them channel by channel, as a light's color times a surface's color gives what is seen.</li>
+        <li><code>c * k</code>, a color times a plain number, scales it: <code>roomColor * 0.4</code> is the same hue at 0.4 of the strength. The opacity is kept.</li>
+        <li><code>mix(a, b, t, in: linear | srgb)</code> is the color the fraction <code>t</code> of the way from <code>a</code> to <code>b</code>, worked out on the linear numbers (<code>in: linear</code>, the default) or on the sRGB numbers (<code>in: srgb</code>), as a paint program blends.</li>
+        <li><code>scaled(c, by: k)</code> scales the sRGB numbers of a color by a factor <code>k</code>, as a paint program's brightness does: <code>scaled(c, by: 1.06)</code> is 6% lighter on the sRGB numbers (the leaf ribs). The factor may be above 1; the result is not clamped when it is made, and its components may pass 1. A color is clamped to 0 to 1 only when it is drawn or painted into an image.</li>
+        <li><code>c.r</code>, <code>c.g</code>, <code>c.b</code> and <code>c.opacity</code> read its linear numbers.</li>
+      </ul>
+      <p>Because the arithmetic is linear, darkening a paint to 0.75 of its <i>sRGB</i> numbers (as a paint program's brightness slider does) is not <code>c * 0.75</code>, which is 0.75 of its light. It is <code>mix(black, c, 0.75, in: srgb)</code>, 0.75 of the way from black in sRGB, about 0.53 of its light. A color is an input to light, not an absolute fact: a shirt shows green only under light that contains green.</p>
+
+      <h2 id="positions">Positions and vectors</h2>
+      <p><b>What it is.</b> A position is three lengths, <code>(x, y, z)</code>, stated in the frame of the part's parent, so moving the parent moves everything under it. A vector is the same three numbers used as an offset or a direction. Angles say how a part is turned.</p>
+<pre>
+part westDoor: doorway, at: (-8, 0, 20.5);                   // in the hall's frame
+set(dip, (0, -2 cm, 0));                                     // an offset with units, written to the cap's var dip
+sphere(radius: 4 m), at: (0, 0.2, 0)                        // a point 0.2 m up the post
+</pre>
+      <ul>
+        <li><code>y</code> is up and north is <code>-z</code>. Lengths are meters unless a unit says otherwise.</li>
+        <li>A position is written as a <a href="#tuples">tuple</a> of three numbers; its components are reached as <code>p.x</code>, <code>p.y</code>, <code>p.z</code>.</li>
+        <li><b>A position is always three numbers.</b> There are no two-number spots on the ground: a place on the land is a point like any other, and a question about the ground there reads only its <code>x</code> and <code>z</code>, as <code>land.height(p)</code> does (<a href="terrain.html">Terrain</a>). Two numbers <code>(x, y)</code> are the points of a flat outline (<a href="sculpt.html">Sculpting</a>), never a place in the world.</li>
+        <li>A position is always relative to some frame. Placing, frames and their kinds (placed, around the camera, by direction) are on <a href="frames.html">Frames</a>.</li>
+      </ul>
+      <p id="place-type"><b>The types.</b> Several names are used for three numbers, and for now they are one type under several names, each saying what the value is for (an <code>offset</code>, a place's difference from another, is the fourth):</p>
+      <table>
+        <tr><th>Type</th><th>What it is</th><th>Example</th></tr>
+        <tr><td><code>place</code></td><td>a position in the frame of the part's parent, three lengths; what the <code>at:</code> option takes, and what a field holds that says where something goes</td><td><code>let hangsAt: place = (0, 0, 0)</code>; <code>at: hangsAt + (0, 0.335 m * size, 0)</code></td></tr>
+        <tr><td><code>point</code></td><td>a position inside a shape, in the shape's own frame</td><td><code>bar(from: (-0.046, 0.3, 0.059), ...)</code></td></tr>
+        <tr><td><code>direction</code></td><td>three numbers used for which way, not how far: their length does not matter</td><td>a spot light's <code>aim: (0, -0.5, 1)</code>; <code>up</code></td></tr>
+        <tr><td><code>offset</code></td><td>a place difference: three lengths, how far and which way one place is from another; <code>a - b</code> is the offset from <code>b</code> to <code>a</code>, and a place plus an offset is a place</td><td><code>let link: offset = mouth.worldPlace - pane.worldPlace</code>; <code>(0, -2 cm, 0)</code></td></tr>
+        <tr><td><code>velocity</code></td><td>three numbers, meters a second: which way and how fast something moves; a velocity times a duration is an offset</td><td><code>var velocity: velocity = (0, 0, 0)</code> (the boids' birds)</td></tr>
+      </table>
+      <p>A plain number in a place is meters, as in a shape (<a href="#units-in-shapes">above</a>). Whether the three should become separate types, so that a direction cannot be given where a place is wanted, is <a href="#open">open</a>.</p>
+
+      <h3 id="vector-arithmetic">Arithmetic on places and directions</h3>
+      <p>Three numbers are added, subtracted and scaled as a whole, coordinate by coordinate, and the units follow:</p>
+      <table>
+        <tr><th>Written</th><th>Gives</th><th>Example</th></tr>
+        <tr><td><code>p + v</code>, <code>p - v</code></td><td>a place moved by an offset</td><td><code>hangsAt + (0, 0.335 m * size, 0)</code></td></tr>
+        <tr><td><code>a - b</code></td><td>the offset from place <code>b</code> to place <code>a</code></td><td><code>aim - v.feet</code></td></tr>
+        <tr><td><code>u + v</code>, <code>u - v</code>, <code>-v</code></td><td>offsets added, taken away, reversed</td><td></td></tr>
+        <tr><td><code>d * k</code>, <code>k * d</code>, <code>d / k</code></td><td>each number times (or divided by) <code>k</code>: a direction times a length is an offset in meters</td><td><code>lane * 11 m</code>, 11 m along the lane</td></tr>
+        <tr><td><code>t * d</code></td><td>a direction or offset turned by the rotation <code>t</code> (<a href="#turnings">below</a>)</td><td><code>rotation(-90 deg, about: up) * lane</code>, the lane's right</td></tr>
+        <tr><td><code>dot(a, b)</code></td><td>a number: the sum of the products of the coordinates; 0 when the two are at right angles</td><td></td></tr>
+        <tr><td><code>cross(a, b)</code></td><td>the three numbers at right angles to both, by the right-hand rule: <code>cross(right, up)</code> is <code>front</code></td><td></td></tr>
+        <tr><td><code>normalize(v)</code></td><td>a direction of length 1 the same way as <code>v</code>; refused for (0, 0, 0)</td><td></td></tr>
+        <tr><td><code>length(v)</code>, <code>distance(a, b)</code></td><td>the length of an offset; the length between two places</td><td>both in meters</td></tr>
+      </table>
+      <p>The named directions are <code>up</code>, <code>down</code>, <code>right</code>, <code>left</code>, <code>front</code> (toward the viewer, +z) and <code>back</code> (north, -z) (<a href="shape-tools.html#how-to-read-the-tables">Shape tools: how to read the tables</a>). On the ground, <code>east</code> is the same direction as <code>right</code> (+x), and likewise <code>north</code> is <code>back</code>, <code>south</code> is <code>front</code> and <code>west</code> is <code>left</code>. These functions are listed with the other maths on <a href="expressions.html#maths">Expressions: maths functions</a>.</p>
+<pre>
+let lane  = rotation(90 deg, about: up) * back;             // a quarter turn from north: the lane runs west
+let right = rotation(-90 deg, about: up) * lane;            // the lane's right: north
+let spot  = rack + lane * (row * 0.72 m) + right * (across * 0.72 m);   // a pin's foot on the plan
+</pre>
+
+      <p id="flat-point-arithmetic"><b>Flat points.</b> A flat point is two numbers, such as a corner of an outline: <code>(0.2, 0)</code>. It has the same arithmetic, coordinate by coordinate: <code>p + q</code> and <code>p - q</code> between flat points, <code>-p</code> to reverse one, and <code>p * k</code>, <code>k * p</code> and <code>p / k</code> with a number. A flat point and a point of three numbers do not mix: adding or subtracting one and the other is refused.</p>
+<pre>
+let corner = (0.4, 0);
+corner + (0.2, 0.1)                                         // (0.6, 0.1)
+corner * 2                                                  // (0.8, 0)
+</pre>
+
+      <h3 id="turnings">Rotations and poses</h3>
+      <p>How a thing is turned is a value of type <b><code>rotation</code></b>: a rotation, whatever its axis. A pin lying in the grass is turned some way that is no single angle about <code>up</code>, and that way must be read, kept, eased and set.</p>
+      <ul>
+        <li><b>Made</b> by <code>rotation(angle, about: direction = up)</code>: turned by the angle about an axis through the origin, counterclockwise seen from the axis's tip, as every positive turn is. The axis, <code>about</code>, is <code>up</code> when left out. <code>noRotation</code> is no turn at all.</li>
+        <li><b>Made from a facing</b> by <code>rotation(forward: direction, up: direction)</code>: the rotation that points the thing's own forward (the way it faces when unturned) along <code>forward</code> and leans its top as near to <code>up</code> as it can be. A bird flying along its velocity, banked into a turn, is turned so: <code>rotation(forward: velocity, up: leaning)</code>. <code>forward</code> and <code>up</code> may be any lengths; <code>forward</code> may not be (0, 0, 0), and <code>up</code> may not lie along <code>forward</code>.</li>
+        <li><b>Combined</b> by <code>*</code>: <code>a * b</code> is the rotation <code>b</code> and then <code>a</code>. The same <code>*</code> turns a direction or an offset: <code>t * d</code>.</li>
+        <li><b>Eased</b> by <code>mix(a, b, t)</code>: the rotation the fraction <code>t</code> of the way from <code>a</code> to <code>b</code>, about one axis, at an even rate, and always the shortest way round.</li>
+        <li><b>A part's rotation</b> is readable as <code>p.rotation</code>, in its parent's frame: what its <code>rotation:</code> option says (<a href="frames.html#scaled">Frames: a turn and a scale</a>), or where an animator or physics has turned it since. It may be set (<code>set(p.rotation, t)</code>) while nothing else drives it: no animator writes it and no awake body owns it (<a href="frames.html#who-owns-a-parts-current-place">Frames: who owns a part's current place</a>).</li>
+      </ul>
+      <p>A <b><code>pose</code></b> is a place and a rotation together, a record <code>pose(place: p, rotation: t)</code>, with the fields <code>.place</code> and <code>.rotation</code>. Every placed part has its current pose, <code>p.pose</code>, and its home, <code>p.home</code>, the pose it is brought back to (<a href="frames.html#home">Frames: a part's home</a>). An animator may move a pose as one value, place and rotation eased together (<a href="animators.html#pose">Animators: a pose</a>).</p>
+<pre>
+let lying = p.rotation;                                      // how a pin lies now
+let upright = noRotation;
+mix(lying, upright, 0.5)                                    // half way to standing, the short way round
+</pre>
+
+      <h2 id="curves">Curves</h2>
+      <p><b>What it is.</b> A <b>curve</b> is a value that gives a number for a number by blending between points the author lists: a lamp's brightness at each hour of the evening, a sound's loudness at each distance. It is a table with a rule for what lies between its rows. It is a library value, as a list is, not a world construct.</p>
+      <p><b>How you write it.</b></p>
+<pre>
+curve(points: [(x, y), ...], between: linear | logarithmic | smooth = linear)
+curve([(x, y), ...])                                       // points by position; linear between them
+c.at(x)                                                    // the curve's value at x
+</pre>
+<pre>
+let bulbBrightness: curve = curve(                     // a bulb's radiance at each evening hour
+    points: [(16.975, 3600 nits), (17.475, 2800 nits), (17.725, 1600 nits), (17.975, 800 nits),
+             (18.475, 160 nits),  (18.975, 24 nits),   (19.475, 3 nits),    (19.975, 1.3 nits)],
+    between: logarithmic);
+bulbBrightness.at(18.2)                                    // about 390 nits
+</pre>
+      <ul>
+        <li><b>Points</b> are pairs <code>(x, y)</code>, in rising order of <code>x</code>. The <code>x</code> values may carry a unit, all the same one (heights in meters), or be plain (an hour, a control point's number). The <code>y</code> values may carry a unit, all the same one; <code>c.at(x)</code> gives back a value in that unit, so the curve above gives nits. A table with one value for each control point of a spine is a curve whose <code>x</code> is the control point's number (0 for the first), read between two points by <code>c.at(2.5)</code> (<a href="ex-terrain.html">The land</a>).</li>
+        <li><b>Between two points</b>, <code>linear</code> runs straight from one value to the next; <code>logarithmic</code> runs straight on a log scale, so each equal step of <code>x</code> multiplies the value by the same factor (from 2800 to 1600 nits and on to 800, as light fades); <code>smooth</code> eases in and out of each point (a smoothstep between neighbors, flat at every point). A logarithmic curve's values must all be above 0.</li>
+        <li><b>It holds at the ends:</b> before the first point the value is the first point's, after the last point the last's. The curve above gives 3600 nits at any hour before 16:58 and 1.3 nits at any hour after 19:58.</li>
+        <li>A curve is a value: it may be held in a field, passed to a function, and read inside a <code>calc</code>, which follows the <code>x</code> it is given (<a href="subscriptions.html">Subscriptions</a>).</li>
+      </ul>
+
+      <h2 id="parts">Parts as values</h2>
+      <p>A value may name a part of the world. World logic holds only values and ids, never a reference into an engine's memory, so a part reference is a value like any other: it can be stored in a field, compared, and passed to a function.</p>
+<pre>
+let liar: guard = draw([westGuard, eastGuard], per: run), lives: server;     // which guard lies: one of two parts
+fn honest(g: guard) bool { g != liar }                 // compares part references
+</pre>
+      <p>The type is the model's, <code>guard</code>; the draw chooses which of the two named parts the field holds. A world's state often names its own parts: which door is open, which guard lies, which seat is taken.</p>
+
+      <h2 id="enums">Enums</h2>
+      <p>An enum is a closed set of named cases, written as in Cone (<code>refenum.html</code>). The riddle's four questions are one:</p>
+<pre>
+enum question {
+  middle, fellow, truth, mine
+}
+
+fn words(q: question) text {                           // the words a visitor reads
+  match q {
+    case middle { "Which door leads to the middle?" }
+    case fellow { "Which door would your fellow name?" }
+    case truth  { "Do you always tell the truth?" }
+    case mine   { "Does the door beside you lead there?" }
+  }
+}
+</pre>
+      <p>Because the set is closed, a <code>match</code> over it must name every case or end in <code>else</code>, and the checker says which is missing (<a href="control-flow.html#match">Control flow</a>). A case may also carry values of its own, as Cone's variants do; the forms are Cone's: a bare name, a name with a type in parentheses, or a struct.</p>
+
+      <h2 id="options">Options</h2>
+      <p>An option is a value that may be absent. Its type is written <code>?T</code>; its values are <code>Some(v)</code> and <code>None</code>, as in Cone (<code>refoption.html</code>). It is unwrapped by a pattern before use:</p>
+<pre>
+var laying: Table[body, ?handle] = None;            // a thread being laid, or none (riddle)
+if let Some(h) = laying[v] {
+  stop(h);
+}
+</pre>
+      <p><b>A value written to an option wraps itself.</b> Giving a <code>T</code> where a <code>?T</code> is wanted makes it <code>Some(value)</code>, so <code>set(p.glide, start(...))</code> stands for a field <code>glide: ?handle</code>; writing <code>Some(...)</code> round the handle is allowed but not needed. Going the other way always needs a pattern, as above.</p>
+      <p>The absent value is <code>None</code>; the absent moment <code>never</code> is a <code>None</code> of an option too, unless <code>never</code> proves worth keeping as a moment of its own.</p>
+
+      <h2 id="records">Records</h2>
+      <p>A record is a group of named values with no parts and no handlers: a Cone <code>struct</code>, of which values are made and copied. A world's weather is one: a set of numbers that blend in a straight line between two states.</p>
+<pre>
+struct weatherState {                          // fifteen numbers, each typed (Sky and weather)
+  cloudLow:   fraction;                        // how much of the sky the low layer covers
+  cloudHigh:  fraction;
+  density:    fraction = 1;                    // how opaque the clouds are
+  cloudLight: fraction = 1;                    // how much light the clouds are lit with
+  skyGray:    fraction = 0;                    // how far the blue sky is drained to gray
+  skyDim:     fraction = 1;                    // how bright the sky is left
+  sun:        fraction = 1;                    // how much direct light gets through
+  fog:        number = 0;                      // thickness for each meter of sight
+  ambient:    number = 1;                      // the scale of the sky's fill light
+  tint:       color = color(1, 1, 1);        // its tint: a channel may exceed 1
+  ev:         number = 0;                      // stops the exposure is opened by
+  rain:       fraction = 0;
+  snow:       fraction = 0;
+}
+
+let fair: weatherState = weatherState(cloudLow: 0.42, cloudHigh: 0.5);     // the rest as defaulted
+var weather: weatherState = fair;
+</pre>
+      <p>A record differs from a part: it has no path, no frame and no place in the tree, and it is copied whenever it is passed. A record is made by its name and named values.</p>
+      <p id="record-defaults"><b>Defaults.</b> A record's field may be given a default after its type, <code>name: type = value;</code>, as in Cone; a field with a default may be left out when the record is made, and one without must be given; required fields come first in the declaration, and a field with a default is given by name (<a href="expressions.html#first-argument">Expressions: the argument rule</a>). A default is a constant: a literal, a <code>let</code>, or an expression of them.</p>
+<pre>
+struct pulseRhythm {
+  from:  moment;                               // no default: must be given
+  every: duration = 4 s;                       // a default
+  for:   duration = 3 s;
+}
+let ground = pulseRhythm(from: landed);        // every 4 s, 3 s on
+let climb  = pulseRhythm(from: launched, every: 5 s, for: 3.2 s);
+</pre>
+      <p>Measurements a model's shapes share are not a record: they are <code>common</code> lets of the model, which its shapes read by name (<a href="construction.html#shape-is-a-function">Construction: a shape is a function</a>).</p>
+
+      <h2 id="lists">Lists and arrays</h2>
+      <p>A list holds any number of values of one type, written in square brackets, and grows and shrinks; an array has a fixed size. Both are as in Cone (<code>refarray.html</code>; <code>List[T]</code> in <code>reftypecoll.html</code>), without the memory detail. Elements are read with <code>xs[i]</code>, counted from 0, and walked with <code>each</code>. A list's length is <code>xs.count</code>, a <code>count</code>; <code>min(xs)</code> and <code>max(xs)</code> give its least and greatest element (<a href="expressions.html#maths">Expressions: maths functions</a>). A list named by <code>let</code> or <code>var</code> takes its type from its items, so <code>let x = [];</code> is refused: an empty list needs a first item to say what it holds. <code>[]</code> written where a parameter wants a list takes the parameter's type.</p>
+<pre>
+let presets = [clear, fair, cloudy, overcast, rain, snow];   // the six weathers
+presets.count                                                // 6: a list's length
+keys(dip, [key(0 s, (0, -2 cm, 0)), key(0.25 s, (0, 0, 0))])
+</pre>
+      <p>Cone's append operator, <code>xs &lt;- v</code>, adds to a list, and <code>List[T]() &lt;- a, each xs, b</code> builds a new one from single values and whole lists: <code>List[prop]() &lt;- ball, each copiesOf(ninepin)</code> is the ball and every pin (<a href="models.html#finding-every-copy">Models: finding every copy</a>). <code>List[T]() &lt;- each x in src yield f(x)</code> builds one from a loop (<code>refeach.html</code>, "Building a collection"). A growing list held in a field is state like any other: the paint splats on a wall are a list of children of the wall.</p>
+
+      <h2 id="tuples">Tuples</h2>
+      <p>A tuple holds a few values in order, unnamed, as in Cone (<code>reftuple.html</code>): <code>(x, y)</code>, and element <code>t.0</code>, <code>t.1</code>. Positions are tuples of three lengths. A function may return a tuple, and parallel assignment unpacks one: <code>lo, hi = rangeOf(xs);</code>.</p>
+
+      <h2 id="tables">Tables keyed by body</h2>
+
+      <p><b>What it is.</b> Some values exist once for each body in the world: whether this body has had its question, where its thread runs. A <b>table keyed by body</b> is a field holding one value per body, read and written by indexing with the body. A <b>body</b> here is a part in the world that a visitor drives or a behavior runs (a guard, a villager). It is not a player: content never names a player.</p>
+
+      <p><b>How you write it.</b> <code>Table[key type, value type]</code>; a compound key is a tuple, <code>Table[(body, faction), number]</code>:</p>
+<pre>
+part labyrinth {
+  var asked : Table[body, bool]   = false,     // one question per visitor
+    lives: both;
+  var thread: Table[body, trail]  = empty,     // Ariadne's line, per body
+    lives: both;
+  on(left(underground, by: v), set(asked[v], false));     // a row lasts while its body is below
+}
+</pre>
+      <p>Every body starts at the default. <code>asked[v]</code> reads the row for body <code>v</code>; <code>set(asked[v], true)</code> writes it.</p>
+
+      <p><b>What it means.</b></p>
+      <ul>
+        <li><b>A lifetime.</b> A row needs a lifetime, or the rows of every visitor who ever came would pile up. Lifetimes are stated by relation to the world (while the body is in this region, until that event), not as a time. The riddle's two tables end differently: <code>asked</code> when the body leaves the labyrinth by any way, <code>thread</code> only when it crosses the exit gate.</li>
+        <li><b>Where it lives.</b> Like any field it lives <code>client</code>, <code>server</code> or <code>both</code> (its <code>lives:</code> option). <code>asked</code> lives on both because every visitor can see a guard refuse a second question (<a href="distribution.html">Distribution</a>).</li>
+        <li><b>Who.</b> A body is an id for a part, which content may compare, use as a key and measure distance to, never a person.</li>
+      </ul>
+
+      <h2 id="results">Results</h2>
+      <p>Cone has <code>Result[T, E]</code>, with <code>Ok</code> and <code>Error</code>, and <code>throw</code> as a way to return an error (<code>refresult.html</code>). Whether ConeScript keeps results and <code>throw</code> is <a href="#open">open</a>: <code>throw</code> also names an action in the world (hurling an object), so the word cannot mean both.</p>
+
+      <h2 id="how-values-connect">How values connect</h2>
+      <ul>
+        <li>Fields hold values on parts, with units, ranges, defaults and a home: <a href="fields.html">Fields</a>.</li>
+        <li>Values computed from others: <a href="expressions.html">Expressions</a>, <a href="blocks.html">Blocks</a>, <a href="subscriptions.html">Subscriptions</a>.</li>
+        <li>Values moving over time: <a href="animators.html">Animators</a>. An animator is itself a value, built and then started.</li>
+        <li>Where a value lives and what crosses the network: <a href="distribution.html">Distribution</a>.</li>
+        <li>Seeds, and values drawn afresh each run (<code>draw(run)</code>): <a href="models.html">Models</a>, <a href="generators.html">Generators</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Out of range.</b> What happens when a value written to a field falls outside its stated range.</li>
+        <li><b>Moments and their clock.</b> Whether a moment carries the clock it was read on, so that <code>now(world) - launched</code> is refused when <code>launched</code> is a simulation moment; and whether <code>never</code> is a moment or an empty option.</li>
+        <li><b>Which clock</b> a value stepped by each visitor's machine counts: the sound's shelter chase is about the person's hearing, which argues for real time.</li>
+        <li><b>Steps as time.</b> "Four steps" of the simulation had to become <code>0.067 s</code>.</li>
+        <li><b>A clock running backward:</b> what an animator that has ended does when the clock runs back past its end.</li>
+        <li><b>Place, point, direction:</b> one type under three names (<a href="#place-type">place type</a>), or three types the checker tells apart; and the type of a region.</li>
+        <li><b>Colors in other spaces:</b> <code>srgb</code> (0 to 255), <code>srgbFraction</code> (0 to 1) and linear <code>color</code> are described (<a href="#colors">Colors</a>); whether a temperature (2700 K) or a wider gamut need spellings of their own.</li>
+        <li><b>What a body handle is.</b> A visitor's body is not in the content's tree. The notation needs a reference to "a body in the world" that can be stored, compared, used as a key and measured, and must say what happens to rows when that body goes away (a visitor who disconnects); and how to say "a body a person drives" without saying which person.</li>
+        <li><b>Lifetimes of keyed values:</b> whether a keyed field can declare its lifetime ("while below", "until the exit") instead of a handler clearing it.</li>
+        <li><b>Keys other than bodies:</b> whether tables may be keyed by other things (a part, a camera).</li>
+        <li><b>Results and <code>throw</code>:</b> whether world logic needs them, and the clash with the <code>throw</code> action.</li>
+        <li><b>An enum case used as a number.</b> An index such as <code>lantern[2 * p + side]</code>, with <code>side</code> one of <code>[left, right]</code>, multiplies a case. Either cases have an order an index may use, or the index is built from the case itself (a pair of the number and the case); the example pairs each side with a number instead (<a href="ex-lantern.html">The lanterns</a>).</li>
+      </ul>
+
+      <p><a href="intro.html">&larr; What ConeScript is</a> | <a href="index.html">Contents</a> | <a href="expressions.html">Expressions and operators &rarr;</a></p>
+    </div>
+  </body>
+</html>

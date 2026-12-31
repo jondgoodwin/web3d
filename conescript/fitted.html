@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Fitted and Grown - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Fitted and Grown</div>
+    </div>
+    <div class="text">
+      <p>Some recipes mean nothing alone. A shirt pattern is a few numbers that only become a shirt when fitted to a particular body; a hairstyle is instructions for growing hair on a particular head. A part built on another part's <b>product</b> (its mesh, its skeleton, its named regions) is <b>fitted to</b> or <b>grown on</b> it. This page covers that relation, the related run-time attachments (riding a bone, bending with a skeleton), and the packages that do the work. The person as a whole (body, face, eyes) is the clearest case; it is shown here from the point of view of what builds on what.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Skeleton</dt><dd>A tree of named bones, each a frame relative to its parent bone. Posing it means turning its bones.</dd>
+        <dt>Skinning</dt><dd>Bending a mesh by a skeleton: each point is tied to up to four bones with weights adding to one, and moves by the weighted mix of their movements.</dd>
+        <dt>Morph target</dt><dd>A second version of a mesh's points (the face smiling); the renderer moves the points part of the way toward it by a weight, before skinning.</dd>
+        <dt>Shell</dt><dd>A garment made from the body's own surface, pushed out along its normals and cut at its hems; no simulation.</dd>
+        <dt>Drape</dt><dd>A garment sewn from flat panels and settled onto the body by a cloth simulation.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+<pre>
+model person {                                         // a model the humanbody package provides; every value is a let, so none changes while the world runs
+  let sex     : Sex = male;                         // an enum: male, female
+  let build   : humanbody.build = average;          // the 19 survey measures, then muscle, belly, bust and age (below)
+  let face    : humanbody.face = usual;             // seven numbers, 0 to 1, 0.5 the sex's usual (below)
+  let look    : humanbody.look;                     // skin, lips, brows, iris, how much the crop darkens the scalp
+  let outfit  : humanbody.outfit = shirtAndTrousers;   // shirtAndTrousers, tunicAndTrousers, dress or shirtAndSkirt
+  let cloth   : (color, color);                   // the outfit's two cloth colors (below)
+  let boots   : color;                             // the boots' leather
+  let cape    : bool = false;                       // a draped cape over the other garments
+  let style   : hair.style = crop;                  // illustration
+  let seed    : seed;                               // illustration
+  part body: {
+                var made = humanbody.body(sex, build, face);
+                humanbody.faceRig(made, asymmetry: random(seed, 1));   // asymmetry: illustration
+                made                                // the ears, teeth, tongue and mouth come with the face; content names none
+              },
+    material: humanbody.skin(look) {
+    skinnedTo(self, body);
+    part leftEye  : humanbody.eyes(look.iris),
+      material: materials.eyeGloss,
+      at: body.bone(leftEye);
+    part rightEye : humanbody.eyes(look.iris),
+      material: materials.eyeGloss,
+      at: body.bone(rightEye);
+    part shirt    : humanbody.top(outfit, color: cloth.0) {
+      fittedTo(self, body);
+      under(self, trousers);
+      skinnedTo(self, body);
+    }
+    part trousers: humanbody.bottom(outfit, color: cloth.1) {
+      fittedTo(self, body);
+      skinnedTo(self, body);
+    }
+    part hair     : hair.grow(style), at: body.bone(head) {                         // illustration
+      grownOn(self, body.head);
+    }
+    part whiskers: hair.grow(beard) {                                               // illustration
+      grownOn(self, body.face);
+    }
+  }
+}
+
+part lawn {
+  part follower: person(build: (height: 1.864 m, muscle: 0.45, belly: 0.1),
+                        face: (brow: 0.4, nose: 0.7, noseWidth: 0.4, lips: 0.4, jaw: 0.45),
+                        look: (skin: srgb(236, 196, 176), iris: srgb(80, 120, 160), crop: 0.5),
+                        cloth: (srgb(70, 92, 120), srgb(78, 70, 60)), boots: srgb(70, 48, 34)),
+                 at: (-25, land.height(-25, 342), 342);
+}
+</pre>
+      <p><code>humanbody.body</code>, <code>faceRig</code>, <code>eyes</code>, <code>top</code>, <code>bottom</code>, <code>skin</code> and the record types are ConeScript spellings of the package's tools (<code>personBody</code>, <code>buildFace</code>, <code>dressPerson</code>, <code>paintSkin</code>, below); <code>hair.grow</code> is an illustration, since no package by that name exists. The relations are calls in the part's body naming the part, and other parts they relate to (<code>fittedTo(self, body)</code>, <code>grownOn(self, body.head)</code>, <code>under(self, trousers)</code>, <code>skinnedTo(self, body)</code>), as other things a part is are written (<code>solid(self, ...)</code>, <code>seat(...)</code>; a zone is declared as <code>zone name: shape</code>); riding a bone is the part's <code>at:</code> option (<code>at: body.bone(...)</code>). Two eyes are two parts, each at its own bone. The body is a two-step <a href="construction.html">pipeline</a> written as a block: <code>faceRig</code> stands for the package's <code>buildFace</code>, a plain function, not a method, that adds the face's bones to the body it is given and returns the face's own table, so the body is a <code>var</code> and the block's value is the body.</p>
+
+      <h3 id="relations">The relations</h3>
+      <table>
+        <tr><th>Relation</th><th>Meaning</th><th>When it acts</th></tr>
+        <tr><td><code>fittedTo(self, X)</code></td><td>this part's recipe is made from X's whole surface: the garment is the body's own surface over a region, pushed out</td><td>build</td></tr>
+        <tr><td><code>grownOn(self, X.region)</code></td><td>this part's recipe is built on a named region of X's product (a scalp and its hairline landmarks); a hairstyle has no shape of its own</td><td>build</td></tr>
+        <tr><td><code>under(self, Y)</code></td><td>an order between two parts fitted to the same body: the inner one is made first and the outer one over it, and the inner one is trimmed where the outer covers it</td><td>build</td></tr>
+        <tr><td><code>at: X.bone(name)</code></td><td>this part rides one bone rigidly; its frame is that bone's in the current pose</td><td>run time, every frame</td></tr>
+        <tr><td><code>skinnedTo(self, X)</code></td><td>this part bends with all of X's bones, as X's own skin does (a sleeve at the elbow)</td><td>run time, every frame</td></tr>
+        <tr><td>(on a surface)</td><td>following a surface's morphs (whiskers on the face's skin, moving with a smile); no word yet</td><td>run time</td></tr>
+      </table>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="derivation-between-products">Derivation between products</h3>
+      <p>The first three relations are derivation at build time: one part's product is an input of another's construction. They fix an order of building and say what to rebuild when a value they read changes. A person's chain, read top to bottom:</p>
+<pre>
+measures, face, sex, look     -> body: mesh, skeleton, weights, skin texture
+body's head and its landmarks -> morph targets, jaw and eye bones (the face)
+body's surface                -> underwear, shirt, then trousers over it, boots, a cape if any
+shirt and trousers            -> which body triangles are drawn
+skeleton                      -> where eyes and pieces sit, every frame
+head's scalp and landmarks    -> hair
+face's skin points            -> whiskers
+</pre>
+      <ul>
+        <li><b>A new outfit</b> rebuilds only the clothes and which triangles of the body are drawn; <b>a new build</b> rebuilds the body and everything below it.</li>
+        <li><b>A partly loaded world</b> can draw a body before its clothes arrive, never the other way round.</li>
+        <li><b>Derivation runs back:</b> the clothes are made from the body, and then change the body's own product, since triangles wholly under opaque cloth are left out of its drawing. The chain has no loop only because "which triangles are drawn" is a separate product from "the body's surface".</li>
+        <li><b>Because it is derivation, not data,</b> the stored person files are a cache, never content.</li>
+      </ul>
+
+      <h3 id="attachment-at-run-time">Attachment at run time</h3>
+      <p>The last two relations are attachment: place, every frame, from the skeleton's pose. The tree of parts carries ownership (remove the body and its clothes go with it) but not place: no piece of a person takes its position from its frame. Rigid on one bone and bending with many are one mechanism with different weights: a part "at a bone" is a skinned mesh whose every point belongs wholly to that bone, sent the same bone movements as the body. One part may be skinned to several bones (a guard's helmet and spear point in one bronze part), which no single frame could do; two places are two parts, as the two eyes are.</p>
+      <p><b>One part over several bones: <code>onBone</code>.</b> A shape tool, <code>onBone(s, bone)</code> (<a href="shape-tools.html#placing-a-shape">Shape tools: placing a shape</a>), ties a shape wholly to one bone. Used inside <code>join([...])</code>, the pieces tied to different bones make <b>one skinned mesh</b>, so one part in one material. A piece's points are written in the body's <b>rest-pose coordinates</b>: where the point is when the body stands in its rest pose, in the body's own frame, so a piece for the head is drawn where the head is at rest and then goes where the head bone goes. The guards' bronze is one such part:</p>
+<pre>
+part bronze: join([
+    onBone(helmet(height), body.bone(head)),                     // the helmet: wholly the head's
+    onBone(belt(height), body.bone(pelvis)),                     // the belt: wholly the pelvis's
+    onBone(spearPoint(body.bone(rightHand).rest), body.bone(rightHand))   // a leaf at the spear's tip, where the hand rests
+  ]), material: materials.bronze {
+  skinnedTo(self, body);
+}
+</pre>
+
+      <p><b>Smooth joints: <code>skinChain</code>.</b> <code>onBone</code> ties a shape wholly to one bone, which creases a knee or an elbow. A limb or a trunk that bends smoothly is one shape skinned along a chain of bones: <code>skinChain(shape, bones:, joints:, blend:)</code> (<a href="shape-tools.html#placing-a-shape">Shape tools: placing a shape</a>), the weights passing from one bone to the next across the zone of each joint. The shoulder is helped by a lean to the clavicle: the points of the upper chest near the shoulder take part of their weight on the collar bone.</p>
+
+      <h3 id="named-regions-and-bones-of-a">Named regions and bones of a product</h3>
+      <p><code>body.head</code>, <code>body.face</code> and <code>body.bone(leftEye)</code> are not parts. They are things the body's product can answer questions about, as the walkway answers "how far is this point from you". Derivation needs something smaller than a part and larger than a number to point at; a product's type must say which named regions, landmarks and bones it offers. Bone names (head, leftEye, pelvis) belong to the skeleton the body package makes: a creature built from named chains would have other names. <code>body.bone(name).rest</code> is the bone's <b>rest-pose place in the body's coordinates</b>: where the bone sits when the body stands at rest, a place a shape written for that bone can be measured from (the spear's tip is a height above the hand's <code>rest</code>).</p>
+
+      <h3 id="persons-fields">The person's fields</h3>
+      <ul>
+        <li><b>A record field with presets and partial overrides:</b> <code>build: (muscle: 0.45, belly: 0.1)</code> sets two fields of the package's record and leaves the rest at the preset's.</li>
+        <li><b>A range that depends on another field:</b> a sensible stature depends on sex, so it cannot be two plain numbers.</li>
+        <li><b>A field that decides which parts exist:</b> a dress is one garment, shirt and trousers two; the outfit selects parts, which a fixed list of part lines cannot say without a condition.</li>
+        <li><b>A unit "0 to 1, 0.5 the usual":</b> the face's seven numbers.</li>
+      </ul>
+
+      <h3 id="the-person-in-full">The person in full</h3>
+      <p><code>person</code> is a model the <code>humanbody</code> package provides, as <code>cast()</code> provides seven people: a world uses it, as <code>people.tallSlimMan</code> does, and does not declare it. Its fields are these (the code spells its colors with an American <code>color</code>; colors here are <code>srgb</code> numbers 0 to 255).</p>
+      <p><b><code>build</code>: the measures.</b> A field of the build holds the <i>relaxed</i> measure in meters, and the package derives the rest: the jaw's breadth (0.84 of the cheek's) and the heights of the landmarks (the crotch, buttocks, hip bone, navel, nipples, armpit, shoulder point and the neck's base, as shares of the height, each per sex) are worked out from the measures and the sex, and are not fields. The survey measures the upper arm and the forearm flexed; the package keeps 0.92 of the flexed upper arm and 0.96 of the flexed forearm as the relaxed ones. The 19 survey measures, with the average man's:</p>
+      <table>
+        <tr><th>Field</th><th>Measures</th><th>Average man</th></tr>
+        <tr><td><code>height</code></td><td>stature</td><td>1.754 m</td></tr>
+        <tr><td><code>biacromial</code>, <code>bideltoid</code></td><td>breadth across the shoulder points; across the shoulder muscles</td><td>0.418 m; 0.512 m</td></tr>
+        <tr><td><code>chestBreadth</code>, <code>chestDepth</code></td><td>at the nipples (for a woman, the bust)</td><td>0.291 m; 0.252 m</td></tr>
+        <tr><td><code>waistBreadth</code>, <code>waistDepth</code></td><td>at the navel</td><td>0.329 m; 0.241 m</td></tr>
+        <tr><td><code>hipBreadth</code>, <code>buttockDepth</code></td><td>the hips; the buttocks</td><td>0.343 m; 0.246 m</td></tr>
+        <tr><td><code>neckGirth</code></td><td>round the neck</td><td>0.395 m</td></tr>
+        <tr><td><code>thighGirth</code>, <code>calfGirth</code></td><td>at the fold of the buttock; the calf</td><td>0.630 m; 0.390 m</td></tr>
+        <tr><td><code>armGirth</code>, <code>forearmGirth</code>, <code>wristGirth</code></td><td>the upper arm; the forearm; the wrist</td><td>0.356 m flexed (0.328 kept); 0.310 m flexed (0.298 kept); 0.176 m</td></tr>
+        <tr><td><code>headLength</code>, <code>headBreadth</code></td><td>the head</td><td>0.200 m; 0.153 m</td></tr>
+        <tr><td><code>faceLength</code>, <code>cheekBreadth</code></td><td>nose bridge to chin; across the cheekbones</td><td>0.120 m; 0.142 m</td></tr>
+      </table>
+      <p>Four numbers follow, which belong to <code>build</code> too: <code>bust</code> (0 none to 1 full; 0 for the average man, 0.6 for the average woman), <code>muscle</code> (0 soft, 0.5 ordinary, 1 an athlete; 0.5 and 0.4), <code>belly</code> (0 flat to 1 round; 0.35 and 0.3) and <code>age</code> in years (30 and 28). The average woman's measures are in the package; <code>build: (height: 1.864 m, muscle: 0.45)</code> sets two and leaves the rest at the preset's.</p>
+      <p><b><code>face</code>: seven numbers,</b> each 0 to 1, 0.5 the sex's usual: <code>brow</code>, <code>nose</code>, <code>noseWidth</code>, <code>lips</code>, <code>chin</code>, <code>cheekbones</code>, <code>jaw</code>. The face comes with its ears, its eyeballs, its teeth (six above, six below), its tongue and the dark of its mouth, with a jaw bone and two eye bones and 50 morph targets: <code>humanbody.faceRig</code> adds them all, and content names none of them (the eyes in the example are the exception that shows two places are two parts).</p>
+      <p><b>Outfits and the garments of each.</b> <code>outfit</code> is one of four, each a set of garments laid in layers (the table of layers is under the package, below). <code>cloth</code> is two colors, (<code>cloth.0</code>, <code>cloth.1</code>), and each outfit uses them as follows; <code>boots</code> is the boots' leather in all; the briefs (and, for a woman, a band) are always worn under, cream (222, 216, 204):</p>
+      <table>
+        <tr><th>Outfit</th><th>Garments</th><th>Where each cloth color goes</th></tr>
+        <tr><td><code>shirtAndTrousers</code></td><td>briefs, shirt, trousers, boots</td><td>shirt <code>cloth.0</code>, trousers <code>cloth.1</code></td></tr>
+        <tr><td><code>tunicAndTrousers</code></td><td>briefs, shirt, trousers, <code>waistcoat</code>, <code>belt</code>, boots</td><td>the shirt is a fixed cream (222, 214, 196) under the waistcoat; waistcoat (silk) <code>cloth.0</code>; trousers <code>cloth.1</code>; the belt a fixed dark leather (40, 28, 22)</td></tr>
+        <tr><td><code>dress</code></td><td>briefs, a bodice with no sleeves, a skirt to below the knee, boots</td><td>bodice <code>cloth.0</code>, skirt <code>cloth.1</code> (the same color for the cast's dress)</td></tr>
+        <tr><td><code>shirtAndSkirt</code></td><td>briefs, blouse, a skirt to the knee, boots</td><td>blouse <code>cloth.0</code>, skirt <code>cloth.1</code></td></tr>
+      </table>
+      <p>The skirt is a lofted tube, not a shell, and the boots end at 0.27 of the height under trousers and at 0.12 of it under a skirt.</p>
+      <p><b>The cape</b> (<code>cape: true</code>; the island's main avatar only) is cloth cut to a pattern, settled once when the person is made and kept still afterwards:</p>
+<pre>
+let capePattern: text = "
+  garment cape layer 3
+  fabric density 0.62 stretch 2e-6 shear 2e-5 bend 6 thick 0.006 damping 0.75 air 1.0
+  sees only pelvis spine chest neck head clavicle_l clavicle_r upper_arm_l upper_arm_r thigh_l thigh_r shin_l shin_r
+  panel cape grid 28 24 axis neck pelvis shift -0.02 face back arc 200 gap 0.024 flare 0.04 minr 0.08 reach 0.70
+  top arc 0 0 0.26 160 20 32
+  bottom line -0.72 1.10 0.72 1.10 32
+  left line -0.24432 0.08893 -0.72 1.10 28
+  right line 0.24432 0.08893 0.72 1.10 28
+  loose 0 0  0.04 0  0.12 0.9  0.3 1  1 1
+  panel collar grid 20 3 axis neck pelvis shift -0.085 face back arc 200 gap 0.012 flare 0 minr 0.05 reach 0.02
+  top line -0.19 0 0.19 0 20
+  bottom line -0.21 0.075 0.21 0.075 20
+  left line -0.19 0 -0.21 0.075 3
+  right line 0.19 0 0.21 0.075 3
+  loose 0 0  1 0";
+let cape = garmentdrape.drapeOnce(pattern: capePattern, steps: 150, wind: (0.3, 0, 0.2), folds: 0.022 m);
+</pre>
+      <p>The pattern is a text of several lines, as Cone writes one (a string that runs on over lines): the first word of a line is the command, <code>#</code> ends a line, indentation means nothing. <code>drapeOnce(pattern:, steps:, wind:, folds:)</code> sews the panels round the body, ripples them (seven waves, 0.12), lets the cloth settle for <code>steps</code> steps of 1/60 s under a steady <code>wind</code>, then adds <code>folds</code>, a ripple of that depth running down the cloth, and returns the settled garment. It runs at build and the cape is then still. The cape is skinned to the chest, spine and pelvis by height. The pattern names its layer, 3, and the person's outfit sets the layer it is worn at, over the boots: 6 in the table below.</p>
+
+      <h2 id="packages">The packages</h2>
+
+      <h3 id="humanbody-bodies-faces-clothes-poses">humanbody: bodies, faces, clothes, poses</h3>
+      <p>People of game quality, as data: ANSUR II survey measures, a look and an outfit, built as a base mesh per sex with blends, skinned to a humanoid skeleton, dressed in shells, given a face of facial-movement units, painted, and posed.</p>
+      <table>
+        <tr><th>Tool</th><th>What it makes</th></tr>
+        <tr><td><code>buildBlendSet(sex, levels)</code>, <code>personBody(set, measures)</code></td><td>the body: mesh, skeleton, skin weights. The skeleton is <code>bonepose.humanoid(height)</code> with the hips placed by the person's own hip breadth: 19 bones, which become 22 when the face adds a jaw and two eye bones. The gait drives the 19 (<a href="behaviors.html#walkgait-the-walk">Package behaviors</a>)</td></tr>
+        <tr><td><code>buildFace(body)</code>, <code>morphTargetsOf(face, vertexCount)</code></td><td>the face built on the body's head: 50 morph targets, a jaw and two eye bones, the eyeballs, teeth, tongue and mouth</td></tr>
+        <tr><td><code>paintSkin(body, look, size)</code>, <code>paintEye(iris)</code></td><td>the skin texture (with the close crop painted over the scalp to a hairline read from the head's shape) and the iris</td></tr>
+        <tr><td><code>dressPerson(body, person, underwearOnly, threads)</code></td><td>the wardrobe: each garment a skinned mesh in its cloth</td></tr>
+        <tr><td><code>Seat</code>, <code>standPose</code>, <code>sitPose</code>, <code>hailPose</code></td><td>a seat's contract and the body's poses (walking is <code>walkgait</code>'s)</td></tr>
+        <tr><td><code>cast()</code></td><td>the fixed cast of seven people</td></tr>
+      </table>
+      <p>How clothes are fitted: a garment's region is chosen by which bones' weight picks the body's points; it is pushed out by an ease plus the thickness of what lies beneath, smoothed, and cut at its hems by planes across the body. The layers, inside out:</p>
+      <table>
+        <tr><th>Layer</th><th>Piece</th><th>Ease</th><th>Thickness</th></tr>
+        <tr><td>0</td><td>briefs</td><td>1.5 mm</td><td>1.5 mm</td></tr>
+        <tr><td>1</td><td>shirt (cuffs at 0.93 of elbow to wrist)</td><td>4 mm</td><td>3 mm</td></tr>
+        <tr><td>2</td><td>trousers</td><td>6 mm</td><td>4 mm</td></tr>
+        <tr><td>3</td><td>waistcoat</td><td>7 mm</td><td>4 mm</td></tr>
+        <tr><td>4</td><td>belt</td><td>10 mm</td><td>4 mm</td></tr>
+        <tr><td>5</td><td>boots</td><td>4 mm</td><td>5 mm</td></tr>
+        <tr><td>6</td><td>cape (a draped pattern, which names its own layer 3; worn here)</td><td></td><td></td></tr>
+      </table>
+      <p>The shirt is tucked into the trousers; a skirt is a lofted tube hanging from the waist, skinned to the pelvis at the top and more and more to each thigh below, so it swings with the stride. Not done: articulated hands, hair (only a cropped scalp painting), normal maps, corrective shapes at the joints.</p>
+
+      <h3 id="garmentdrape-clothing-for-any-body">garmentdrape: clothing for any body</h3>
+      <p>Clothing for any body, defined as data. A garment is either a shell (above) or a <b>sewing pattern</b>: flat panels with edges and seams, placed round the body and draped by a cloth simulation, their rest lengths the flat lengths. The body is a <code>BodyRig</code> with a simple collision shape per bone; a pattern's particles may be tight (skinned), free (simulated) or in between; an outer layer collides with what lies beneath grown by its thickness. Tools: <code>buildShell(spec, rig, beneath)</code>, <code>ShellSpec</code> with layer, bones, cuts, ease, thickness, smoothing; <code>Pattern</code>, <code>newPanel</code>, <code>stitch</code>, and a text form read by <code>parsePattern</code>; <code>drape(pattern, rig, inflate, below, threads)</code>; <code>dress(rig, shells, patterns, threads)</code> puts them on in layer order. Not handled: tearing between two loose layers; parts of one layer colliding with each other. A cape that is settled once at build and then kept still is <code>drapeOnce(pattern:, steps:, wind:, folds:)</code> (<a href="#the-person-in-full">The person in full</a>): <code>drape</code> run for <code>steps</code> steps, with its folds laid on after.</p>
+
+      <h3 id="strandflow-strands-including-hair">strandflow: strands, including hair</h3>
+      <p>Strands in a flow: a lock of hair, a mane, a tail, a tassel, an anemone's tentacle, kelp; hair is one use of this. Roots are placed by <code>rootsOnMesh(group, mesh, count, density, comb, combAmount, seed)</code>, scattered over any mesh's triangles and accepted by a density function (a hairline, a parting: an <a href="open-functions.html">open function</a>), or on a disc, or along a path; strands are simulated in air or water and drawn as cards or tubes. Style presets: <code>hair</code>, <code>mane</code>, <code>tail</code>, <code>anemone</code>, <code>kelp</code>, <code>tassel</code>. It is deterministic: a head of hair is the same head of hair.</p>
+      <p><b>It is not wired to humanbody.</b> strandflow can scatter roots over a mesh, but nothing yet finds a body package's scalp and hairline and hands them to it, so "grown on this head" is not yet expressible. Not done: strand-strand collision or clumping; a hair lighting method (cards read as hair at a distance and as spiky ribbons close up).</p>
+
+      <h3 id="other-packages-that-lay-one-thing">Other packages that lay one thing on another</h3>
+      <ul>
+        <li><code>xpbdsoftbody</code>: cloth, ropes, chains and inflated envelopes; a cape can be settled with it once, when the person is made, and kept still afterwards.</li>
+        <li><code>clothrope</code>: cloth and rope coupled to rigid bodies, with a wind field.</li>
+        <li><code>skinmesh</code>: a quad mesh and its rig grown from a stick figure of nodes and edges; a way to make a creature's body that names its own bones.</li>
+        <li><code>sculpt</code>'s <code>shrinkwrap</code>, <code>projectAll</code> and <code>dataTransfer</code> lay one surface or its channels onto another (<a href="sculpt.html">Sculpting</a>).</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="construction.html">Construction pipelines</a>: steps of one part, chained or named in a block; this page, between parts.</li>
+        <li><a href="behaviors.html">Package behaviors</a>: the gait and the face rig that pose what is built here.</li>
+        <li><a href="visitors.html">Visitors</a>: a visitor's avatar is a person driven by a body. The person's own avatar is a person description in this language, owned by the person and carried from world to world, so it is in no world's content; its registration and fetching are outside the content (<a href="avatars.html">Avatars</a>; <a href="outside.html">Outside the content</a>).</li>
+        <li><a href="frames.html">Frames</a>: bones as perhaps a frame kind.</li>
+        <li><a href="materials.html">Materials</a>: the skin and cloth materials, made per person.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Regions and landmarks of a product:</b> how content names them, and which product types offer which.</li>
+        <li><b>Whose bone names:</b> the body package's, a creature's chains, or a vocabulary of their own.</li>
+        <li><b>What a bone is to content:</b> a part in the tree; a named frame inside a product; or only a relation (<code>at:</code>, <code>skinnedTo</code>) realized by weights.</li>
+        <li><b>Rigid and skinned:</b> two words, or one ("bound to the skeleton") with the weights the product's business; and a word for following a surface's morphs.</li>
+        <li><b>Layer order of clothes:</b> a relation between two parts (<code>under(self, ...)</code>), an ordered list on the body, or the clothes maker's own knowledge.</li>
+        <li><b>Covering:</b> a helmet over hair, a skirt over legs: how one part's presence changes what another builds or draws.</li>
+        <li><b>Parts that exist because of a field</b> (the outfit).</li>
+        <li><b>Identity against presentation:</b> which fields belong to the person and which a world may change; it decides whether a world can dress a visitor's avatar. The answer in part: the world gives the avatar, the person's profile says which dimensions and look they bring, and the world states which profile fields it applies and within what ranges (<a href="avatars.html#presentation">Avatars</a>).</li>
+        <li><b>Seeds for placed individuals:</b> a person's own seed, and streams derived from it by name.</li>
+        <li><b>A recipe's version:</b> the same fields make a different person when the package changes.</li>
+      </ol>
+
+      <p><a href="open-functions.html">&larr; Open functions</a> | <a href="index.html">Contents</a> | <a href="terrain.html">Terrain &rarr;</a></p>
+    </div>
+  </body>
+</html>

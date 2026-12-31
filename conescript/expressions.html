@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Expressions and Operators - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Expressions and Operators</div>
+    </div>
+    <div class="text">
+      <p>An <b>expression</b> computes a value from other values: <code>glow * 0.09</code>, <code>now(sim) - launched &lt; 170 s</code>, <code>honest(g)</code>. Expressions are the bottom layer of a world's logic: the lantern's height from the ground, a glow's share for the glass. In ConeScript an expression may name the world's own values (a field of this part, a field of another part by its path, the clock), so an expression is also a statement of <b>what depends on what</b>. When an expression defines a field through <code>derive</code>, the engine recomputes it whenever anything it names changes, as a spreadsheet does (<a href="subscriptions.html">Subscriptions</a>).</p>
+
+      <p>Operators, calls and precedence are Cone's (<code>refexpr.html</code>, <code>refif.html</code>). This page lists them, then adds what a world needs: units in arithmetic, field access on parts, paths, indexing by body, and named arguments.</p>
+
+      <h2 id="arithmetic">Arithmetic</h2>
+      <table>
+        <tr><th>Operator</th><th>Meaning</th></tr>
+        <tr><td><code>+</code></td><td>add</td></tr>
+        <tr><td><code>-</code></td><td>subtract, or negate as a prefix</td></tr>
+        <tr><td><code>*</code></td><td>multiply</td></tr>
+        <tr><td><code>/</code></td><td>divide</td></tr>
+        <tr><td><code>%</code></td><td>remainder</td></tr>
+      </table>
+      <p>Precedence is algebra's, and parentheses override it (<code>refexpr.html</code>, "Arithmetic Operators"):</p>
+<pre>
+2*2 + 2*3      // 10
+2 * (4 + 1)    // 10
+</pre>
+      <p><b>Units in arithmetic.</b> The units of the operands decide the unit of the result, and a mismatch is refused (<a href="values.html#units">Values: units</a>):</p>
+<pre>
+launched + ride.length()                   // a moment plus a duration: a moment
+now(sim) - launched                        // a moment minus a moment: a duration
+now(sim) - launched &lt; 170 s                // durations compared: a bool
+materials.lanternBulb.glow * 0.45 candelaPerNit * gain     // nits times candela per nit: candela
+</pre>
+      <p>The last line is a lantern's light. Places, offsets and directions are added, subtracted and scaled as wholes, and a rotation turns a direction: <code>rack + lane * (row * 0.72 m)</code>, <code>rotation(-90 deg, about: up) * lane</code> (<a href="values.html#vector-arithmetic">Values: arithmetic on places and directions</a>).</p>
+
+      <h2 id="maths">Maths functions</h2>
+      <p>These are every maths function a world may call, in shapes, rules and formulas alike. Each is called by name with its arguments (<a href="#first-argument">the argument rule</a>), and each says what it does with units. <b>Units follow algebra</b> (<a href="values.html#units-algebra">Values: units multiply and divide as in algebra</a>): most functions keep the unit of what they are given, <code>sqrt</code> halves it (square meters to meters), and only a few need a plain number, because their answer would mean nothing in a unit: <code>exp</code>, <code>ln</code>, <code>log2</code>, <code>pow</code> with an exponent that is not a whole number, and the trigonometric functions, whose argument is an angle or a plain number. A unit one of those cannot take is refused when the world is checked; divide it out first (<code>ln(b / 1 nits)</code>).</p>
+      <table>
+        <tr><th>Call</th><th>Result</th><th>What it gives</th><th>Units</th></tr>
+        <!-- Cone: none (geomath; private copies exist in several packages) -->
+        <tr><td><code>min(a, b)</code>, <code>max(a, b)</code><br><code>min(xs)</code>, <code>max(xs)</code></td><td>as <code>a</code>, or as the elements of <code>xs</code></td><td>the smaller, the larger. Given one list, the smallest or the largest element of it: <code>max([a, b, c])</code>. An empty list is refused</td><td>both in one kind of unit, or both plain; the elements of a list likewise; the result in it</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>clamp(x, within: range)</code></td><td>as <code>x</code></td><td><code>x</code> held within the range: its low end if below, its high end if above</td><td><code>x</code> and the range in one kind of unit</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>abs(x)</code></td><td>as <code>x</code></td><td><code>x</code> without its sign</td><td>keeps the unit</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>sign(x)</code></td><td><code>number</code></td><td>-1 below 0, 0 at 0, 1 above</td><td>takes any unit; gives a plain number</td></tr>
+        <!-- Cone: libc floor, ceil, round -->
+        <tr><td><code>floor(x)</code>, <code>ceil(x)</code>, <code>round(x)</code></td><td>as <code>x</code></td><td>the whole number of <code>x</code>'s unit at or below <code>x</code>; at or above it; nearest it (a half rounds away from 0). A plain result is a whole number, and may index a list</td><td>keeps the unit: <code>floor(2.7 m)</code> is <code>2 m</code>. The answer depends on the unit written (<code>floor(250 cm)</code> is 250 cm, 2.5 m), so divide by the step you mean: <code>floor(d / 2.5 cm)</code></td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>fract(x)</code></td><td>as <code>x</code></td><td><code>x</code> minus <code>floor(x)</code>: the part after the point, 0 up to 1 of the unit</td><td>keeps the unit, as <code>floor</code></td></tr>
+        <!-- Cone: float method .sqrt() -->
+        <tr><td><code>sqrt(x)</code></td><td>the root of <code>x</code>'s unit</td><td>the square root; refused below 0</td><td>halves the unit: square meters give meters, a plain number a plain number</td></tr>
+        <!-- Cone: libc pow -->
+        <tr><td><code>pow(x, p)</code></td><td><code>number</code>, or <code>x</code>'s unit to the <code>p</code></td><td><code>x</code> to the power <code>p</code></td><td><code>p</code> plain; <code>x</code> may carry a unit only when <code>p</code> is a whole number (<code>pow(r, 2)</code> is square meters)</td></tr>
+        <!-- Cone: geomath Vec3.length -->
+        <tr><td><code>length(v)</code></td><td>as <code>v</code>'s numbers</td><td>the length of an offset or a direction (x, y, z)</td><td>keeps the unit: an offset in meters has a length in meters</td></tr>
+        <!-- Cone: geomath (b - a).length -->
+        <tr><td><code>distance(a, b)</code></td><td>as the points' numbers</td><td>the straight-line distance between two places or points</td><td>both in one kind of unit; the result in it</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>planDistance(a, b)</code></td><td>as the places' numbers</td><td>the distance between two places measured on <code>x</code> and <code>z</code> only, as on a map: their heights are ignored. The land's rules use it, since they read only <code>x</code> and <code>z</code> (<a href="terrain.html">Terrain</a>)</td><td>both in one kind of unit; the result in it</td></tr>
+        <!-- Cone: none (island.cone: central differences on the raw hill; the bake's summit search) -->
+        <tr><td><code>gradient(f, at: p, step: meters)</code><br><code>highest(f, every: meters)</code></td><td>a <code>direction</code>; as <code>f</code></td><td>two questions about a function of position <code>f</code> (an <a href="open-functions.html">open function</a>) that a world asks of its own fields. <code>gradient</code> is the slope of <code>f</code> at the place <code>p</code> as a vector on the plan (x, 0, z), rise over run: the difference of <code>f</code> a <code>step</code> either side of <code>p</code> on <code>x</code>, and on <code>z</code>, each divided by twice the step. <code>highest</code> is the largest value of <code>f</code> over a lattice of places <code>every</code> apart, over the whole of the land's grid from its corner (-1024 m, -1024 m): a whole-field question, asked before any single point, whose lattice is part of the question</td><td><code>step</code> and <code>every</code> lengths; <code>gradient</code> plain; <code>highest</code> in the unit of <code>f</code></td></tr>
+        <!-- Cone: none (the island's sdCapsule and circle distance) -->
+        <tr><td><code>circle(center: point, radius: meters)</code><br><code>capsule(from: point, to: point, radius: meters)</code><br><code>distance(p, region)</code></td><td>a <code>region</code>; <code>meters</code></td><td>a <b>region</b> is a flat area on the plan, read on <code>x</code> and <code>z</code> only. A circle is the area within <code>radius</code> of <code>center</code>; a capsule is the area within <code>radius</code> of the straight line from <code>from</code> to <code>to</code>. <code>distance(p, region)</code> is the <b>signed distance</b> from the place <code>p</code> to the region's edge: negative inside the region, 0 on the edge, positive outside. A region answers only <code>distance</code>: it is not a shape and draws nothing, and it is distinct from the shape tools (<a href="shape-tools.html">Appendix: shape tools</a>), whose <code>outline.circle</code> is a flat outline to sweep along a spine</td><td>the points and <code>radius</code> in meters; the result in meters</td></tr>
+        <!-- Cone: island.cone smin, smax (Quilez's polynomial smooth minimum) -->
+        <tr><td><code>smoothMin(a, b, width: meters)</code>, <code>smoothMax(a, b, width: meters)</code></td><td>as <code>a</code></td><td>the smaller, the larger, rounded where the two meet. With <code>h = clamp(0.5 + 0.5 * (b - a) / width, within: 0 ..= 1)</code>, <code>smoothMin(a, b, width: w)</code> is <code>lerp(b, a, t: h) - w * h * (1 - h)</code>, and <code>smoothMax(a, b, width: w)</code> is <code>-smoothMin(-a, -b, width: w)</code>. Where <code>a</code> and <code>b</code> differ by <code>width</code> or more the answer is exactly <code>min</code> or <code>max</code>. The formula is written out because the land must come out the same on every machine. Of two signed distances, <code>smoothMin</code> is the two areas joined smoothly; <code>smoothMax</code> of one distance and the negative of another cuts the second area out of the first</td><td><code>a</code>, <code>b</code> and <code>width</code> in one kind of unit; the result in it</td></tr>
+        <!-- Cone: none (binding over distance) -->
+        <tr><td><code>within(a, b, d)</code></td><td><code>bool</code></td><td>true when the 3-D distance between the places <code>a</code> and <code>b</code> is under <code>d</code>. A part stands for its place, and a body's place is its feet: <code>within(v, g, 4 m)</code> asks whether two bodies' feet are less than 4 m apart</td><td><code>a</code> and <code>b</code> places, <code>d</code> a length</td></tr>
+        <!-- Cone: none (binding) -->
+        <tr><td><code>nearest(xs, to: p, within: d)</code></td><td>an element of <code>xs</code>, or <code>None</code></td><td>the element of a list of parts or bodies (<code>copiesOf(guard)</code>, <code>visitors</code>) whose place is nearest the place <code>p</code>; <code>None</code> if the list is empty or no element is within <code>d</code>. <code>to:</code> and <code>within:</code> may be left out where the first has a natural center (<code>nearest(visitors)</code> is the visitor-driven body nearest at this step)</td><td><code>p</code> a place, <code>d</code> a length</td></tr>
+        <!-- Cone: collections map/filter (binding) -->
+        <tr><td><code>filter(xs, f)</code></td><td><code>List</code> of the elements of <code>xs</code></td><td>the elements for which <code>f</code> is true, in their order, beside <code>map(xs, f)</code>, which gives a list of what <code>f</code> returns for each: <code>filter(rocks, r =&gt; brook.nearest(r.place, within: 1.4 m) != None)</code> is the rocks within 1.4 m of the brook</td><td><code>f</code> a function of one element giving a <code>bool</code></td></tr>
+        <!-- Cone: none (binding) -->
+        <tr><td><code>nearestFew(xs, to: p, within: d, count: n)</code></td><td><code>List</code> of the elements of <code>xs</code></td><td>the elements of a list whose place is within <code>d</code> of the place <code>p</code>, the <code>n</code> nearest at most, as a list, nearest first; an empty list if none is within <code>d</code>. <code>nearestFew(copiesOf(guard), to: v.feet, within: 20 m, count: 3)</code> is the three guards nearest a visitor (an illustration)</td><td><code>p</code> a place, <code>d</code> a length, <code>n</code> a count</td></tr>
+        <!-- Cone: geomath Vec3.dot, Vec3.cross, Vec3.normalize -->
+        <tr><td><code>dot(a, b)</code>, <code>cross(a, b)</code></td><td><code>number</code>; three numbers</td><td>the sum of the coordinates' products (0 at right angles); the three numbers at right angles to both, by the right-hand rule</td><td>units multiply: two directions give a plain number, two offsets in meters square meters</td></tr>
+        <tr><td><code>normalize(v)</code></td><td><code>direction</code></td><td>the same way as <code>v</code>, of length 1; refused for (0, 0, 0)</td><td>takes any unit; the result plain</td></tr>
+        <!-- Cone: none for colors (binding); geomath Quat.slerp for turnings -->
+        <tr><td><code>mix(a, b, t, in: linear | srgb)</code></td><td>as <code>a</code></td><td>for two colors, the color the fraction <code>t</code> of the way from <code>a</code> to <code>b</code>, on the linear numbers (the default) or the sRGB ones (<a href="values.html#colors">Values: colors</a>); for two rotations, the rotation <code>t</code> of the way, the shortest way round (<code>in</code> not given) (<a href="values.html#turnings">Values: rotations</a>)</td><td><code>t</code> plain</td></tr>
+        <!-- Cone: libc exp, log, log2 -->
+        <tr><td><code>exp(x)</code>, <code>ln(x)</code>, <code>log2(x)</code></td><td><code>number</code></td><td>e to the power <code>x</code>; the natural logarithm; the logarithm to base 2 (both refused at or below 0)</td><td>plain numbers only: <code>ln</code> takes a plain number, never a quantity, since the log of 800 nits means nothing (a <a href="values.html#curves">logarithmic curve</a> blends quantities without one)</td></tr>
+        <!-- Cone: geomath.sin, geomath.cos; libc tan -->
+        <tr><td><code>sin(a)</code>, <code>cos(a)</code>, <code>tan(a)</code></td><td><code>number</code></td><td>the sine, cosine and tangent</td><td><code>a</code> an angle, with its unit (<code>22.5 deg</code>), or a plain number of radians</td></tr>
+        <!-- Cone: geomath.pi -->
+        <tr><td><code>pi</code></td><td><code>number</code></td><td>3.14159...; half a turn is also <code>180 deg</code>, which usually reads better</td><td>plain</td></tr>
+        <!-- Cone: libc asin, acos -->
+        <tr><td><code>asin(x)</code>, <code>acos(x)</code></td><td><code>angle</code></td><td>the angle whose sine, or cosine, is <code>x</code> (from -1 to 1)</td><td><code>x</code> plain; the result an angle</td></tr>
+        <!-- Cone: geomath.atan2 -->
+        <tr><td><code>atan2(y, x)</code></td><td><code>angle</code></td><td>the angle of the direction (x, y) from +x, counterclockwise</td><td><code>y</code> and <code>x</code> in one kind of unit, or both plain; the result an angle</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>lerp(from, to, t: fraction)</code></td><td>as <code>from</code></td><td>the value the fraction <code>t</code> of the way from <code>from</code> to <code>to</code></td><td><code>from</code> and <code>to</code> in one kind of unit; <code>t</code> plain</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>smoothstep(x, from, to)</code></td><td><code>fraction</code></td><td>0 at or below <code>from</code>, 1 at or above <code>to</code>, an S-shaped rise between, flat at both ends. The edges may come either way round: with <code>from</code> above <code>to</code> the answer is 0 at or above <code>from</code>, 1 at or below <code>to</code>, and runs from 1 down to 0 as <code>x</code> rises between them (<code>smoothstep(h, from: 2.7 m, to: 1.3 m)</code> is 1 below 1.3 m and 0 above 2.7 m)</td><td><code>x</code>, <code>from</code> and <code>to</code> in one kind of unit; the result plain</td></tr>
+        <!-- Cone: none (geomath) -->
+        <tr><td><code>remap(x, from: range, to: range)</code></td><td>as <code>to</code></td><td><code>x</code>'s place in the one range carried to the same place in the other, in a straight line, not held at the ends (clamp it to hold it)</td><td><code>x</code> in the unit of <code>from</code>; the result in the unit of <code>to</code></td></tr>
+        <!-- Cone: noise.gradient2 / noise.gradient3 (binding: p / size, seed) -->
+        <tr><td><code>noise(p, size: meters, seed: count)</code></td><td><code>number</code></td><td>one octave of smooth noise at the point (or flat point) <code>p</code>, read on its <code>x</code> and <code>z</code> (a flat point on its two numbers): a value from -1 to 1 that changes gently, with bumps about <code>size</code> apart; 0 at every lattice point. Deterministic: the same point and seed give the same value on every machine. The noise functions below, and <code>warped</code>, take <code>p</code>, <code>size</code> and <code>seed</code> alike</td><td><code>p</code> and <code>size</code> in one kind of unit; the result plain</td></tr>
+        <!-- Cone: noise.fbm2 (binding: p / size) -->
+        <tr><td><code>noise.fbm(p, size: meters, octaves: count, seed: count, lacunarity: number = 2, gain: number = 0.5)</code></td><td><code>number</code></td><td>fractal noise: <code>octaves</code> layers of <code>noise</code> added up, the first at <code>size</code> with weight 1, each next at <code>lacunarity</code> times the frequency (so <code>size</code> divided by it) and <code>gain</code> times the weight, each layer with a seed of its own made from <code>seed</code> and its number. The sum is not divided by the total weight, so it ranges within &plusmn;(1 + gain + gain&sup2; + ...) up to the octaves: within &plusmn;1.97 for six octaves at the default gain, and never beyond &plusmn;1 / (1 - gain)</td><td>as <code>noise</code></td></tr>
+        <!-- Cone: noise.ridged2 (binding: p / size) -->
+        <tr><td><code>noise.ridged(p, size: meters, octaves: count, seed: count, lacunarity: number = 2, gain: number = 0.5)</code></td><td><code>number</code></td><td>ridged noise, added up the same way, but each layer is <code>(1 - abs(n))</code> squared for the layer's noise <code>n</code>: from 0 to 1, with sharp ridges where <code>n</code> crosses 0. The sum ranges from 0 to (1 + gain + gain&sup2; + ...) up to the octaves: 0 to 1.97 for six octaves at the default gain</td><td>as <code>noise</code></td></tr>
+        <!-- Cone: none (to be built, noise; noise.warp2 is a different, scalar warp) -->
+        <tr><td><code>warped(p, by: meters, size: meters, octaves: count, seed: count)</code> (to be built)</td><td><code>point</code></td><td>the point <code>p</code> moved sideways by noise, for roughening a coast: <code>x</code> is moved by <code>by</code> times <code>noise.fbm</code> of <code>p</code> at <code>size</code> and <code>octaves</code> with <code>seed</code>, and <code>z</code> by <code>by</code> times <code>noise.fbm</code> of the same with the lattice shifted by (17, -9) cells and the seed two higher. The island's coast is warped by 40 m over 300 m, three octaves, seed 11. The noise package's own warp (<code>warp2</code>) is Quilez's two-level warp of a value, a different function</td><td>as <code>noise</code>; the result a point, moved by up to <code>by</code> times the <code>noise.fbm</code> range</td></tr>
+        <!-- Cone: noise.phacelle2 -->
+        <tr><td><code>noise.phacelle(p, dir: direction, freq: number = 1, offset: number = 0, normalization: fraction = 0.4, seed: count)</code></td><td>a stripe record: <code>.depth</code>, <code>.slope</code></td><td>oriented stripes with a continuous phase, for gullies. <code>p</code> is in <b>cells</b>, a point divided by the spacing of the stripes (<code>here / size</code>); <code>dir</code> is the direction the stripes run along at <code>p</code>, of length 1, and may change from point to point; <code>freq</code>, best kept near 1, is the stripes' frequency within a cell; <code>offset</code> shifts the phase, 1 being a whole cycle; <code>normalization</code>, 0 to 1, is how far a blended wave weaker than full strength is lengthened to full (0.4: one below 0.6 is not fully lengthened). <code>.depth</code> is a <code>fraction</code>, 0 on a crest and 1 on a gully's floor; <code>.slope</code> is how <code>.depth</code> changes across the stripes, a flat vector on the plan, a plain number for each cell of <code>p</code>: divide it by the spacing to have it for each meter. The package's own result is the wave <code>value</code> (its cosine and sine) and the <code>side</code> direction across the stripes, times 2 pi times <code>freq</code>: <code>.depth</code> is (1 - cosine) / 2 and <code>.slope</code> is sine times <code>side</code> / 2. Not bit for bit the same on a graphics card as on the main processor</td><td><code>p</code> plain; <code>dir</code> plain; both results plain</td></tr>
+        <!-- Cone: noise.hash1 / hash2 / hash3, then noise.toUnit -->
+        <tr><td><code>hash(seed, k)</code></td><td><code>fraction</code></td><td>a number from 0 up to 1 that looks random but is fixed for the seed and <code>k</code>, a whole number or two or three in a tuple (<code>hash(seed, (i, j))</code> for a grid cell). Deterministic: no stream, no order. Defined exactly below</td><td>plain whole numbers, of either sign; the seed a <code>count</code></td></tr>
+        <tr><td><code>hashWord(seed, n)</code></td><td><code>fraction</code></td><td>the one-word hash: a number from 0 up to 1 fixed by the single whole number <code>seed + n</code>. It is a different function from <code>hash</code>, and defined below; the island draws the hosta leaves' vein phase with it, <code>6 * hashWord(seed, 3)</code></td><td>plain whole numbers; the sum wraps round as a 32-bit word</td></tr>
+      </table>
+      <p id="hash"><b>What <code>hash</code> is, exactly.</b> So that a hash gives the same number on every machine, and the same number the noise package and the pattern recipes draw, it is defined to the bit. Its arithmetic is on 32-bit words (Cone's <code>u32</code>): multiplying and adding wrap round past 2<sup>32</sup>, <code>^</code> is exclusive or and <code>&gt;&gt;</code> shifts right. A whole number <code>k</code> becomes the word of its two's complement (-1 is 4294967295), and so does the seed. Then, with <code>m = 1664525</code> and <code>c = 1013904223</code>:</p>
+<pre>
+hash(seed, k)          = unit(pcg2d(k, seed).0)
+hash(seed, (i, j))     = unit(pcg3d(i, j, seed).0)
+hash(seed, (i, j, l))  = unit(pcg4d(i, j, l, seed).0)
+unit(h)                = (h &gt;&gt; 8) * 2^-24                   // the top 24 bits, exactly: 0 up to 1
+
+pcg2d(x, y):   x = x*m + c;  y = y*m + c;
+               x += y*m;  y += x*m;  x ^= x &gt;&gt; 16;  y ^= y &gt;&gt; 16;
+               x += y*m;  y += x*m;  x ^= x &gt;&gt; 16;  y ^= y &gt;&gt; 16;           gives (x, y)
+pcg3d(x, y, z):  each = each*m + c;
+               x += y*z;  y += z*x;  z += x*y;
+               x ^= x &gt;&gt; 16;  y ^= y &gt;&gt; 16;  z ^= z &gt;&gt; 16;
+               x += y*z;  y += z*x;  z += x*y;                                 gives (x, y, z)
+pcg4d(x, y, z, w):  each = each*m + c;
+               x += y*w;  y += z*x;  z += x*y;  w += y*z;
+               x ^= x &gt;&gt; 16;  y ^= y &gt;&gt; 16;  z ^= z &gt;&gt; 16;  w ^= w &gt;&gt; 16;
+               x += y*w;  y += z*x;  z += x*y;  w += y*z;                      gives (x, y, z, w)
+</pre>
+<pre>
+hashWord(seed, n)      = unit(pcg(seed + n))                   // the 32-bit words added, wrapping round
+pcg(v):   s = v*747796405 + 2891336453;
+          w = ((s &gt;&gt; ((s &gt;&gt; 28) + 4)) ^ s) * 277803737;      gives (w &gt;&gt; 22) ^ w
+</pre>
+      <p><code>hashWord</code> is the one-word PCG (O'Neill's RXS-M-XS), the word that also steps a scatter's random stream (<a href="generators.html#the-stream-exactly">Generators: the stream, exactly</a>). The three hashes above are Jarzynski and Olano's PCG hashes. <code>2 * hash(seed, k) - 1</code> is a number from -1 up to 1, exactly the noise package's signed form of the same word. A recipe or a spell that must draw exactly the numbers another package draws (the island's zap shakes, the audio mixer's footsteps) uses that package's own hash; <code>hash</code> stays as defined here.</p>
+<pre>
+let t = smoothstep(hour(now(world)), from: 17, to: 18);     // 0 before 17:00, 1 after 18:00
+let r = sqrt(p.x * p.x + p.z * p.z);                        // the distance from the y axis: m times m is m², its root m
+let r = length((p.x, 0 m, p.z));                            // the same, as an offset's length
+let pitch = remap(speed, from: 0 m/s ..= 10 m/s, to: 0.8 ..= 1.4);
+let cell = (floor(u / 2.5 cm), floor(v / 2.5 cm));          // plain whole numbers: a grid cell
+let jitter = 2 * hash(seed, cell) - 1;                      // -1 to 1, the same for the cell everywhere
+let n = ln(b / 1 nits);                                     // a log needs a plain number: divide the unit out
+</pre>
+      <p><code>/</code> always divides exactly: <code>gores / 8</code> is 3 for 24 gores and 3.125 for 25. A whole-number division is <code>floor(a / b)</code>, and <code>%</code> gives the remainder. A list is indexed by any number whose value is whole, so <code>panel[floor(u * gores) % 3]</code> needs no conversion; an index with a fraction is an error (<a href="#indexing">Indexing</a>).</p>
+
+      <p><b>Names follow Cone's rules.</b> A name is written in camelCase, as the packages write theirs (<code>lampLevel</code>, <code>reachedSummit</code>, <code>lanternHead</code>), and a hyphen is always a minus: <code>landed-45 s</code> is a subtraction, the same as <code>landed - 45 s</code>. Whether names should allow hyphens instead is <a href="#open">open</a>.</p>
+
+      <h2 id="comparison">Comparison</h2>
+<pre>
+x == 3.0        // equal: same value and type
+x != y          // not equal
+x &gt;= 2          // ordered comparisons: &lt;, &lt;=, &gt;, &gt;=
+g != liar       // part references compare by which part they name
+</pre>
+      <p>Equality is <code>==</code>, as in Cone (<code>refif.html</code>, "Equivalence"); a single <code>=</code> only gives a value (a default, a local name's value, a named argument's value is <code>:</code>). Each type decides what equality means for it; two lists are equal when they hold the same values.</p>
+
+      <h2 id="boolean-operators">Boolean operators</h2>
+<pre>
+near &amp;&amp; lampLevel &gt; 0
+!riding
+a &lt; 3 || !done &amp;&amp; b == 0         // '!' binds tightest, then '&amp;&amp;', then '||'; no parentheses needed
+</pre>
+      <p><code>&amp;&amp;</code> and <code>||</code> stop as soon as the answer is known, so the right side is not evaluated when the left decides (<code>guide-conditionals.html</code>). All three come after the comparisons.</p>
+
+      <h2 id="calls-and-named-arguments">Calls and named arguments</h2>
+      <p>A function is called by its name and its arguments in parentheses, evaluated left to right (<code>refexpr.html</code>, "Function calls"):</p>
+<pre>
+honest(g)
+answer(g, q)
+</pre>
+      <p>Most of the world's vocabulary is called with <b>named arguments</b>, <code>name: value</code>, because a call such as an animator's has many settings and most have defaults:</p>
+<pre>
+transition(lampLevel, to: 1, over: world(15 min), begin: dusk.due)
+sphere(radius: 4 m), at: (0, 0.2, 0)
+rocks(seed: 12, width: 1.4)
+</pre>
+      <p id="first-argument"><b>The argument rule</b>, one rule for every call and every copy:</p>
+      <ul>
+        <li>A parameter <b>without a default is required</b>: it may be given by position, in declared order, or by name.</li>
+        <li>A parameter <b>with a default must be named</b>. Giving one by position is an error.</li>
+        <li>In a call, positional arguments come first, in declared order; after the first named argument every argument is named.</li>
+        <li>In a signature, required parameters are declared before those with defaults (Cone's own rule: once a parameter has a default, every parameter after it has one).</li>
+        <li>A function that takes any number of like values takes them as <b>one list</b>: <code>together([a, b])</code>, <code>sequence([a, b, c])</code>, <code>bones([rightUpperArm, neck])</code>, <code>path([move(0, 0), line(40, 0), close])</code>, a layout container's children first and then its options, <code>column([child, child], gap: 3 px)</code>.</li>
+      </ul>
+      <p>So <code>subdivide(cage, levels: 2)</code>, <code>tube(from: a, to: b, radius: 3 cm)</code> and <code>transition(lampLevel, to: 1, ...)</code> read as before, and <code>min(a, b)</code>, <code>atan2(y, x)</code>, <code>mix(a, b, t)</code>, <code>srgb(r, g, b)</code>, <code>set(path, value)</code>, <code>say(speaker, words, to: v)</code> and <code>keys(target, [...])</code> all fit the rule: their parameters are required, so they may be given by position. The rule is the same for the shape tools (<a href="shape-tools.html#how-to-read-the-tables">Appendix: shape tools</a>), a world's own functions, animators, actions and the copies of a model, whose fields follow it (<a href="models.html">Models</a>). Cone already names values this way when it builds a struct (<code>Point(x: 3., y: 4.)</code>, <code>refstruct.html</code>, "Initialization").</p>
+
+      <h2 id="methods-and-field-access">Methods and field access</h2>
+      <p>The dot reaches a value's method or field, as in Cone (<code>refexpr.html</code>, "Method Calls"):</p>
+<pre>
+(-1).abs        // 1
+p.x             // a position's x
+ride.length()   // an animator's answer: the ride's length
+dusk.due        // an event's field: the moment it was due
+t.0             // a tuple's first element
+presets.count   // a list's length: the number of its elements
+</pre>
+      <p>On a <b>named thing</b> (a part, a material, a light and so on), the same dot reaches a field of it. It is Cone's dot, written without spaces; a named thing's members are reached with the same dot, so a path and a field read as one chain: the last name is a field of the named thing the names before it reach:</p>
+<pre>
+cap.dip
+weather.rain
+materials.lanternBulb.glow
+</pre>
+      <p>The meaning is the field named on the right, of the named thing or value on the left.</p>
+
+      <h2 id="paths">Paths</h2>
+      <p>A <b>path</b> names a named thing by its place in the world's tree: its ancestors' names from the outside in, joined by dots, the same dot that reaches a field:</p>
+<pre>
+glass                            // a bare name: found in this holder, or outward from it
+materials.lanternBulb          // found as 'materials', then its child 'lanternBulb'
+island.materials.lanternBulb   // absolute: from the world's own name, whatever is nearer
+island.labyrinth.gate
+self.parent.lantern[13]        // a neighbor: a sibling of this one, one of a numbered family
+self.parent                      // this one's parent
+self                             // this one
+lantern[12].glass              // a numbered one: the family 'lantern', its element 12
+</pre>
+      <p id="lookup"><b>How a name is found.</b> A bare name, or the first name of a path, is looked up as a name is in nested blocks: first among what the current named thing holds (its members, fields and functions), then in the holder that encloses it, and so on outward to the world's root. The first match wins. A path that starts with the world's own name (the name on the <code>world</code> line, <code>island</code> here) is absolute: it starts at the world's root, whatever nearer named thing shares a name. In a model, the current named thing is the copy, so each copy's <code>glass</code> means its own glass, and the search then goes outward through the holders that enclose the model's text: inside <code>lanternHead</code>, <code>lampLevel</code> and <code>materials</code> are found on the world's root, because the model is written there. A nearer named thing of the same name hides a farther one, as a local hides an outer name; the world's name reaches past it. The same holds for the browser's tools: <b>a local name hides a tool of the same name</b>, and the tool is still reached through its package, <code>sculpt.face</code> (<a href="parts.html#two-namespaces">Parts: two namespaces</a>).</p>
+      <p>A named thing declared in a loop is one of a <b>numbered family</b>, named with an index as a list's element is: the family is read as <code>lantern</code>, and one of them as <code>lantern[12]</code>. The index is any whole number, <code>lantern[2 * p + k]</code>.</p>
+      <p>Relative names keep a model self-contained, so one lantern model can be copied forty times and each copy's <code>glass</code> means its own glass. A path's value is a part reference (<a href="values.html#parts">Values: parts as values</a>). Paths, folders and names are covered on <a href="parts.html">Parts</a>.</p>
+      <p>The path separator and division are both <code>/</code>. The two are told apart by what stands either side (names of things, or numbers); whether that is enough is <a href="#open">open</a>.</p>
+
+      <h2 id="indexing">Indexing</h2>
+<pre>
+presets[2]          // a list's element, counted from 0
+asked[v]            // a table keyed by body: body v's row
+thread[v]
+</pre>
+      <p>An index is a <code>count</code> (<a href="values.html#count">Values: counts</a>), or any plain number whose value is whole (<code>floor</code>, <code>round</code> and <code>%</code> of whole numbers give one); an index with a fraction, or out of range, is an error at the moment it happens. A table keyed by body always has a row for every body (its default) (<a href="values.html#tables">Values: tables keyed by body</a>).</p>
+
+      <h2 id="conditional-expressions">Conditional expressions</h2>
+      <p><code>if</code> and <code>match</code> are expressions as well as statements: the value of the branch taken, its last line written without a semicolon, is the value of the whole (<code>refif.html</code>, "if as expression"; <code>refmatch.html</code>). An <code>if</code> used as a value needs its <code>else</code>, since every path must give a value:</p>
+<pre>
+calc gainTarget: number = if near &amp;&amp; lampLevel &gt; 0 { 1.45 } else { 1 };
+fn other(g: guard) guard { if g == westGuard { eastGuard } else { westGuard } }
+chase(gain, toward: if near &amp;&amp; lampLevel &gt; 0 { nearGain } else { 1 }, speed: rate(nearGain - 1, per: 0.4 s))
+</pre>
+      <p>An option that takes a value takes an <code>if</code> expression as it stands, with no braces round it: <code>toward:</code> of a chase is <code>if near &amp;&amp; lampLevel &gt; 0 { nearGain } else { 1 }</code>, as above. The same holds for every option and argument (<a href="animators.html#two-kinds-of-chase-speed-and">Animators: two kinds of chase</a>).</p>
+      <p>A guard on actions is an ordinary <code>if</code> statement inside an acting block (<a href="blocks.html#acting">Blocks</a>). Both are on <a href="control-flow.html">Control flow</a>.</p>
+
+      <h2 id="conversions">Conversions</h2>
+      <p>A value is converted to another type by that type's <code>from</code>, as in Cone: <code>T.from(x)</code> (<code>refexpr.html</code>, "Numeric conversions"). Units of one kind convert by themselves and need no call: <code>1 m + 2 cm</code>.</p>
+
+      <h2 id="assignment">Assignment</h2>
+      <p>Cone's assignment, <code>=</code>, and its shorthands (<code>+=</code>, <code>-=</code>, <code>++</code>, <code>//</code>, parallel assignment <code>a, b = b, a</code>) change a <b>local</b> name declared <code>var</code> (<code>refexpr.html</code>, "Lval-based Expressions"). They never change a field of the world. A field is changed only by the action <code>set(path, value)</code> in an acting block, by an animator, or by a <code>calc</code> (<a href="blocks.html">Blocks</a>; <a href="actions.html">Actions</a>). This keeps every change to the world visible as an act, which is what lets the engine know who writes what.</p>
+<pre>
+var total = 0;
+each n in counts { total += n; }    // fine in any block: a local changes
+set(lampLevel, 1)                   // an act: only in a block that answers an event
+</pre>
+
+      <h2 id="what-an-expression-means-in-a">What an expression means in a world</h2>
+      <ul>
+        <li><b>Live.</b> An expression that names a field or the clock is read again when they change, if it defines a <code>calc</code> or a setting written as a formula. How often, and whether a small change is worth sending, is the engine's business, never the content's.</li>
+        <li><b>Pure.</b> Evaluating an expression never changes the world. An expression may call a function, but only a function that does not act (<a href="blocks.html#value">Blocks: value blocks</a>).</li>
+        <li><b>Placed by what it reads.</b> An expression that reads a field kept only on the server is evaluated on the server (<a href="distribution.html">Distribution</a>).</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Hyphens in names.</b> Should names allow hyphens (as CSS and Lisp do, with spaces round a minus)? <code>lantern-head</code> and <code>reached-summit</code> read more easily than <code>lanternHead</code> and <code>reachedSummit</code>, but Cone has no hyphens in identifiers and reads <code>a-b</code> as a subtraction, so hyphenated names would cost Cone compatibility: the trade-off is readability versus Cone compatibility. This manual follows Cone's rules for now.</li>
+        <li><b><code>%</code> as remainder and as share.</b> <code>rate(99%, per: 0.35 s)</code> uses <code>%</code> as a unit; Cone uses it for the remainder. Context separates them (a number directly before it, no operand after), but the double use is untested.</li>
+        <li><b>Derivation.</b> Whether derivation is a relation of its own, or simply follows from expressions that mention other parts.</li>
+      </ul>
+
+      <p><a href="values.html">&larr; Values and types</a> | <a href="index.html">Contents</a> | <a href="blocks.html">Blocks &rarr;</a></p>
+    </div>
+  </body>
+</html>

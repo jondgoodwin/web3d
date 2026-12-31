@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Terrain - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Terrain</div>
+    </div>
+    <div class="text">
+      <p>The land is a <b>part</b>: one large placed part that never moves, which can be asked questions about itself in its own frame. "How high is the ground here?" is a <b>method</b> on that part, <code>land.height(spot)</code>. The features that shape the land, the walkway pressed into it and the brook carved through it, are <b>things the terrain owns</b>, applied by the terrain's own algorithm in a fixed order, and still separate, named things that a material, a scatter or a sound can refer to. Whether there is ground everywhere is the designer's choice: a bounded land says what lies past its edge. This page sets out that design, and how it is written.</p>
+
+      <p>There is no separate kind of <b>world field</b>, something present everywhere, asked by position. Such a kind fails in outer space, where there is no ground under every point and no single "up": there ground belongs to a body, such as a planet, which has a place and may orbit. So the land is a part like a planet, and what looked special about it is two general mechanisms: questions a part answers (methods), and features a part owns.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Height grid</dt><dd>The land's height stored at points 2 m apart; the example's is 1025 by 1025 points over 2048 m.</dd>
+        <dt>Signed distance</dt><dd>How far a point is from an edge, negative inside, positive outside.</dd>
+        <dt>Erosion</dt><dd>Wearing the land as water and weather would, by simulation or by a filter on single points.</dd>
+        <dt>Level of detail</dt><dd>Drawing far ground with fewer points than near ground.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+<pre>
+let cottageSpot: place = (-16, 0, 330);                       // a root let: the land's pad and the cottage both read it
+
+part land,
+  at: (0, 0, 0),                                  // placed, and never moves; it draws its own ground
+  material: shaded(terrain),
+  edge: sea(wade: 0.6 m),
+  fineOver: outline.points(points: [(-640, -696), (784, -696), (784, 704), (-640, 704)])   // drawn finest here
+{
+  spine walkway: spine.through(points: [(-22, 0, 498), (-22, 0, 476), ..., (-16, 0, 333.6)], kind: uniform, ends: doubled) {   // nine points
+    let halfWidth: meters = 0.9 m;
+  }
+  part brook: spine.through(points: [(34, 0, 128), (22, 0, 150), ..., (-54, 0, 499)], kind: uniform, ends: doubled) {        // 26 points, spring to sea
+    let table   : curve = curve([(0, 30.3 m), (1, 19.1 m), ..., (25, 0.15 m)]);   // the water's surface at each point
+    let halfBed : curve = curve([(0, 1.5 m), ..., (8, 2.2 m), ..., (25, 3.0 m)]);
+    let bank    : curve = curve([(0, 0.8), ..., (8, 0.45), ..., (25, 0.3)]);      // rise over run
+    let depth   : curve = curve([(0, 0.5 m), ..., (8, 0.22 m), ..., (25, 0.1 m)]);   // the bed below the water
+    let rounding: curve = curve([(0, 1 m), ..., (8, 0.6 m), ..., (25, 1 m)]);
+    part water: brookRibbon(width: ..., speed: ...);
+  }
+  let dressedArea: outline = outline.points(points: [(-190, 285), (175, 285), ..., (-215, 420)]);   // on the plan: (x, z)
+  let ground: heightGrid = {                            // the terrain's own order: a grid of heights, built once
+    let grid = heightGrid(cell: 2 m, points: 1025, height: baseHeight);
+    let pressed = press(grid, walkway, depth: 5 cm, fullWithin: 1.4 m, goneBy: 6 m, smoothedAlong: 9, passes: 2,
+                        endHeight: 4.6 m, endClear: 5 m, endFull: 14 m);   // it ends level with the pad
+    carve(pressed, brook, bed: brook.level - brook.depth, flat: brook.halfBed, banks: brook.bank, rounding: brook.rounding)
+  };
+  fn height(here: point) meters { ground.heightAt(here) }          // reads here.x and here.z
+  fn gradient(here: point) direction { ground.gradientAt(here) }   // a vector on the plan, rise over run
+  fn slope(here: point) number { length(gradient(here)) }
+  fn normal(here: point) direction { ground.normalAt(here) }
+  fn curvature(here: point, over: meters) number { ground.curvatureAt(here, over) }
+  fn forestDensity(here: point) fraction { ... }                   // how thickly forest grows: 0 none, 1 thickest
+  fn groveDensity(here: point) fraction { ... }                    // conifer groves on the far slopes
+  fn pathDistance(here: point) meters { walkway.nearest(here, within: 16 m) ... }   // from the walkway's middle
+  fn brookDistance(here: point) meters { brook.nearest(here, within: 8 m) ... }     // from the brook's middle
+  fn dressed(here: point) bool { dressedArea.contains(here) }      // where the vegetation is laid out
+}
+
+let amphoraSpot: place = (-13.4, 0, 337);                            // a place on the land's plan
+part amphora, at: (amphoraSpot.x, land.height(amphoraSpot), amphoraSpot.z);   // asks the land how high the ground is
+part cottage, at: (cottageSpot.x, land.height(cottageSpot), cottageSpot.z);   // stands on the land the pad was cut in for it
+folder pathLanterns {
+  part lantern0: pathLantern,
+    at: land.walkway.spotAt(land.walkway.fromEnd(1.8 m), across: -1.5 m);   // already on the ground
+}
+</pre>
+      <p><b>A place on the land is a point.</b> There are no two-number spots: a position is always <code>(x, y, z)</code> (<a href="values.html#positions">Values: positions</a>). The land's questions take a point and read only its <code>x</code> and <code>z</code>, so <code>land.height(p)</code> is the height of the ground under or over <code>p</code>, whatever <code>p.y</code> is. The walkway and the brook are spines whose points are written on the land's plan, at height 0; the land lays them on its surface, so the spot a feature gives (<code>spotAt</code>, <a href="shape-tools.html">Appendix: shape tools</a>) is already on the ground and needs no height asked. A flat area of the land, such as the dressed area, is an <code>outline</code> whose points are (x, z); it answers <code>contains(p)</code> and is never a height. A slope is a plain <code>number</code>, rise over run (0.5 is a rise of 1 m in every 2 m).</p>
+      <p><b>The land draws its own ground.</b> The height grid is the land part's own shape, so <code>material:</code> on the part line applies to it as to any drawn part (<a href="materials.html">Materials</a>); there is no separate ground part. <code>shaded(terrain)</code> is the browser's ground shader.</p>
+      <p><b>A fact both the land and another part need.</b> The cottage stands on the land, and the land's pad is flat for the cottage, so the pad reads the cottage's spot and the cottage reads the land's height there: if each read the other, neither could be built first. The pattern is a <code>let</code> of the root that both read, <code>cottageSpot</code>, a place on the plan: the land's pad is cut round it (<code>baseHeight</code>, below) and the cottage's height is asked of the land at it. The spot is a fact stated once. Whether a part's ground position and its height can be kept apart in general is <a href="#open">open</a>.</p>
+      <p>The steps and numbers are an example's. <code>heightGrid</code>, <code>press</code>, <code>carve</code> and <code>brookRibbon</code> are illustrations of steps a land might take: no package offers them in this form. <code>dress</code> is not one of them: the dressed area changes no height. It is a <code>let</code> of the land, an outline, that rules ask whether a place lies in. <code>baseHeight</code> is the land's formula of position (below and on <a href="open-functions.html">Open functions</a>).</p>
+
+      <h3 id="base-height-functions-of-position">The base height: functions of position</h3>
+<pre>
+let padMiddle: place = cottageSpot + (12 m, 0 m, 8 m);      // the cottage's pad: 12 m east, 8 m south of its front
+let padHeight: meters = 4.6 m;
+
+fn baseHeight(here: point) meters {
+  let s = 0 m - coast(here);                              // meters in from the coast; negative at sea
+  var h = shelf(s);                                       // sea floor, shelf, beach, lowland
+  if s > 0 m {
+    h += gullies(here, hill(here), gradient(hill, at: here, step: 2 m)) * smoothstep(s, from: 60 m, to: 220 m);
+    h += roll(here) * (0.8 m + 7.5 m * smoothstep(planDistance(here, padMiddle), from: 46 m, to: 170 m))
+                    * smoothstep(s, from: 0 m, to: 40 m);  // the rolling fades in from the shore
+  }
+  lerp(h, padHeight, t: 1 - smoothstep(planDistance(here, padMiddle), from: 46 m, to: 100 m))   // the pad, flat
+}
+fn hill(here: point) meters { rawHill(here) * 150 m / highest(rawHill, every: 32 m) }   // its top at 150 m
+</pre>
+      <p>The land's height is a sum of three shapes: the shelf, set by how far a point is from the coast (a sea floor shelving to 30 m deep, a beach, a lowland rising to 7 m by 90 m inland); a hill 150 m high, 540 m in radius at its foot, cut by gullies, fading in between 60 and 220 m inland; and a gentle rolling of the lowland, from 0.8 m near the cottage to 8.3 m far off, fading in over the first 40 m from the shore. Round the cottage's pad the land is flat at 4.6 m out to 46 m, blending back by 100 m; the blend is the last step. All distances to the pad are <code>planDistance</code>, on <code>x</code> and <code>z</code> only. The hill's top is found before any point of it is worked out, a question about the whole field: <code>highest(rawHill, every: 32 m)</code> is the largest value of <code>rawHill</code> over a lattice of places 32 m apart, from the grid's corner (-1024 m, -1024 m) to the other. The lattice is part of the question, because a different spacing finds a different top and so makes a different island. The coast and the gullies are on <a href="open-functions.html#height-from-a-ground-position-the">Open functions</a>.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="height-is-a-method-of-the">Height is a method of the land</h3>
+      <p>The land part answers four questions about the ground, in its own frame, each reading the point's <code>x</code> and <code>z</code>:</p>
+      <table>
+        <tr><th>Call</th><th>Answer</th><th>How it is worked out</th></tr>
+        <tr><td><code>land.height(p)</code></td><td><code>meters</code></td><td>the ground's height. Between the grid's samples it is exact against the drawn triangles: each square of four samples is split into two triangles by one rule, the diagonal alternating from square to square, and the height is that of the triangle the point is in. Past the grid it is -30 m</td></tr>
+        <tr><td><code>land.gradient(p)</code></td><td>a vector on the plan, <code>direction</code> (x, 0, z), rise over run</td><td>uphill, from the height 1 m either side of the point on <code>x</code> and on <code>z</code>, the difference divided by 2 m. <code>land.slope(p)</code> is its length, a plain number</td></tr>
+        <tr><td><code>land.normal(p)</code></td><td><code>direction</code>, length 1</td><td>the way the ground faces: up, tilted against the gradient taken over a wider reach, the height 4 m either side (two grid cells), so the grid's own corners do not show in the lighting</td></tr>
+        <tr><td><code>land.curvature(p, over: d)</code></td><td>a plain number per meter</td><td>how the ground hollows: the heights at the four places <code>d</code> away on <code>x</code> and <code>z</code>, added, less four times the height at <code>p</code>, divided by <code>d</code> squared. Positive in a hollow, negative on a rib. The island's ground look asks it over 9 m</td></tr>
+      </table>
+      <p>A placed part's height reads <code>height</code>; a scatter's rule reads it and the slope; the groundcover's maps, the sea's depth tint and the minimap read it whole. Slope follows from height, so the land can answer it without anyone writing it. A land's methods are its contract: two lands made differently are interchangeable to every consumer that asks the same questions. Most of the land's questions are asked by engines, not by lines of content: walkers stand on it, the navigation mesh is built from it, the birds steer round the hill by asking it. So the contract must be exact enough for engines the world never mentions.</p>
+      <p><b>What you stand on is what you see, to within 1 mm.</b> This is the engine's guarantee, not something content asks for: the ground a walker stands on and the ground drawn are one, because the height is answered from the very triangles the picture is drawn with. It holds wherever the ground is drawn at its finest, which is <code>fineOver</code> (<a href="#build-order-and-cost">below</a>). The island's finest ground covers every place a walker can reach, and the check that measures it (4000 places, each against the drawn triangle's plane) holds the largest gap under 1 mm. A land is also solid on the <code>ground</code> layer with no call at all: a walker, a prop and a thrown ball stand on it (<a href="physics.html">Physics</a>).</p>
+
+      <h3 id="features-the-terrain-owns">Features the terrain owns</h3>
+      <p>The walkway and the brook are spines the land holds (the brook's 26 points). The land's own algorithm applies them in a fixed order: the grid, the walkway pressed in, the brook carved. And other things ask them by name: each answers how far a point is from it (<code>nearest(p, within: d)</code>, <a href="shape-tools.html#what-a-spine-answers">Shape tools: what a spine answers</a>). So one owner holds the height and the order, and the features are still separate, named things. This removes the ordering problem that separate things changing one land would have: pressing the walkway after carving the brook would fill the brook where they meet, and when two things change one thing, their order is meaning.</p>
+      <ul>
+        <li><b>The walkway</b> is a smooth curve through nine points from the landing beach to the foot of the cottage's steps, 1.8 m wide. Its own height is the land's along it, smoothed (a box of nine of its points, about 9 m, twice), the last point set to the pad's height so the walkway meets the pad with no step, and the ground near it eased to 5 cm below that, fully within 1.4 m of its middle and fading by 6 m, so it lies in a shallow groove; the pressing grows from none within 5 m of its last point, where it meets the pad, to the full 5 cm at 14 m. It answers its distance to whatever <code>within:</code> asks (<code>nearest(p, within: d)</code>); the land's questions <code>pathDistance</code> ask 70 m and 60 m of it in the scatter's rules. The island's land keeps the distances in a grid that stops at 16 m, so a farther place is answered as 16 m, and a test that the walkway is nearer than 60 m or 70 m is always true there.</li>
+        <li><b>The brook</b> is about 434 m long, from a spring 30 m up the hill to the sea. Its water level is the designed table held to two rules: never less than 0.3 m below the land around it, and never rising downstream; in the yard it falls at least 3 mm a meter so it flows. The land is lowered to a trench with a flat bed and banks. The water itself is a part of the brook, a see-through ribbon flowing at 0.15 m/s plus 4.5 m/s times the square root of the fall per meter, never more than 3 m/s. It answers distance up to 8 m. It also answers <code>waterLevelAt(along)</code>, the water's surface that far along the course, and <code>waterSpeedAt(along)</code>, the water's speed there: the fall over the three points each way along the course (about 3 m each way, held at the ends) divided by their distance apart, put through the speed rule above. A sound reads these (<a href="sounds.html">Sounds</a>). It answers three more questions about the course: <code>bedWidthAt(along)</code>, the width of the wet bed there (0.7 m to 3 m); <code>bankSides(along)</code>, the two banks there, one point on each side of the bed, the left one first looking downstream; and <code>onBridge(p)</code>, true when the place <code>p</code> lies within 4 m of the bridge's middle. A stone laid in the bed is stood by the water: its top rises 5 cm over <code>waterLevelAt(along)</code>, so its foot is at the water plus 0.05 m less (its mesh height less its 0.2 m sink) times its size; the squat rock's mesh height is 0.467 m at size 1.</li>
+        <li><b>The dressed area</b> round the cottage, where vegetation is laid out, is an outline of eleven corners on the plan, a <code>let</code> of the land that answers <code>contains(p)</code>. It changes no height, so it is not a step of the land's order, and it is not a boundary: a walker may go anywhere.</li>
+        <li><b>Densities</b> are methods too: how thickly forest grows (<code>forestDensity</code>), and conifer groves on the far slopes (<code>groveDensity</code>). The author paints where the forest is thick in one place, and a scatter turns it into trees (<a href="generators.html">Generators</a>).</li>
+      </ul>
+      <p id="the-two-steps"><b>The two steps, exactly.</b> <code>press</code> and <code>carve</code> are illustrations of how a land might apply a feature (no package offers them in this form), but the numbers are the island's, and each step is worked out as follows, with a spine's points about a meter apart.</p>
+      <table>
+        <tr><th>Call</th><th>What it does</th></tr>
+        <tr><td><code>press(grid, spine, depth:, fullWithin:, goneBy:, smoothedAlong:, passes:, endHeight:, endClear:, endFull:)</code></td><td>First the spine's own height line: the grid's height at each of <code>spine.points()</code>, smoothed by a box of <code>smoothedAlong</code> of its points (9) averaged <code>passes</code> times (twice), the box shorter at the two ends; then the last point is set to <code>endHeight</code> (4.6 m, the pad's). Then each grid point within <code>goneBy</code> (6 m) of the spine is eased toward the line's height at the nearest point of the spine, less the pressing, by a weight that is 1 within <code>fullWithin</code> (1.4 m) and falls to 0 at <code>goneBy</code> as a <code>smoothstep</code>. The pressing is <code>depth</code> (5 cm) times a <code>smoothstep</code> of the distance from the spine's last point, none within <code>endClear</code> (5 m) and the whole of it beyond <code>endFull</code> (14 m)</td></tr>
+        <tr><td><code>carve(grid, spine, bed:, flat:, banks:, rounding:)</code></td><td>For each grid point near the course, with its nearest point on it: the trench is flat at <code>bed</code> (the water's level there less how far the bed lies below it) for <code>flat</code> either side of the middle, and beyond that rises at <code>banks</code> (rise over run). Where the trench is lower than the ground plus <code>rounding</code>, the grid takes <code>smoothMin(ground, trench, width: rounding)</code>, so the shoulders are round. A table with a value for each control point (<code>flat</code>, <code>banks</code>, <code>rounding</code>, the bed's depth below the water) is a <a href="values.html#curves">curve</a> keyed by the control point's number (the brook's 0 to 25), read at <code>spine.indexAt(along)</code> and so blended in a straight line from one control point to the next</td></tr>
+      </table>
+
+      <h3 id="edges-the-designers-choice">Edges: the designer's choice</h3>
+      <p>Whether there is ground everywhere is the world designer's choice. An endless landscape answers everywhere and says so in its type. A bounded one must say what happens past its edge. The edge is an option of the land part, <code>edge:</code>, and takes one of these:</p>
+      <table>
+        <tr><th>Edge</th><th>What happens at it</th></tr>
+        <tr><td><code>sea(wade: 0.6 m)</code></td><td>the land shelves under a sea that runs out to the horizon. A walker may not wade into ground more than <code>wade</code> under the sea, and a walker who meets deeper water slides along the shore instead (see below). The island's edge</td></tr>
+        <tr><td><code>wall()</code></td><td>a walker is stopped at the border of the grid and may slide along it</td></tr>
+        <tr><td><code>wrap()</code></td><td>walking off one side of the grid comes back from the opposite side</td></tr>
+        <tr><td><code>fall(to: place)</code></td><td>past the border a walker falls, to the place named (the clouds below a floating island)</td></tr>
+      </table>
+      <p>Only <code>sea</code> is built; <code>wall</code>, <code>wrap</code> and <code>fall</code> are the other edges the vocabulary would name (an illustration), and others, dragons at the horizon, are a world's own. The edge is a feature of the land like the brook. <b>The sea's edge, as the island does it.</b> The step a walker means to take is allowed when the ground it ends on is no deeper than <code>wade</code> under the sea. If it is deeper, the part of the step that goes seaward (the way down the ground's slope there, the gradient pointing away) is taken off, so the walker slides along the shore; if that still ends in deep water, it moves on only one of <code>x</code> and <code>z</code> if one is clear, and otherwise stays where it stands. A walker already in deeper water than <code>wade</code> (it fell in, or was set down in the sea) may go to ground no deeper than its own, so it can walk out. Past the grid the land answers -30 m, the depth of its sea floor, so the deep water also stops a walker at the grid's edge.</p>
+
+      <h3 id="terrains-frame">The terrain's frame</h3>
+      <p>The land is a placed part, with the placed kind of frame: position, rotation and size from its parent (<a href="frames.html">Frames</a>). Its questions are asked in its frame, so a land on a moving body (a floating island, a planet) answers the same way. Physics and the network take placed frames; the land is given to physics whole, as a heightfield (<a href="physics.html">Physics</a>).</p>
+      <p><b>The grid is centered on the land part's origin.</b> The example's 1025 points 2 m apart reach 1024 m each way from it, on <code>x</code> and on <code>z</code>, so the grid covers 2048 m by 2048 m with its middle at the part's place. The part's <code>at:</code> moves the whole grid, and so the island, with it.</p>
+
+      <h3 id="build-order-and-cost">Build, order and cost</h3>
+      <ul>
+        <li>The land is built first: a lantern's place reads its height, and the scatter reads its height, slope and densities. The order follows what reads what, not the tree (<a href="loading.html">Loading</a>).</li>
+        <li><b>A loop of subscriptions:</b> the brook's level reads the land, and the land's last step carves by the brook's level. Only build order breaks it: the brook reads the land "as the walkway left it". A rule that "the land" means the land before this feature touched it, or an explicit stage, is needed.</li>
+        <li>The land may be sent as its formula (small, slow to compute: about 0.6 s in the example) or as its grid (4.2 MB, instant). Content states the formula; a browser keeping a baked copy is a resource choice, provided the two agree.</li>
+        <li><b>Resolution shows through:</b> the trench is about 4.4 m wide because a 2 m grid cannot hold a channel 1 m wide. By the rule that content states requirements, the trench should be stated at its true size and the engine left to represent it.</li>
+        <li><b>Streamed by region:</b> terrain, ocean, forests are sent in pieces; which piece and when is execution. Content may give hints such as piece size or how far away it matters.</li>
+        <li><b>Where the ground is drawn finest:</b> the land option <code>fineOver: outline</code> is such a hint. Inside the outline (on the plan, points (x, z)) the ground is drawn at the grid's own cell, one vertex for every sample; outside it, one for every fourth sample, with the fine ground's edge drawn along the coarse ground's line so nothing cracks. The island's <code>fineOver</code> is a rectangle from (-640, -696) to (784, 704), the whole of its land, whose edges fall on whole blocks of four cells (8 m), so it covers every place a walker can reach and the guarantee above holds wherever a walker can stand. <code>fineOver</code> says where detail is wanted, not how it is made.</li>
+      </ul>
+
+      <h3 id="grounds-look">The ground's look</h3>
+      <p>The ground is colored by its height, its slope, its density fields and its distances to the walkway and the brook (sand low by the sea, rock where it is steep, packed earth by the walkway, damp ground by the brook). It is the land's own look (<code>material:</code> on the land part, <a href="#how-you-write-it">above</a>). Its cover of grass and flowers is the groundcover package's, from eight maps of the land (<a href="generators.html">Generators</a>).</p>
+
+      <h2 id="packages">The packages</h2>
+      <p>The packages are what a world would name.</p>
+
+      <h3 id="terraingen-landscapes-from-parameters">terraingen: landscapes from parameters</h3>
+      <p>It describes a landscape as data, a <code>TerrainSpec</code>, then asks for it, in four steps: generate, erode, drainage with rivers and lakes, masks and biomes.</p>
+      <ul>
+        <li><b>The shape record</b> (<code>ShapeParams</code>): a seed; up to four noise layers, each fBm, ridged or billow, with frequency, octaves, amplitude, a seed offset and <b>gating</b> by another layer's value through a soft window; a domain warp; base height, scale and power; terraces; a plateau; an island falloff; contrast; a detail octave. The order is warp, sum the layers, normalize, shape, scale. <code>heightAt(p, x, z)</code> is a pure function of the parameters and the position, within 3 mm of the main processor's on the graphics card.</li>
+        <li><b>Erosion</b> by simulation over the grid: hydraulic by the virtual pipe method and thermal talus erosion, on the main processor or the graphics card, which agree (<code>erodeCpu</code>, <code>erodeGpu</code>).</li>
+        <li><b>Rivers and lakes</b>: depressions filled, flow directions and drainage computed, channels carved where the drainage area is large enough, lakes given a flat surface (<code>analyze</code>, <code>carveRivers</code>).</li>
+        <li><b>Masks and biomes</b>: slope, moisture, exposure, flow, river, lake and water distance; biomes as soft windows on slope, height and moisture; <code>groundSignals</code> fills the groundcover's eight maps.</li>
+        <li><b>Presets</b>: <code>alpine</code>, <code>mesa</code>, <code>hills</code>, each taking a seed; <code>buildLandscape(spec)</code>.</li>
+        <li><b>Not here:</b> wind or glacial erosion, rivers carved by splines (roads, canals), tiled or infinite worlds; a sea level only lifts a flat water plane. So a walkway and a brook, features carved along a designed curve, have no terraingen form; and a per-point gullies filter (<a href="open-functions.html">Open functions</a>) is a different method from terraingen's simulation. A landscape is built once.</li>
+      </ul>
+
+      <h3 id="terrainlod-ground-that-refines-with-distance">terrainlod: ground that refines with distance</h3>
+      <p>Ground that refines itself with distance, over any height function or heightmap tiles: a fine grid near the camera, half as fine at each doubling of distance, blended so nothing pops and stitched so nothing cracks. It takes the height as a function, <code>source: &amp;&lt;fn(x: f32, z: f32) f32&gt;</code>, passed to <code>update</code> and to the queries (<code>groundHeight</code>, <code>raycast</code>), so the picture and the physics ask one function. That is the land-as-method design in a package: the land is a function, and drawing it at any distance is the engine's. Not built: shadows cast by terrain; beyond about 10 km the ground jitters.</p>
+
+      <h3 id="oceanwaves-and-the-sea">oceanwaves and the sea</h3>
+      <p>An FFT ocean, calm to storm: a sea state from wind speed, direction and fetch, or a Beaufort force (<code>SeaState.make</code>, <code>SeaState.beaufort</code>), with a seed (<code>OceanSpec.forSea(sea, seed)</code>); it answers <code>heightAt</code>, <code>normalAt</code>, <code>foamAt</code> and spray spots for effects. The sea is a part of its own, a surface at height 0, reading the land's depth.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="open-functions.html">Open functions</a>: the coast and the gullies.</li>
+        <li><a href="generators.html">Generators</a>: the scatter and the groundcover read the land.</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: the other "everywhere" things, placed by direction or round the camera.</li>
+        <li><a href="sounds.html">Sounds</a>: the brook's sound, placed on its course.</li>
+        <li><a href="physics.html">Physics</a>: the land as a heightfield; the wading rule.</li>
+        <li><a href="frames.html">Frames</a>: the placed kind.</li>
+        <li><a href="ex-terrain.html">The land</a>, written out.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Terrain built in stages that read what came before:</b> the brook reads the pressed ground and then carves it, and its water level is a running scan down the course. A design question.</li>
+        <li><b>A value that reads a part:</b> the pad depends on the cottage's place and the cottage stands on the land; a root <code>let</code> both read (<code>cottageSpot</code>) answers this one case, but keeping a part's ground position and its height apart in general is open.</li>
+        <li><b>Changing the land while running:</b> nothing digs or floods today; whether the land may have state.</li>
+        <li><b>A ground look from where you are:</b> the ground's color is chosen from its height, its facing, its masks, the distance to the eye, the size of a pixel on it and the time, not from texture coordinates, so neither a texture nor <code>painted</code> can state it. A design question.</li>
+        <li><b>A land's type:</b> the questions above (<code>forestDensity</code>, <code>groveDensity</code>, <code>pathDistance</code>, <code>brookDistance</code>, <code>dressed</code>) are the island's own; which of them every land must answer, and which are a world's additions, is open.</li>
+        <li><b>Edges:</b> which edges the vocabulary has beyond <code>sea</code> (wall, wrap and fall are illustrations), and what each answers past the grid.</li>
+        <li><b>Features in packages:</b> spline-carved features (paths, rivers, roads) are not in terraingen; a feature vocabulary the terrain owns does not exist yet.</li>
+        <li><b>Per-point filter or simulation:</b> the gullies filter and terraingen's erosion are two methods; does content name the method or the result?</li>
+      </ol>
+
+      <p><a href="fitted.html">&larr; Fitted and grown</a> | <a href="index.html">Contents</a> | <a href="materials.html">Materials &rarr;</a></p>
+    </div>
+  </body>
+</html>

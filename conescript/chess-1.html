@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Chess 1: A still life - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Chess 1: A still life</div>
+    </div>
+    <div class="text">
+      <p>This guide builds a chess set. This first page is a photograph you can walk into: two rooks on a slab of polished slate after the game is over, one standing and one fallen, lit the way a studio photographer would light them. The next page sets out the whole board, borrows the other pieces from a chess library, and lets you play.</p>
+
+      <figure>
+        <img src="chess-1.png" width="640" alt="A pale boxwood rook standing on a slab of dark polished slate, and a black ebony rook lying on its side behind it, against a seamless robin's-egg blue paper backdrop, both reflected in the slate">
+      </figure>
+
+      <h2 id="the-script">The whole world</h2>
+<pre>
+world studio {                                          // a still life: two rooks, the game over
+  folder materials {
+    material paper: pbr(color: srgb(170, 214, 222), roughness: 1);          // robin's-egg backdrop paper
+    material slate: [pbr(color: srgb(38, 40, 44), roughness: 0.08), reflective(amount: 0.8)];      // polished slate
+    material ebony: [pbr(color: srgb(30, 24, 22), roughness: 0.45), clearCoat(amount: 1, roughness: 0.04)];
+    material boxwood: [pbr(color: srgb(238, 212, 168), roughness: 0.5), clearCoat(amount: 1, roughness: 0.05)];
+  }
+
+  part backdrop {                                       // a seamless sweep: the paper runs under and up behind
+    fn sweep() shape {
+      let curve = [(1.5, 3), (1.5, 0.9), (1.469, 0.667), (1.379, 0.45), (1.236, 0.264),
+                   (1.05, 0.121), (0.833, 0.031), (0.6, 0), (-4, 0)];
+      loftAlong(profiles: [curve, curve], spine: spine.line(from: (-3, 0, 0), to: (3, 0, 0)), caps: false)
+    }
+    part paper: sweep(), material: materials.paper;
+  }
+  part slab: box(width: 1.1, height: 0.03, depth: 0.95),
+    material: materials.slate,
+    at: (0, 0, -0.075);
+
+  part rooks, at: (0, 0.03, 0) {
+    fn turned() shape {                                 // a rook, 57 cm tall
+      let body  = lathe(profile: [(0, 0), (0.150, 0), (0.150, 0.018), (0.143, 0.026), (0.140, 0.034),
+                                  (0.146, 0.042), (0.146, 0.050), (0.138, 0.058), (0.120, 0.064),
+                                  (0.112, 0.074), (0.098, 0.092), (0.090, 0.115), (0.086, 0.160),
+                                  (0.080, 0.330), (0.084, 0.370), (0.096, 0.392), (0.112, 0.400),
+                                  (0.112, 0.412), (0.104, 0.420), (0.110, 0.428), (0.122, 0.440),
+                                  (0.122, 0.560), (0.116, 0.568), (0.092, 0.568), (0.092, 0.545),
+                                  (0, 0.545)],
+                        steps: 96);
+      let slots = union([move(box(width: 0.4, height: 0.085, depth: 0.06), by: (0, 0.515, 0)),
+                         move(box(width: 0.06, height: 0.085, depth: 0.4), by: (0, 0.515, 0))]);
+      difference([body, slots])                        // four battlements
+    }
+    part white: turned(),
+      material: materials.boxwood,
+      at: (-0.15, 0, 0.05);
+    part black: turned(),
+      material: materials.ebony,
+      at: (0.01, 0.15, -0.3),      // fallen
+      rotation: rotation(92.8 deg, about: (0.85, 0, -0.5));
+  }
+
+  light key: sunLight(direction: (-0.55, 0.7, 0.55), color: color(1, 0.93, 0.84), lux: 50000 lux,
+                castsShadow: true);                     // the key, high on the left
+  light rimLeft: spotLight(4 m, color: color(1, 0.97, 0.92), intensity: 200000 candela, source: 0.25 m,
+                          aim: (1.1, -0.55, 1.2), cone: 0.4 rad, softEdge: 0.2 rad), at: (-1.1, 0.9, -1.2);
+  light rimRight: spotLight(4 m, color: color(1, 0.97, 0.92), intensity: 200000 candela, source: 0.25 m,
+                           aim: (-1.1, -0.55, 1.2), cone: 0.4 rad, softEdge: 0.2 rad), at: (1.1, 0.9, -1.2);
+  light glow: spotLight(4 m, color: color(0.95, 1, 1), intensity: 40000 candela, source: 0.3 m,      // on the paper
+                      aim: (0, 0.45, -1), cone: 0.8 rad, softEdge: 0.6 rad), at: (0, 0.15, -0.7);
+  light kicker: spotLight(4 m, color: color(1, 0.96, 0.9), intensity: 37000 candela, source: 0.4 m,   // faint, low right:
+                         aim: (-1.04, -0.07, -1.18), cone: 0.35 rad, softEdge: 0.2 rad), at: (1.3, 0.25, 1.3);  // the fallen crown
+
+  folder arrivals {                                       // the photographer: low, an 85 mm lens at f/4 focused on
+    arrival start,
+      at: (0, 0, 3.4),
+      facing: (0, -0.07, -1),
+      eye: 0.55 m,       // the fallen crown, opened
+      camera: camera(lens: 85 mm, aperture: 4, focus: 3.25 m, exposure: 1.3);   // for the pale paper
+  }
+}
+</pre>
+      <p>That is all of it: about fifty lines, and no picture or mesh file anywhere. Everything you see is made from these lines when the world opens. The rest of this page goes through them a piece at a time.</p>
+
+      <h2 id="parts">A world is a tree of named things</h2>
+      <p>Every line names a thing, and the line's first word says what kind of thing it makes: <code>part</code> for a physical thing such as each rook or the slab, <code>material</code> for how a surface takes light, <code>light</code> for a light, <code>arrival</code> for the place where you arrive, <code>folder</code> for a holder that only arranges, and <code>world</code> for the world itself. A named thing can hold other named things (its <b>members</b>), and the braces show which holds which:<code>paper</code> and <code>slate</code> are inside <code>materials</code>, both rooks are inside <code>rooks</code>, and everything is inside <code>studio</code>. The one at the top is the world itself.</p>
+      <p>A member is reached by its <b>path</b>, the names from the outside in, joined by dots: <code>materials.slate</code> is the slate inside the materials. A holder can be a part with a place in the world, like <code>rooks</code>, which stands both pieces on top of the slab with <code>at: (0, 0.03, 0)</code>, or a folder with no place, just a container for things that belong together, like <code>materials</code>.</p>
+
+      <h2 id="places">Where things are</h2>
+      <p>Positions are in meters. <code>x</code> runs left to right, <code>y</code> runs up, and <code>z</code> runs toward you. <code>at:</code> places a part relative to the part that holds it, so the white rook's <code>at: (-0.15, 0, 0.05)</code> is 15 cm left of the middle of the slab's top and 5 cm toward you. <code>rotation:</code> turns a part. The black rook's <code>rotation(92.8 deg, about: (0.85, 0, -0.5))</code> tips it just past lying flat, about an axis running across the slab, so it lies on its side as if it had been knocked over.</p>
+
+      <h2 id="shapes">A shape is a recipe, not a mesh</h2>
+      <p>A graphics card draws a solid object as a <b>mesh</b>: a surface made of triangles. A 3D editor would save each rook as tens of thousands of triangles. This world holds no triangles at all. It says how to make them. This is <b>procedural generation</b>: the world describes the steps that make each surface, and the browser runs those steps to <b>hydrate</b> the description into the mesh it draws.</p>
+      <p>The rook is made the way a woodturner makes one, in two steps.</p>
+<pre>
+lathe(profile: [(0, 0), (0.150, 0), (0.150, 0.018), ... (0, 0.545)], steps: 96)
+</pre>
+      <p><b>Turn it.</b> <code>lathe</code> spins a <b>profile</b> round the upright axis, as a lathe spins wood against a chisel. Each point in the profile is a pair: how far out from the axis, and how high, in meters. Read down the list and you are tracing the rook's outline from the middle of its base, out to the edge of the foot, in at the waist, up the long column, out again at the collar and up to the top of the turret, then back in to the axis. <code>steps: 96</code> says how many slices round the circle the browser makes; more is smoother.</p>
+<pre>
+let slots = union([box(...), box(...)]);
+difference([body, slots])
+</pre>
+      <p><b>Cut it.</b> A turned piece is round all the way round, and a rook's crown is not: it has four battlements. So the recipe cuts two slots across the top, crossing each other. <code>box</code> is a block between two values along each direction (<code>x: -0.2 ..= 0.2</code> reads "x from −0.2 to 0.2"). <code>union</code> puts the two blocks together into one shape, and <code>difference</code> takes that shape away from the turned body, leaving four battlements standing between the slots.</p>
+      <p>These steps are written once, inside <code>fn turned() shape { ... }</code>: a <b>function</b> named <code>turned</code> that makes a shape. <code>let</code> names a step's result so the next step can use it, and the last line is what the function gives back. Both rooks then say <code>turned()</code>, so the same recipe makes both, and each gets its own material and place.</p>
+      <p>The backdrop is made the same way. A photographer's <b>sweep</b> is a long sheet of paper hung high at the back that curves down and runs out flat under the subject, so there is no corner behind it to catch the light. <code>curve</code> is that bend as seen from the side; <code>loftAlong</code> carries it along a straight line from left to right, 6 m wide, and <code>caps: false</code> leaves its two ends open, as a sheet of paper is. The slab is a single <code>box</code>, 1.1 m by 95 cm and 3 cm thick.</p>
+      <p>The recipes stay small however detailed the shapes get, and the browser can hydrate them finer for something close to you and coarser for something far away.</p>
+
+      <h2 id="materials">A material says how a surface takes light</h2>
+      <p>A shape gives only the form. Its <b>material</b> says what the surface is like when light falls on it. <code>pbr(...)</code> describes it the way a physicist would (the name stands for physically based rendering). <code>color</code> is the color of the stuff itself, given by the 0 to 255 numbers a paint program shows. <code>roughness</code> runs from 0, a mirror-smooth surface whose highlight is a sharp point, to 1, a matte one like paper whose light is spread evenly in every direction.</p>
+      <p>A material can be made of <b>layers</b>, listed in square brackets, each adding something to the one below. Both rooks are wood with a lacquer on top. <code>clearCoat(amount: 1, roughness: 0.04)</code> is that lacquer: a thin, clear, glossy coat that throws its own crisp highlight over the softer sheen of the wood beneath. Boxwood is pale and ebony nearly black, and they share the same lacquer. The slate is dark and very smooth, and <code>reflective(amount: 0.8)</code> makes it a mirror for what stands on it, so each rook stands on its own reflection.</p>
+      <p>The materials are held in their own folder so that several shapes can share one. Change <code>boxwood</code>, and every piece made of boxwood changes.</p>
+
+      <h2 id="light">Light, the way a photographer sets it</h2>
+      <p>With no light the world would be black. This world is lit like a studio photograph, with each light given one job.</p>
+      <ul>
+        <li><b>The key</b> is the main light, the one that shows the shapes. <code>sunLight</code> is light that arrives from a <b>direction</b> rather than from a place, as sunlight does. <code>direction: (-0.55, 0.7, 0.55)</code> points toward it: high, to the left and toward you. <code>lux</code> is how much light falls on a surface facing it; 50,000 is a bright day. <code>castsShadow: true</code> asks for its shadows.</li>
+        <li><b>Two rim lights</b>, behind the pieces and to either side, shine back toward you. They draw a thin bright line along each rook's edge that lifts it off the background. A <code>spotLight</code> comes from a place (its <code>at:</code>), in a <code>cone</code> round where it is <code>aim</code>ed, fading over a <code>softEdge</code>. Its brightness is an <code>intensity</code> in candela. <code>source: 0.25 m</code> is the size of the lamp: a larger lamp gives softer shadows. The first number, <code>4 m</code>, is how far its light reaches.</li>
+        <li><b>The glow</b> is a soft spot aimed at the paper behind, so the backdrop brightens toward its middle and darkens toward its edges.</li>
+        <li><b>The kicker</b> is a faint light low on the right, there only to pick out the fallen rook's crown, which would otherwise be lost in its own shadow.</li>
+      </ul>
+
+      <h2 id="arriving">Where you arrive, and the camera you see through</h2>
+      <p>A world says where a person entering it may arrive. Its <b>arrivals</b> folder holds those places, and here there is one, <code>start</code>, 3.4 m in front of the slab. An arrival gives a place and a <b>facing</b>, the direction you look when you arrive: <code>(0, -0.07, -1)</code> is straight ahead and a touch down. <code>eye: 0.55 m</code> puts your eye low, level with the top of the pieces, where a photographer would crouch.</p>
+      <p>An arrival can also say what you see through. <code>camera(lens: 85 mm, aperture: 4, focus: 3.25 m)</code> is a portrait lens at f/4, focused on the fallen rook's crown, so the standing rook in front and the paper behind fall slightly out of focus, as they would in a photograph. <code>exposure: 1.3</code> opens the picture a little brighter than the meter would, as a photographer does for a pale subject such as this paper.</p>
+
+      <h2 id="opening">What happens when the world opens</h2>
+      <p>When the browser opens this file it does two things in order. First it <b>builds</b>: it runs each shape's recipe once to hydrate the meshes, turning and cutting each rook, and sets up the materials and the lights. Then it <b>starts</b> the world, and you are placed at the arrival. Nothing in this world changes, so once it has started there is nothing more to run. You can walk round the pieces and look at them from any side.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Swap the two materials, so the white rook lies fallen and the black one stands.</li>
+        <li>Change a number in the profile. <code>(0.080, 0.330)</code> is the narrowest part of the column; make it <code>(0.060, 0.330)</code> and the rook gets a slimmer waist.</li>
+        <li>Make the slots wider, for fatter gaps between the battlements, or add a third <code>box</code> to the <code>union</code> to cut six.</li>
+        <li>Turn off the two rim lights (delete their lines) and watch the rooks sink into the backdrop.</li>
+        <li>Change <code>aperture: 4</code> to <code>aperture: 1.4</code> for a much shallower focus.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>Five ideas, which the rest of the guide builds on. A world is a tree of named things, each written with the word for its kind. A shape is a recipe that the browser hydrates into a mesh: a turned profile, cut by a block, is a rook. A function writes a recipe once so that many parts can use it. A material says how a surface takes light, and can be built up in layers. Lights and a camera make the picture. The next page sets out the whole board: it borrows the other five kinds of piece from a chess library someone else wrote, places all thirty-two from six models, and lets you pick up a piece and move it.</p>
+
+      <p><a href="index.html">Contents</a> | <a href="chess-2.html">Chess 2: The board &rarr;</a></p>
+    </div>
+  </body>
+</html>

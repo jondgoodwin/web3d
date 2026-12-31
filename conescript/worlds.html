@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Worlds, Scenes and Regions - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Worlds, Scenes and Regions</div>
+    </div>
+    <div class="text">
+      <p>A world is partitioned in two different ways. <b>Scenes</b> are separate pieces of a world, joined only by portals: the island's top and its labyrinth are two scenes. <b>Regions</b> are pieces of one scene's content that need be active only when they might be seen: the cottage, the marina and lighthouse, the riding ground. A visitor goes from scene to scene through a portal, in a single step; a visitor walks from region to region without noticing a boundary. Both exist for the same reason: a world can be far larger than any one machine holds, and the visitor should never wait.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>World</dt><dd>What a file describes and a web address names: the root of the tree, written <code>world name</code> as the file's first line. It holds scenes, or, if there is only one scene, the scene's contents directly.</dd>
+        <dt>Scene</dt><dd>A truly separate piece of a world, with its own coordinate system, rules and rendering. Scenes share nothing but the portals between them.</dd>
+        <dt>Region</dt><dd>A part of one scene whose contents may be absent from a visitor's machine, with a stand-in drawn in their place. Any part can be one.</dd>
+        <dt>Stand-in</dt><dd>What a region looks like from far away: one simple thing to draw in place of all its parts. Its form is the <a href="construction.html#distant">distant form</a>.</dd>
+        <dt>Wake, sleep</dt><dd>A region wakes when its parts are brought in and made active, and sleeps when they are let go.</dd>
+        <dt>Occluder</dt><dd>Something that hides what is behind it from view: a city wall, a mountain, a cave's bend.</dd>
+        <dt>Zoning</dt><dd>Splitting a game world into zones loaded one at a time, as some online games do, usually with a pause and a loading screen at each crossing.</dd>
+      </dl>
+
+      <h2 id="world">The world above its scenes</h2>
+      <p>The world is the root of the tree, the kind of thing a file's first line makes with <code>world</code> (<a href="parts.html#kinds">Parts: the kinds</a>). It is not a part: it has no place, and it holds scenes. A <code>scene</code> is a separate space with its own coordinates; a world with one scene leaves the scene out, and its contents are written straight under <code>world</code>. A world of several scenes holds them as its children, and holds anything shared across scenes:</p>
+      <ul>
+        <li><b>the world's rules</b>, those that hold in every scene;</li>
+        <li><b>state that must survive moving between scenes</b>: a lever pulled in the labyrinth opens a gate on the island;</li>
+        <li><b>what a visitor carries from scene to scene</b> within the world (what crosses into another world is on <a href="portals.html#pass">Portals</a>).</li>
+      </ul>
+      <p>The world never needs to be loaded whole. A visitor's machine holds one scene, and the regions of it awake round the visitor. The server may hold more.</p>
+
+      <h2 id="scenes">Scenes</h2>
+      <ul>
+        <li><b>A scene is truly discrete.</b> It has its own coordinate system, its own rules, its own rendering, its own everything: its own sky or none, its own light, its own exposure.</li>
+        <li><b>Scenes have nothing in common except the portals between them.</b> Nothing in one scene's frames places it relative to another (<a href="frames.html#scenes">Frames</a>).</li>
+        <li><b>A scene need not be loaded while the visitor is in another.</b></li>
+        <li><b>Crossing is instant.</b> As the visitor nears a portal, the browser prepares and caches the scene beyond it, so that going through is immediate: no pause, no loading screen. This is zoning as some games do it, without the pause (<a href="loading.html#waking">Loading</a>; <a href="portals.html#ready">Portals: being ready</a>).</li>
+      </ul>
+
+      <h2 id="regions">Regions</h2>
+      <p>A region is one scene's content, active only when it might be seen. A world could be divided into six regions: the cottage, the marina and lighthouse, horse riding, race cars and so on. The visitor walks between them.</p>
+      <ul>
+        <li><b>The designer arranges the scene</b> so that not all of it need be active: buffer zones between regions, careful occlusion, a wall round a city so the city is not seen until the visitor is inside the gates.</li>
+        <li><b>Approaching a region,</b> the browser prepares it, draws part of it, then more as the visitor goes deeper.</li>
+      </ul>
+
+      <h3 id="anypart">Any part can be a region</h3>
+      <p>A region is a general mechanism, not a kind of part of its own: <b>a part whose contents may be absent, with a stand-in for when they are</b>.</p>
+      <ul>
+        <li><b>Regions nest arbitrarily deep:</b> a city, a district inside it, a house's interior inside that.</li>
+        <li><b>The model is the open world</b> of games. Over a mountain pass and down the other side, the visitor has moved to another region; into a cave or a dungeon, the same.</li>
+        <li><b>The aim is that regions are built into the world transparently,</b> with the tools helping the designer make every shift look seamless.</li>
+        <li><b>A dungeon may be a region or a scene.</b> Walked into continuously, it is a region; entered through a portal, a scene. The designer chooses.</li>
+      </ul>
+
+      <h3 id="standins">Stand-ins: a whole hierarchy seen from afar</h3>
+      <p>From a distance, a region is one simple thing to draw: the walled city with a few obvious landmarks and none of the detail inside. Up close, the stand-in hands over to the detailed parts, and the composite view goes away.</p>
+      <p>Today's level of detail (simpler versions of one mesh drawn further away) works one mesh at a time. A stand-in works on a whole hierarchy of parts. How a stand-in is described, the <b>distant form</b>, is on <a href="construction.html#distant">Construction: distant forms</a>.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>A world is written with <code>world</code> and a scene with <code>scene</code>: the first word of each line says what it makes. A world with a single scene leaves the scene out. A region has no word of its own yet; as an illustration only, it is written as what a part is:</p>
+<pre>
+world island {                                           // the world: the file's first line    // illustration
+  var leverPulled: bool = false,
+    lives: server;   // shared by both scenes   // illustration
+  scene surface {                                        // the island's top           // illustration
+    part cottage, at: (-16, land.height((-16, 0, 330)), 330) {
+      ...
+    }
+    part marina: region {                                // illustration
+      ...
+    }
+  }
+  scene labyrinth {                                      // its own coordinate system  // illustration
+    folder arrivals {
+      arrival gate, at: (0, 0, 291);                    // a published arrival (portals.html)   // illustration
+    }
+    part maze: region {                                  // illustration
+      ...
+    }
+  }
+}
+</pre>
+      <p>A lever in the labyrinth would write <code>island.leverPulled</code>; a gate on the island's top would follow it with a subscription (<a href="subscriptions.html">Subscriptions</a>). The labyrinth's numbers are its own coordinates: <code>(0, 0, 291)</code> means nothing on the island's top.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="waking">Waking a region</h3>
+      <p>Each region states <b>where it might be seen from</b>, as a zone round it (<a href="events.html#zones">Events: zones</a>). A tool generates that zone from the scene's occluders (the wall, the mountain pass), and the designer adjusts it. When an eye enters the zone, the region wakes:</p>
+      <ul>
+        <li>first its distant form;</li>
+        <li>then its parts, deeper as the eye goes deeper.</li>
+      </ul>
+      <p>The content states where the region can be seen from, which is the designer's intent. The browser chooses when and how much to load (<a href="loading.html#waking">Loading</a>). Whether "an eye" includes a portal's window and a far-seeing stone, as well as each visitor's own camera, is open (<a href="cameras.html#open">Cameras and views</a>).</p>
+
+      <h3 id="sleeping">A sleeping region</h3>
+      <p>A region asleep still has things worth seeing from afar: the lighthouse beam turning, the city's windows lighting at dusk. Its distant form may carry those few live values (a light, an animator) while the region's own logic sleeps. What keeps running while a region sleeps is stated by the region:</p>
+      <ul>
+        <li><b>nothing:</b> the region stands still until woken;</li>
+        <li><b>a summary:</b> a few values kept going, enough for its distant form and for waking in a believable state;</li>
+        <li><b>everything, on the server:</b> the region runs in full on the server while visitors' machines hold only its distant form.</li>
+      </ul>
+
+      <h3 id="what-the-content-states-and-what">What the content states, and what it does not</h3>
+      <p>Content states how the world is partitioned (which parts are scenes, which are regions), where a region can be seen from, and how ready a portal's destination must be. It never states when to fetch, how much to hold or what to drop: those are the browser's, by distance, approach and budget, as every resource decision is (<a href="parts.html">Parts: what a part cannot do</a>).</p>
+
+      <h3 id="region-asleep-is-still-in-the">A region asleep is still in the tree</h3>
+      <p>A region's path names it whether or not its contents are on a given machine: <code>island.surface.marina</code> is the marina's identity while the visitor is at the cottage. Being absent is execution state, as a rider's being carried is; it does not change the tree (<a href="parts.html">Parts: a path is identity, not location</a>). What logic may do with a part in a sleeping region is open.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="parts.html">Parts</a>: the kinds of named thing, the world among them; any part a region.</li>
+        <li><a href="frames.html">Frames</a>: each scene has its own coordinate system.</li>
+        <li><a href="loading.html">Loading</a>: preparing a scene, waking a region, caching.</li>
+        <li><a href="portals.html">Portals</a>: the only joins between scenes, and between worlds.</li>
+        <li><a href="events.html#zones">Events: zones</a>: the seen-from zone that wakes a region.</li>
+        <li><a href="construction.html#distant">Construction: distant forms</a>: what a region looks like from afar.</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: a scene's own sky and settings.</li>
+        <li><a href="distribution.html">Distribution</a>: what the server holds while a visitor's machine holds one scene.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Spelling of a region.</b> Whether a region needs a word at all, or is any part that has a stand-in or a seen-from zone. (<code>world</code> and <code>scene</code> have their words; leaving out the scene of a one-scene world is the designer's call.)</li>
+        <li><b>A scene's own clock.</b> A scene has "its own everything". The pages speak of "scene time" for the world's one clock; whether each scene has its own day, or all share the world's, is not stated (<a href="sky-and-weather.html#open">Sky and weather</a>).</li>
+        <li><b>One word, several meanings.</b> "Region" is also a region of a shape (<a href="composing.html">Recipes</a>), a named region of a product such as a scalp (<a href="fitted.html#open">Fitted and grown</a>), and, elsewhere, the labyrinth as a place with its own settings (<a href="sky-and-weather.html#open">Sky and weather</a>, <a href="cameras.html#open">Cameras</a>). One word for all, or a new word for some.</li>
+        <li><b>Logic that reaches into a sleeping region or another scene.</b> A rule that reads a field in the labyrinth, or a part in a region no visitor's machine holds: whether it runs only on the server, is refused, or must go through world state shared at the top.</li>
+        <li><b>What a sleeping summary is,</b> and how a region states one; and what state a region wakes in after a long sleep, for a visitor arriving late (<a href="distribution.html">Distribution: late arrival</a>).</li>
+        <li><b>What a visitor carries between scenes,</b> as world state keyed by body, against what a person carries between worlds, which is outside the content (<a href="outside.html">Outside the content</a>).</li>
+        <li><b>Zones across regions:</b> a zone whose volume spans two regions, one awake and one asleep (<a href="events.html#open">Events</a>).</li>
+        <li><b>Scenes, or one space</b> (a design question): the island's code keeps the labyrinth in the island's own coordinates, 300 m down and told apart by height, and lands a body offset from the pane, where this page has scenes with coordinates of their own, arrival points, and per-place settings (light, exposure, far distance, sky). Which arrangement, and where a place's settings live.</li>
+      </ul>
+
+      <p><a href="loading.html">&larr; Loading</a> | <a href="index.html">Contents</a> | <a href="portals.html">Portals &rarr;</a></p>
+    </div>
+  </body>
+</html>

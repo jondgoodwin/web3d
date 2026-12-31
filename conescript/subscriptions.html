@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Subscriptions - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Subscriptions</div>
+    </div>
+    <div class="text">
+      <p>Everything that changes in a world changes in one of three ways:</p>
+      <table>
+        <tr><th>Mechanism</th><th>What it is</th><th>When it acts</th></tr>
+        <tr><td><b>Calc</b> (this page)</td><td>A value defined from other values: <code>calc name: type = expression</code>, or a setting written as a formula.</td><td>Whenever an input changes.</td></tr>
+        <tr><td><a href="events.html">Event</a></td><td><code>on(trigger, action)</code>: when something happens, do something once.</td><td>When the trigger fires.</td></tr>
+        <tr><td><a href="animators.html">Animator</a></td><td>A process that takes a value from here to there over time, built and then started.</td><td>Every tick until it ends or is stopped.</td></tr>
+      </table>
+      <p>A <b>calc</b> works like a cell in a spreadsheet. Say once "the light's strength is the bulb's glow times 0.45 candela per nit, times the gain", and whenever the glow or the gain changes, the light follows by itself; no line anywhere "updates" it. A calc is worked out again whenever anything it reads changes, the clock included, in dependency order. The engine keeps it current. If calcs read one another in a loop, the world is rejected when it loads.</p>
+      <p>A formula lives on its owner. A calc is written where the thing it defines belongs: a field's own declaration, or the owner's line or block. Events and animators name their targets; where a rule sits is a matter of arrangement, not meaning.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+<pre>
+calc name: type = expression        // a declared field, defined by a formula
+setting: expression                 // a built-in setting of a part (tint, intensity, solid ...), on that part's own line
+</pre>
+      <p>A <code>calc</code> states its type, like any declared field (fields.html). A built-in setting needs no declaration: <code>tint: expression</code>, written after the colon on the part's own line like any setting, is the formula for the part's tint. The expression may name any value the author can address: a field of this named thing (<code>glow</code>), another's (<code>self.parent.lantern[13].glow</code>), a material's (<code>materials.lanternBulb.glow</code>), what another part answers (<code>land.height(here)</code>), the clock (<code>now(world)</code>, <code>now(sim)</code>).</p>
+<pre>
+// The world's lamp level, and what follows it
+var lampLevel: fraction = 0, within: 0 ..= 1
+
+// on the material lanternBulb:
+glow: lampLevel * bulbBrightness.at(eveningHour(hour(now(world))))
+// on the material lanternGlass:
+glow: materials.lanternBulb.glow * 0.09
+// on the material lanternHead:
+glow: materials.lanternBulb.glow * 0.0015
+// on the material room:
+glow: materials.lanternBulb.glow * 0.4
+
+// In the lantern: two events (in, out) become one value a formula can read
+calc near: bool = occupied(post, by: me), lives: client
+// on the part glass:
+tint: gain
+// on the part bulb:
+tint: gain
+// on the part light:
+intensity: materials.lanternBulb.glow * cdPerNit * gain
+
+// The balloon: riding is never stored, only launched
+var launched: moment = never, lives: server
+calc riding: bool = now(sim) - launched &lt; 170 s
+</pre>
+      <p>In this example the bulb's glow is about 2,800 nits at dusk (17:28), falling to 1.3 nits from 20:00: the lamp level times a brightness that follows the hour, read from the world's <a href="values.html#curves">curve</a> <code>bulbBrightness</code>, eight evening hours blended on a log scale (a morning hour mirrored about noon). The light gives <code>cdPerNit</code>, 0.45 candela per nit. The balloon is riding for 170 s after its last launch.</p>
+
+      <h3 id="block-as-the-expression">A block as the expression</h3>
+      <p>Where a value takes several steps to say, the expression may be a block: local names, then a last line, written without a semicolon, whose value is the block's (blocks.html). In Cone's form, the balloon's burner, which fires in bursts whose rhythm depends on where the ride is:</p>
+<pre>
+// on the part flame:
+calc firing: bool = {
+  let t             = now(sim);
+  let landed        = launched + ride.length();
+  let reachedSummit = launched + ride.timeAt(along: course.pointNamed(summit));  // about 70 s into the ride
+  let quiet         = landed - 45 s;
+  let burst = if launched == never {
+    pulse(from: start(sim), every: 4 s, for: 3 s, at: t)
+  } else if t &gt;= landed {
+    pulse(from: landed, every: 4 s, for: 3 s, at: t)
+  } else if t &lt; reachedSummit {
+    pulse(from: launched, every: 5 s, for: 3.2 s, at: t)
+  } else if t &lt; quiet {
+    pulse(from: reachedSummit, every: 20 s, for: 1.5 s, at: t)
+  } else {
+    until(pulse(from: reachedSummit, every: 20 s, for: 1.5 s, at: quiet), quiet)
+  };
+  burst.contains(t)
+};
+// on the part roar:
+gain: if flame.firing { 1.5 } else { 0 };
+</pre>
+      <p>On the ground: 3 s on in every 4; climbing to the summit: 3.2 s in every 5; after it, 1.5 s in every 20; nothing in the last 45 s. <code>pulse</code>, <code>until</code> and <code>span</code> are defined on <a href="blocks.html#value">Blocks</a>. <code>summit</code> is a point of the course and <code>reachedSummit</code> a moment; the notation refuses a local name that hides a name its own definition reads.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="it-defines-the-value-outright">It defines the value outright</h3>
+      <ul>
+        <li><b>A calc is never written</b> by <code>set</code> or by an animator. Nothing else may write it. To animate something a formula defines, animate one of its inputs: to end the ride early, the content would change <code>launched</code>, not <code>riding</code>.</li>
+        <li><b>It is recomputed when an input changes,</b> in dependency order. How often, and whether a small change is worth sending, is the engine's business, not the content's.</li>
+        <li><b>A calc that reads the clock is a value over time with no animator.</b> Between 18:00 and 20:00 the bulb dims from about 800 to 1.3 nits with nothing running but a formula. Steady motion is the same: <code>rotation: rotation(now(world) * 30 deg/s)</code> on a part's line turns it with no rule and no start.</li>
+        <li><b>There is no trigger.</b> A calc has no <code>always</code> and no <code>while</code>; it simply is.</li>
+        <li><b>A loop is rejected.</b> If calcs read one another in a circle, the world is refused when it loads.</li>
+        <li><b>A <code>let</code> may not read a changeable value.</b> A <code>let</code> whose formula reads a <code>var</code> or a <code>calc</code> is an error: "did you mean calc?".</li>
+      </ul>
+
+      <h3 id="value-block-may-not-act">A value block may not act</h3>
+      <p>The block inside a <code>calc</code> is a pure calculation. It may not <code>set</code>, <code>start</code>, <code>spawn</code>, <code>send</code>, <code>say</code> or <code>play</code>, because the engine recalculates a value when and as often as it chooses (every frame, only when an input changes, on the server, on each visitor's machine), so an act inside one would happen an unknown number of times in unknown places. Observations that change nothing in the world, such as a line written to a debug log, are allowed. This discipline is what makes recalculation safe, and so makes the spreadsheet way of working possible at all.</p>
+
+      <h3 id="calculate-then-kick-something-off">Calculate, then kick something off</h3>
+      <p>To act when a calculated value changes, write two lines: the calculation as a <code>calc</code>, and a rule that watches it with <code>became</code>. The rule fires once, at the moment the value becomes true, however often the value is recalculated (events.html). An illustration:</p>
+<pre>
+calc home: bool = launched != never &amp;&amp; !riding;
+on(became(home), play(sound.chime, at: basket));       // illustration
+</pre>
+
+      <h3 id="several-effects-on-one-value-the">Several effects on one value: the author's formula</h3>
+      <p>Every value is one value. When several things affect one thing, each effect gets its own value, driven by its own animator or calc, and the value seen is a formula over them that the author writes. The lantern's light is already three effects multiplied: the lamp level, the hour's brightness and the nearness gain. An illustration with two more:</p>
+<pre>
+var flicker: number = 0;    // illustration: its own looping animator
+var flash   : number = 0;   // illustration: up and back in a fraction of a second
+// on the part light:
+intensity: clamp(materials.lanternBulb.glow * 0.45 candelaPerNit * gain
+                 + flicker + flash, within: 0 ..= maxIntensity)
+</pre>
+      <p>The author decides whether effects add, multiply or are clamped, and has to: an animated value and a bound value acting together can never combine by a rule nobody wrote. What it costs: an effect added later needs its own named value and a change to the formula. What it buys: one value per name; state that is plain values; no engine policy hidden in combine modes.</p>
+      <p><b>Poses blend the same way.</b> A wave over a walk is a formula over two poses, using the pose library's blending, and the wave's fade in and out is an animator on its weight:</p>
+<pre>
+// on the part body:
+pose: add(blend(gait.pose, hailPose, weight: wave,
+                mask: bones([rightUpperArm, rightForearm, rightHand, neck, chest])),
+          spellPose)
+</pre>
+
+      <h3 id="build-time-and-live-one-mechanism">Build-time and live: one mechanism</h3>
+      <p>A <b>build-time</b> calc is one whose inputs stop changing once the world is built: a placement at <code>(p.x, land.height(p), p.z)</code>, the brook's level from the land. A <b>live</b> one keeps following its inputs: the light from the glow. Both are written as formulas. A world states <b>what depends on what</b>; when the engines recompute is their business.</p>
+
+      <h3 id="deriving-a-kind-a-product-or">Deriving a kind, a product or an image</h3>
+      <p>The value may be more than a number. A part's kind and its solid can be written as formulas, and a live picture can be wired the same way. Each sits on its owner:</p>
+<pre>
+// on the part pane:
+kind: if open { portal(link, shows: labyrinth) } else { mirror };    // the looking-glass
+// on the part house:
+solid: if open { difference([house.shape, notch(...)]) } else { house.shape };
+// on the part sign:
+image: gateCamera.picture;                                           // illustration
+</pre>
+      <p>Whether a field may change a part's kind or product this way, or a part may change type, or two parts are shown one at a time, is open.</p>
+
+      <h3 id="when-it-runs-and-where">When it runs, and where</h3>
+      <p>Each tick, in order: events are handled; animators are stepped and write their values; then the calcs whose inputs changed are recomputed, in dependency order; then physics steps. Where a calc runs follows from what it reads: one that reads a server-only field runs on the server; one whose inputs every machine has costs nothing on the network, since every machine can work it out. To begin with, the server runs the world's logic and sends results.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="events.html">Events</a>: <code>became</code> watches a calc.</li>
+        <li><a href="animators.html">Animators</a>: the cells formulas read.</li>
+        <li><a href="blocks.html">Blocks</a>: value blocks and acting blocks.</li>
+        <li><a href="fields.html">Fields</a>: the targets.</li>
+        <li><a href="images.html">Images</a>: a live image from a source, wired by subscription.</li>
+        <li><a href="distribution.html">Distribution</a>: where a subscription runs.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>A loop of calcs:</b> a loop is rejected when the world loads, so the example needs rethinking. The brook's level reads the land's height, and the land is carved by the brook.</li>
+        <li><b>Relevance to each view:</b> "faces within 40 m" is neither client, server nor both.</li>
+        <li><b>Which observations a value block may make.</b> A debug log, yes; a counter or a timing that a later rule could read, no longer an observation.</li>
+        <li><s>Derivation as a relation of its own</s> Answered: a formula is written on its owner, as <code>calc</code> or as a setting; there is no separate <code>derive</code>.</li>
+      </ul>
+
+      <p><a href="overlays.html">&larr; Overlays, HUDs and speech</a> | <a href="index.html">Contents</a> | <a href="events.html">Events and triggers &rarr;</a></p>
+    </div>
+  </body>
+</html>

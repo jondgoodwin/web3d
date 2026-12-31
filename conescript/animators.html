@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Animators - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Animators</div>
+    </div>
+    <div class="text">
+      <p>An <b>animator</b> takes a value from here to there over time: the lamp level from 0 to 1 over 15 seconds at dusk, the balloon along its course for 170 seconds, a smile easing in. It is the third of the three ways a value changes, beside calcs and events (subscriptions.html). Two ideas carry most of the design:</p>
+      <ul>
+        <li><b>An animator is built, then started.</b> A named function builds it as a value that does nothing: it can be stored, grouped, or put in a sequence. <code>start</code> puts it into the tick, the world's step of time, and returns a handle.</li>
+        <li><b>One value per name.</b> An animator writes its value directly and leaves it where it ends. One motion per value at a time: the newest start takes over from wherever the value has got to, so nothing jumps. Several effects on one thing are separate values, combined by a formula the author writes.</li>
+      </ul>
+      <p>The animators are provided by the <b>tweenstack</b> package.</p>
+
+      <h2 id="terms">Terms</h2>
+      <dl>
+        <dt>Tick</dt><dd>One step of the world's time. The simulation steps, for example, 60 times a second.</dd>
+        <dt>Pure</dt><dd>An animator whose value at any moment is a formula of the time since it started: a fade, keys, a ride along a curve. Two machines that agree on its start moment agree on everything.</dd>
+        <dt>Stepped</dt><dd>An animator that remembers where it has got to and moves on from there each tick: a chase following a moving target, or a flock. It is state. A world writes its own with <code>stepAnimator</code> (<a href="#your-own">below</a>).</dd>
+        <dt>Easing</dt><dd>How progress from 0 to 1 is spread over the duration: linear moves the same amount each second; an S-shaped ease starts slowly, is quickest in the middle and ends slowly.</dd>
+        <dt>Clock</dt><dd>Every duration counts a clock. Simulation time is the default and is not written: <code>0.4 s</code> is simulation time, which can pause or slow under load. The others are written when meant: <code>world(15 min)</code>, the world's day and calendar, which runs as fast against simulation time as the world's day length says (<a href="values.html#day-length">Values: the day length</a>); <code>real(0.2 s)</code>, the person's own time, only for comfort and interface.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="build-start-stop">Build, start, stop</h3>
+<pre>
+let ride = along(envelope.place, spine: course, over: 170 s, ease: ends(20 s), face: byPoint(views));
+...
+on(clicked(cap), {
+  if !riding { set(launched, now(sim)); start(ride); }
+});
+
+let h = start(transition(opacity, to: 0, over: 6 s, delay: 14 s));
+stop(h);
+on(ended(h), ...);
+</pre>
+      <p>An animator is named with <code>let</code>, as in Cone. The handle <code>start</code> returns may instead be kept in a field, <code>set(hailing, start(...))</code>, so a handler can test it and wait for it; both are in use. Whether a one-word "build and start at once" is worth adding as sugar is left for later.</p>
+
+      <h3 id="kinds">The kinds</h3>
+      <table>
+        <tr><th>Kind</th><th>Function</th><th>Pure?</th><th>What it does</th></tr>
+        <tr><td>Transition</td><td><code>transition(target, to:, over:, ease:, from: current)</code>; on a pose, also <code>lift: fn(s: fraction) meters</code></td><td>yes</td><td>From the value it has when it starts (or a given <code>from</code>) to <code>to</code>, over a duration, eased (cubic in-out when <code>ease:</code> is left out and it does not repeat). A pose's place and rotation move together (<a href="#pose">below</a>). The target may also be a record whose fields are all numbers, colors or places (the weather's <code>weatherState</code>, <a href="values.html#records">Values: records</a>): each field fades together, in a straight line, with the same eased progress. <code>to:</code> is a fixed target: a part (the held part glides level over its middle), or a value.<br><br><strong><code>by:</code> instead of <code>to:</code></strong> (<code>transition(raise, by: (0, 0.04, 0), over: 0.15 s)</code>, where <code>raise</code> is a <code>var</code> of the held part, read by its <code>at:</code>) is a change, not a place: the value moves by that much from where the part stands when the transition starts, or, if an earlier transition of the same value is still running, from where that one is heading (the new one replaces it). So <code>to: s</code> and then <code>by: (0, -0.04, 0)</code> in one rule means "glide to the square, then end 4 cm lower than the glide's end": a chess piece lifted 4 cm when picked comes down to the board when placed. Nothing is remembered: a <code>to:</code> glide stays level and does not undo an earlier <code>by:</code>; the world says the drop itself. What <code>to:</code> keeps (the height, for the level glide) it keeps from the same place <code>by:</code> starts from: where a running transition of that value is heading, else where the value stands now. So a piece placed while its lift is still running keeps the whole lift, and the <code>by: (0, -0.04, 0)</code> drop still lands it on the board. The change is written out as numbers (<code>(0, -0.04, 0)</code>, not a computed value, for now, and the compiler says so); <code>to:</code> and <code>by:</code> together is refused, naming both.</td></tr>
+        <tr><td>Keyframes</td><td><code>keys(target, [key(time, value, ease), ...], loop: once | loop | pingpong)</code></td><td>yes</td><td>Through a list of values at times.</td></tr>
+        <tr><td>Along a curve</td><td><code>along(target, spine:, over:, ease:, face: forward | none | byPoint(views))</code></td><td>yes</td><td>A place carried along a curved line in space, a <code>spine</code> (<a href="shape-tools.html">Appendix: shape tools</a>), at one speed by arc length (the ease shapes the ends only), optionally turning as it goes. The spine's points are offsets from the target's rest place, in its parent's frame. <code>byPoint(views)</code> is a list with one entry for each of the spine's points: a flat point <code>(x, z)</code> to face there, or <code>None</code> for "as it stands".</td></tr>
+        <tr><td>Clip</td><td><code>clip(name, on: body, mask: bones([...]), fadeIn:, fadeOut:)</code></td><td>yes</td><td>A gesture or gait played on a pose, over some bones.</td></tr>
+        <tr><td>Chase</td><td><code>chase(target, toward: expr, speed: rate(amount, per: d))</code> or <code>settle: rate(share, per: d)</code></td><td>no: it remembers where it got to</td><td>Follows a target that may move.</td></tr>
+        <tr><td>Spring</td><td><code>spring(target, to:, stiffness:, damping:)</code></td><td>while its target is fixed</td><td>A damped spring towards a goal, carrying its speed when the goal moves.</td></tr>
+        <tr><td>Your own</td><td><code>stepAnimator(target, step: fn(target, dt: duration) bool)</code></td><td>no: it is state</td><td>Calls a function the world writes on every tick, with the tick's length; the function calculates and assigns (<a href="#your-own">below</a>).</td></tr>
+      </table>
+      <p>The six named kinds are the library's ready-made animators. A world that needs something they do not do writes its own with <code>stepAnimator</code>, the same mechanism the library's stepped kinds use. Chase and spring are step functions the library ships, and a world could write either itself.</p>
+
+      <h3 id="your-own">Your own animator: a step function</h3>
+<pre>
+part flock, lives: client {
+  var birds: List[bird] = startFlock(seed: 7);
+  on(created, start(stepAnimator(birds, step: flockStep)));
+}
+
+fn flockStep(birds: List[bird], dt: duration) bool {
+  each b in birds {
+    b.velocity = steer(b, birds, ground: land, dt)
+    b.place = b.place + b.velocity * dt
+  }
+  true                                   // keep going; false ends the animator
+}
+</pre>
+      <p><code>stepAnimator(target, step:)</code> builds an animator like any other. It is started, stopped and replaced in the same way, and raises the same events. On every tick of the simulation it calls <code>step</code> with its target and <code>dt</code>, the tick's length. The step reads whatever it needs, assigns new values, and returns <code>true</code> to carry on or <code>false</code> to end (<code>ended(h)</code> then gives the reason "finished").</p>
+      <ul>
+        <li><b>Timing is the engine's.</b> The simulation ticks in fixed slices (<a href="#terms">Terms</a>), whatever the frame rate, so <code>dt</code> is always the same length. A slow frame runs several ticks; a fast machine draws several frames for each tick and smooths between the last two; a paused clock runs none. The content states nothing about this. Fixed slices are what make the result the same on every machine that starts from the same state, and what stop one long frame from becoming one huge jump (a bird through the ground, a spring flung apart).</li>
+        <li><b>The timing options</b> (<a href="#timing-on-every-animator">above</a>) apply: <code>delay:</code>, <code>begin:</code> and <code>rate:</code> as for any animator. A step function has no length of its own, so <code>repeat:</code> and <code>direction:</code> do not apply.</li>
+        <li><b>The flock</b> on the island is this: <code>boidflock.flock(...)</code> (<a href="behaviors.html#boidflock-a-population">Package behaviors</a>) is the library's step function with its tuned numbers, started by the package. A world may use it, wrap it, or write its own flock.</li>
+      </ul>
+
+      <h3 id="timing-on-every-animator">Timing, on every animator</h3>
+      <table>
+        <tr><th>Option</th><th>Meaning</th></tr>
+        <tr><td><code>delay: d</code></td><td>Wait <code>d</code> before beginning. Nothing is written meanwhile; the value keeps what it had.</td></tr>
+        <tr><td><code>repeat: n</code> or <code>repeat: forever</code></td><td>Run <code>n</code> times (fractions allowed), or for ever.</td></tr>
+        <tr><td><code>direction: normal | reverse | alternate</code></td><td>Forward, backward, or forward and back on alternate passes.</td></tr>
+        <tr><td><code>hold</code></td><td>What shows outside its active time (see below).</td></tr>
+        <tr><td><code>rate: r</code></td><td>Its own clock's speed: 2 runs a 2 s transition in 1 s.</td></tr>
+        <tr><td><code>begin: moment</code></td><td>Start at a stated moment, which may be in the past: the lamps' <code>begin: dusk.due</code>. A moment in the future makes the animator wait, holding its starting value (nothing is written meanwhile), until that moment.</td></tr>
+        <tr><td><code>ease:</code></td><td>The easing (below). Left out, a <b>repeating</b> animator is linear and any other is cubic in-out, chosen once when it starts.</td></tr>
+      </table>
+
+      <h3 id="composition">Composition</h3>
+<pre>
+together([a, b, c])            // all at once; ends when the last ends
+sequence([a, b, c])            // each starts when the one before ends
+stagger([a, b, c], lag: d)     // each starts d after the one before
+one_of([a, b, c])              // starting one stops the others
+</pre>
+      <p>Each takes its animators as one list.</p>
+      <p>A composed animator is an animator, so groups nest and take every timing option.</p>
+
+      <h3 id="easing">Easing</h3>
+      <p><code>linear</code>; <code>smoothstep</code>, an S-shaped ease, 3s<sup>2</sup> - 2s<sup>3</sup> of the progress s, flat at both ends (the props' glide home); <code>ease(family, in | out | inOut)</code> over the standard families (quadratic, cubic, quartic, quintic, sine, exponential, circular, back, elastic, bounce); <code>bezier(...)</code>; <code>steps(n)</code>, which jumps instead of gliding. The ride's <code>ends(d)</code> is an easing of its own: see "End ramps" below.</p>
+      <p><b>The default.</b> When <code>ease:</code> is left out, a repeating animator (more than one pass, or for ever) is <code>linear</code> and any other is cubic in-out, chosen once, when it starts, so it does not depend on the order the options were written in. A member of a repeating group is judged by its own repeat.</p>
+
+      <h3 id="pose">A pose: place and rotation together</h3>
+      <p>A part's <code>pose</code>, its place and its rotation (<a href="values.html#turnings">Values: rotations and poses</a>), may be moved as one value. A transition on it eases both with the same progress: the place along the straight line between, the rotation the shortest way round. <code>lift</code> adds a height to the place as the progress <code>s</code> goes from 0 to 1, so a thing can rise over what lies between and come down where it belongs.</p>
+<pre>
+start(transition(p.pose, to: p.home, over: 1.4 s, ease: smoothstep,
+                 lift: fn(s: fraction) meters { 0.7 m * sin(180 deg * s) }));
+</pre>
+      <p>At eased progress <code>s</code>, the place is <code>lerp(from.place, to.place, t: s) + (0, lift(s), 0)</code> and the rotation <code>mix(from.rotation, to.rotation, s)</code>. The props' glide home rises 0.7 m at its middle and lands with no lift, in 1.4 s. A transition is started per part, so a rule over many parts starts one for each that should move (<code>each p in ...</code>), and the others stay as they are (<a href="physics.html#acting-on-physics">Physics: bowling on the lawn</a>). Started on a body's pose, it takes the body out of the physics world until it ends, and the body is then asleep where it was left (<a href="#tick-and-physics">The tick, and physics</a>).</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="one-value-per-name-the-newest">One value per name, the newest taking over</h3>
+      <p>An animated value is a cell that formulas read. Its motion changes it each tick; when no motion is running it holds its value, its starting value or wherever its last motion left it. A flash that goes up and comes back rests at 0 because its motion ends there. There is no hidden stored value under a shown one.</p>
+      <p><b>Within one value, one motion at a time.</b> If dawn's fade starts on <code>lampLevel</code> while dusk's is still running, dawn's takes over from wherever the level has got to. Each switch starts a linear transition on the lamp level's one field, and the newest takes over. Two motions meant to act together are two values and a formula: a flicker and a flash on one light are <code>flicker</code> and <code>flash</code>, summed by the light's <code>intensity: clamp(... * gain + flicker + flash, within: 0 ..= maxIntensity)</code> (an illustration; subscriptions.html). A flash that starts while the flicker runs does not interrupt it, because they are different values; a second flash on <code>flash</code> takes over from the first.</p>
+      <p>The rule is precise:</p>
+      <ul>
+        <li><b>Ownership goes by the order of start calls.</b> A start supersedes every earlier animator on the fields it writes, running or still waiting to begin, at the call. One that no longer writes anything ends with the reason "superseded"; a waiting one never starts.</li>
+        <li><b>The new one starts from the value as it is then</b>, so replacing one by another shows no jump. A spring also takes the speed the value had, from the last two ticks.</li>
+        <li><b>A group that loses some of its values</b> to a later start goes on writing the rest.</li>
+        <li><b>An animator that has run its course</b> writes its end value and leaves; the value stays.</li>
+      </ul>
+      <p>"The newest takes over" is not always what a world wants. The hail ignores a second press during a hail; the ride ignores a click during the ride; a spell starts afresh rather than from the current value; the cap stays down 0.25 s after the latest click. The examples write each exception as a guard in the handler (<code>if hailing == None { ... }</code>, <code>if !riding { ... }</code>). The cap's case turns out to need none: a click during the dip starts a new dip, which takes over and holds the cap down 0.25 s from that click. Whether the rule is a default the author overrides with a guard, or needs a stated alternative on the animator, is <b>open</b> (see Open questions).</p>
+
+      <h3 id="starting-in-the-past">Starting in the past</h3>
+      <p>An animator may begin at a moment already gone: <code>begin: dusk.due</code>. A pure animator started that way is sampled at the time since that moment, so a machine that reads the dusk message late, or a visitor who arrives mid-fade, agrees with one that was there. One already past its end writes its end value and ends. No event of the skipped time is raised (a "started" event is, now). Whatever it reads from the value when it starts (a transition's <code>from</code>, when none is given) is the value at the call.</p>
+      <p>A moment in the <i>future</i> is the other way: the animator waits, holding its starting value (what the value had when it was started), and begins at that moment. The island's dusk and dawn fades use the past case (<code>begin: dusk.due</code>) and are timed from the moment the message was for.</p>
+      <p>A <b>stepped</b> animator (a chase, or a group holding one) cannot be replayed from a moment it was not stepped through: its value depends on the targets it was given along the way. It starts now, whatever <code>begin</code> says. A spring is pure until its goal moves, so it is sampled in the past like a transition.</p>
+      <p>For example, a linear 0 to 10 over 10 s started at 15 s and first seen at 20 s shows 5.</p>
+
+      <h3 id="clock-running-backward">The clock running backward</h3>
+      <p>Time is in the language, and a clock can be paused, run fast, or set back. When the world's clock is set back:</p>
+      <ul>
+        <li><b>A pure animator goes back with it.</b> Its clock moves back by the time times its rate: evaluated at the earlier moment, it shows what it showed then. A linear 0 to 10 over 10 s shows 2, 8, 3 and 5 at 2, 8, 3 and 5 s, in that order.</li>
+        <li><b>One that had ended comes back</b> if the moment is before its end, and ends again going forward, with a second "ended" event. One set back before its start is waiting again, and the value shows what it held before the animator took it.</li>
+        <li><b>Only the value's latest animator is kept.</b> Once another has started on the value, time set back to before that one shows the value as that one found it, not what an earlier, superseded animator showed.</li>
+        <li><b>A stepped animator does not run backward.</b> Its clock holds while time runs backward, and it goes on from where it is when time next moves forward.</li>
+        <li><b>The jump back raises no event.</b> It is a seek, not playback. Crossing a marker, a repeat or an end forward again raises it again.</li>
+      </ul>
+      <p>Separately, one animator's own rate may be negative, which runs that animator backward while the world's clock runs forward.</p>
+
+      <h3 id="two-kinds-of-chase-speed-and">Two kinds of chase: speed and settle</h3>
+      <p>A chase follows a target that may move, so it remembers where it got to. Both kinds are used:</p>
+      <table>
+        <tr><th>Spelling</th><th>Motion</th><th>Example</th></tr>
+        <tr><td><code>chase(gain, toward: if near &amp;&amp; lampLevel &gt; 0 { nearGain } else { 1 }, speed: rate(nearGain - 1, per: 0.4 s))</code></td><td><b>Steady rate.</b> Moves towards the target by a fixed amount per time and stops on it, never past it. A full swing from 1 to <code>nearGain</code>, 1.45, takes 0.4 s; a visitor inside for only 0.2 s takes the gain to about 1.22 before it turns back.</td><td>A lantern's nearness gain, whose goal moves when nearness or the lamp level changes it.</td></tr>
+        <tr><td><code>chase(smile, toward: if hailing != None { 0.85 } else { 0 }, settle: rate(99%, per: 0.35 s))</code></td><td><b>Settling.</b> Closes a share of the remaining gap in each stated time: quick at first, slow at the end. From 0 it is at about 0.54, 63% of the way, after 0.076 s, and within 0.01 of 0.85 after 0.35 s.</td><td>A smile; a sound's shelter, <code>settle: rate(63%, per: 0.8 s)</code>.</td></tr>
+      </table>
+      <p>A steady-rate chase stays registered on its target, ready for the target to move, unless it is told to end on arrival. A chase's <code>toward:</code> is an expression: the engine gives it the target's current value each tick.</p>
+
+      <h3 id="along-a-curve-arc-length-end">Along a curve: arc length, end ramps and a heading curve</h3>
+      <p>The balloon's ride is a demanding animator: the envelope's place carried through twelve points over 170 s, from rest, speeding up over the first 20 s, steady between, slowing to rest over the last 20 s, turning to face each point's chosen view, and landing on its spot. It is one <code>along</code> animator, begun at the press's moment. What it needs:</p>
+      <ul>
+        <li><b>A curve that never overshoots.</b> A centripetal Catmull-Rom curve never loops however unevenly its points are spaced. <code>spine.through</code> is a smooth curve, not a polyline: its length is measured from 64 samples a segment, a fixed number, and the position at a distance is found from that table. Curves available are uniform and centripetal Catmull-Rom and Bezier chains, and polylines. For example, through (0,0,0), (10,0,0), (10,0.5,0), (0,0.5,0), half way along the middle span the uniform spline swings out to x = 11.25, the centripetal one to 10.102157.</li>
+        <li><b>Steady speed by arc length.</b> Moving by the curve's parameter runs fast where points are far apart; moving by arc length runs at one speed.</li>
+        <li><b>End ramps.</b> <code>ease: ends(20 s)</code>: the speed rises as 1 &minus; cos from rest over the first 20 s, is steady, and falls the same way over the last 20 s. The ramps are fixed durations, not fractions, so lengthening the ride lengthens only the steady part. For example, over 10 s with 2 s ramps, progress is 0.125 at 2 s, 0.5 at 5 s, 0.875 at 8 s.</li>
+        <li><b>A heading curve.</b> <code>face: byPoint(views)</code>: <code>views</code> has one entry for each waypoint, a flat point to face (the heading is the direction from the waypoint to it) or <code>None</code>, which keeps the heading the part has as it stands. Each heading is taken the short way round from the one before, and between waypoints a Catmull-Rom curve runs through them, so a rider can look at a view while the path goes elsewhere. The heading is a second value the same curve position drives, not a second animator. Headings 0.1, 3.0 and &minus;3.0 radians unwind to 0.1, 3.0 and 3.283185.</li>
+        <li><b>The frame of the course.</b> The spine's points are offsets from the part's rest place, in its parent's frame: the first point is usually (0, 0, 0), and the part's place at any moment is its rest place plus the curve's point. The heading it gives replaces the part's own rotation while the ride runs.</li>
+        <li><b>The whole tree goes with it.</b> An animator on a parent's place moves every child: parts, platforms, areas, and the physics bodies of the platforms (a platform is a kinematic body that carries its riders; an area moves with its part). Nothing is written for the children.</li>
+      </ul>
+
+      <h3 id="asking-an-animator">Asking an animator</h3>
+      <p>A built animator is a value of the type <code>animator</code>, so a field may hold it (<code>let ride: animator = along(...)</code>) and two rules may use the one. It answers two questions:</p>
+      <table>
+        <tr><th>Call</th><th>Type</th><th>What it answers</th></tr>
+        <tr><td><code>ride.length()</code></td><td>duration</td><td>how long it runs, repeats not counted: the ride's 170 s</td></tr>
+        <tr><td><code>ride.timeAt(along: meters)</code></td><td>duration</td><td>the time since its start at which an <code>along</code> animator reaches that distance along its spine, with the ease taken into account (the summit, about 70 s in)</td></tr>
+      </table>
+      <p>A distance along is got from the spine. A spine built with <code>pointNames: [(summit, 5)]</code>, a list of a name and the number of a point (the first is 0), answers <code>course.pointNamed(summit)</code>, the distance along at that point. <code>indexAt</code> and <code>alongAt</code> turn a distance into a point's number and back (<a href="shape-tools.html#what-a-spine-answers">Shape tools</a>).</p>
+
+      <h3 id="hold">Hold</h3>
+      <p><code>hold</code> says what shows after an animator ends: its end value, or nothing. For a member of a group it says what shows before it starts and after it ends (nothing, the end, the start, or both), and what a lone animator writes during its delay; a lone animator that ends always leaves its end value, with no hold, commit or vanish option. That reading is the one consistent with one value per name: a value with nothing showing would be a hidden layer.</p>
+
+      <h3 id="events-of-an-animator">Events of an animator</h3>
+      <p><code>ended(h)</code> and <code>marker(h, name)</code> are triggers like any other (events.html). An animator raises four: started; ended, with a reason (finished, stopped, or superseded by a newer animator); repeated, with the number of passes completed; and marker, with the marker's id and the clip time. A marker on a clip lets a handler act at a named moment, as a sword jab might test its blade at the clip's mark 0.25 s in (an illustration).</p>
+
+      <h3 id="what-a-step-may-do">What a step may do</h3>
+      <p>A step function is ordinary ConeScript: it calculates, loops and assigns. Three things are fixed about it:</p>
+      <ul>
+        <li><b>What it writes is known.</b> It may assign its target and anything inside it, and any other value the rules of who may change what allow (<a href="events.html#who">Events: who may change what</a>). The compiler reads the assignments, so the engine knows every value a step can write without the author listing them. It uses this to order steps, to run unrelated ones side by side, to send only what changed, and to find two animators writing one value (one value per name, <a href="#one-value-per-name-the-newest">above</a>).</li>
+        <li><b>It sees one moment.</b> Every step in a tick reads values as they stood at the start of the tick, and all of their writes land at its end. A step reads its own target's new values as it assigns them. Two steps never see each other's half-finished work, so neither depends on which ran first.</li>
+        <li><b>It does not wait.</b> A step finishes within its budget, like every block (<a href="control-flow.html#bounded">Control flow</a>). Anything slow, such as asking something outside the world, is started by the step and does not return inside it: the answer arrives later as an event, which a rule handles (a direction for the design of input and output, not yet written).</li>
+      </ul>
+      <p>An animator in a region that is asleep sleeps with it and runs again when the region wakes. The time it slept is run as the ticks it missed. (Whether a long sleep should instead be skipped is open below.)</p>
+
+      <h3 id="tick-and-physics">The tick, and physics</h3>
+      <p>The order, each tick: events are handled (they may start or stop animators); animators are stepped and write their values, a pure one sampled at its time since start, a stepped one moved by the tick's length; calcs whose inputs changed are recomputed in dependency order; physics steps, moving animated parts that are not bodies (a lift, a door) as things the script moves, pushing others and not pushed.</p>
+      <p><b>An animator on a body's pose</b> takes the body out of the physics world while it drives it: the body is moved by the animator alone and touches nothing, so a pin gliding home passes through a pin still standing. When the animator ends, or is stopped, the body is simulated again where it was left, with no speed, asleep (<a href="physics.html#bodies-who-owns-the-place">Physics: bodies</a>).</p>
+
+      <h3 id="what-crosses-the-network">What crosses the network</h3>
+      <p>A pure animator is fixed by its parameters and its start, so in principle it can be sent once and sampled identically on every machine; a stepped one must be stepped on every machine from the same inputs, or streamed. Network cost is never written in the content: names follow meaning only (<code>transition</code> goes to a value, <code>chase</code> follows something that moves). To start with, the server runs the animators and sends their results.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="events.html">Events</a>: what starts and stops animators; <code>ended</code> and <code>marker</code>.</li>
+        <li><a href="subscriptions.html">Calcs</a>: the formulas that read animated values.</li>
+        <li><a href="values.html">Values</a>: moments, durations and clocks.</li>
+        <li><a href="behaviors.html">Package behaviors</a>: a gait, a mind or a face started as an animator.</li>
+        <li><a href="frames.html">Frames</a>: <code>along</code> on a part's place, and physics.</li>
+        <li><a href="ex-balloon.html">The balloon ride</a>: the worked example.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>"Newest takes over" against "ignore a second press"</b>: (a) the rule is a default the author overrides with a guard, as the examples write it; (b) an alternative is stated on the animator. A second trigger can be met in several ways (events.html).</li>
+        <li><b>Animators before or after physics:</b> before, as above (a door or a lift moves, and physics answers in the same tick); after (an animator can follow a body's new place); or per animator.</li>
+        <li><b><code>%</code> means two things:</b> a share in <code>settle: rate(99%, per: 0.35 s)</code>, and Cone's remainder operator. Not yet reconciled.</li>
+        <li><b>Two writers of one value:</b> <code>along</code> on a body's place while its walking also writes it. (On a body's pose the rule is that the animator takes the body out of physics, <a href="#tick-and-physics">above</a>.)</li>
+        <li><b>The first library:</b> the six kinds only, or named presets as well (an entrance, an emphasis, an exit). With <code>stepAnimator</code>, a preset can be a library step function rather than a new kind.</li>
+        <li><b>A long sleep:</b> whether a <code>stepAnimator</code> in a region that wakes after hours should run every missed step, run a capped number, or be told the gap once and catch up itself.</li>
+        <li><b>Pure step functions:</b> a pure kind (a transition) can be sampled at any moment, which a step function cannot. Whether a world can also write its own pure kind, as a function of the time since start, is not yet written.</li>
+        <li><b>Easing:</b> <code>steps(n)</code> is in the notation and is to be built in the package (the cap's dip is one step).</li>
+        <li><b><code>hold</code> after the end:</b> the notation allows "nothing"; the package always leaves the end value (above).</li>
+        <li><b>Names and handles:</b> an animator named with <code>let</code>, or the handle kept in a field.</li>
+        <li><b><code>trail</code></b>, for Ariadne's thread, stateful like a chase: now a step function a world or the library can write with <code>stepAnimator</code>, not a seventh kind.</li>
+        <li><b>Keys whose values are lines of speech</b>, and <b>steps as time</b> ("four steps" had to become <code>0.067 s</code>).</li>
+        <li><b>Which clock a view's own smoothing counts</b>, such as the sound's shelter.</li>
+        <li><b>Behaviors as animators</b> (behaviors.html).</li>
+      </ul>
+
+      <p><a href="actions.html">&larr; Actions</a> | <a href="index.html">Contents</a> | <a href="physics.html">Physics &rarr;</a></p>
+    </div>
+  </body>
+</html>

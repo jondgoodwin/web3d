@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>The Vocabulary and Packages - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">The Vocabulary and Packages</div>
+    </div>
+    <div class="text">
+      <p>A world is written in two kinds of name. <b>The world's own names</b> are the paths of its named things (parts, models, materials and the rest) and the fields and functions it declares. <b>The browser's vocabulary</b> is every other name a world uses: a point light, the <code>sculpt</code> package's lathe, a walking gait, a particle effect, the <code>dusk</code> message, the <code>transition</code> animator. Behind each vocabulary name is code shipped with the browser, written in Cone, and trusted because the browser's makers chose it.</p>
+
+      <p>This page says how a world uses the vocabulary, why a world never names a package, how the vocabulary is versioned, and how approved extensions could add to it.</p>
+
+      <h2 id="browsers-one-vocabulary">The browser's one vocabulary</h2>
+      <p><b>What it is.</b> The vocabulary is the set of named types, tools, messages and actions the browser exposes to worlds. Packages register them: a point light, a glass material, <code>subdivide</code>, a hairstyle, a flock. A world composes them into models of its own, such as a lantern.</p>
+
+      <p><b>How you write it.</b> A vocabulary name is written where it is used, with no import line; the browser finds the names where they are used. A name is qualified when it would be ambiguous:</p>
+<pre>
+part post: lathe(profile: ..., steps: 14), material: materials.lanternBlack {
+  zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
+}
+on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), begin: dusk.due)));
+</pre>
+      <p><code>lathe</code>, <code>zone</code>, <code>sphere</code>, <code>dusk</code>, <code>start</code> and <code>transition</code> are the vocabulary's; <code>post</code>, <code>lampLevel</code> and <code>materials.lanternBlack</code> are the world's. Shape tools are written bare, without their package's name: <code>lathe</code>, not <code>sculpt.lathe</code> (<a href="shape-tools.html">Appendix: shape tools</a>).</p>
+
+      <p><b>What it means.</b></p>
+      <ul>
+        <li><b>New capability arrives as new names, never as new syntax,</b> as HTML can use a new tag that CSS still styles. The format is fully specified and open-ended.</li>
+        <li><b>The type makes the mapping safe:</b> the name says which engine, and the type guarantees the data fits it.</li>
+        <li><b>A world composes tools; it never builds them.</b> Capability lives in the tools. When an author needs more, the package's owners extend the tool, and every world gains it. A world's own logic is for what is truly its own, such as the riddle's rule; heavy computation (meshes, physics) belongs in packages.</li>
+        <li><b>Built-in rules come with the browser,</b> always on for every world: the clock's mechanics, possession and the camera, carrying on moving platforms, crossing gates in step with prediction, replicating shared state. A world sets their numbers (day length, spawn points, landing thresholds), not what they do.</li>
+      </ul>
+
+      <h2 id="no-import-line-a-world-never">No import line: a world never names a package</h2>
+      <p><b>The rule.</b> A world names tools the browser exposes; it never names a package to load.</p>
+      <p><b>Why.</b> A world that could name any package could name a network library. Because no name in the vocabulary offers the network, files or memory, a world cannot reach them, and a visitor can portal into a stranger's world safely (<a href="portals.html#worlds">Portals: crossing into another world</a>). Content says how the world looks and behaves; it never holds a reference into an engine's memory.</p>
+      <p><b>A package's name as a qualifier.</b> Most vocabulary names are written bare, as the shape tools are (<code>lathe</code>, <code>box</code>). Some carry the name of the package that provides them, <code>npcbehave.patrol(...)</code>, <code>noiserock.rockMesh(...)</code>, to tell them apart. That is a qualifier on a name the browser already exposes, not a request to load a package. Whether the vocabulary's namespaces are the packages' names or names of their own is part of the open namespacing question (<a href="#open">below</a>).</p>
+
+      <h2 id="one-vocabulary-version-and-a-minimum">One vocabulary version, and a minimum browser level</h2>
+      <p><b>The rule.</b> The vocabulary has a single version for the whole browser. A world states the <b>minimum browser level</b> it needs, so that an older browser can say so instead of showing half a world.</p>
+<pre>
+needs(browser: 1.4)                       // illustration: the spelling is not chosen
+</pre>
+      <p><b>Why.</b> Reconciling separate versions of many tool sets is not worth its complexity. One number answers "can this browser show this world?", and every tool a world uses was tested with every other at that level.</p>
+
+      <h2 id="approved-extensions">Approved extensions</h2>
+      <p><b>What it is.</b> A world may need a capability the vocabulary lacks. An <b>approved extension</b> would add it:</p>
+      <ul>
+        <li><b>written in Cone,</b> like the browser's own packages;</li>
+        <li><b>compiled from reviewed source by our build service,</b> so what runs is what was reviewed, not a binary someone uploaded;</li>
+        <li><b>signed,</b> so a browser can tell an approved build from anything else;</li>
+        <li><b>limited by declared permissions,</b> so an extension that draws hair cannot open a network connection unless it declared that it would and was approved to;</li>
+        <li><b>revocable,</b> so an extension found to be harmful can be withdrawn from every browser.</li>
+      </ul>
+      <p><b>How it changes the rule above.</b> The reason a world never names a package was that a world could then name a network library. Declared permissions answer that reason, as browser-extension stores do, so the hypothesis narrows to <b>"a world names only approved packages"</b>. The ban on arbitrary code stays; what changes is that the vocabulary can grow between browser releases, from outside the browser's makers.</p>
+      <p><b>What it means for a world.</b> A world using an extension says so, since the extension is not in every browser; the browser fetches it (a signed build) and grants it only its declared permissions. How the world names it, and how its version is stated, are open.</p>
+
+      <h2 id="world-defined-functions-handed-to-tools">World-defined functions handed to tools</h2>
+      <p>A world may hand a tool a calculation of its own, an <b>open function</b>: the fresco's texels, the coast, the conifers' sizes (<a href="open-functions.html">Open functions</a>). It is math only, with no input or output, checked and bounded like any block, so it needs no permission. Whether such functions may also be steps of a pipeline, interoperating with the vocabulary's tools, is open.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li>Construction from the vocabulary's tools: <a href="construction.html">Construction</a>, <a href="sculpt.html">Sculpting</a>.</li>
+        <li>Behaviors a package provides whole (walking, minds, faces): <a href="behaviors.html">Package behaviors</a>.</li>
+        <li>Animators from the vocabulary: <a href="animators.html">Animators</a>.</li>
+        <li>Content arriving into a running world: <a href="loading.html">Loading</a>.</li>
+        <li>Trust between machines: <a href="distribution.html">Distribution</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Versions with extensions.</b> Extensions join the vocabulary at browser releases; or a world names an extension and a minimum version of it.</li>
+        <li><b>An unknown name.</b> What a browser does with a vocabulary name it does not know. The minimum browser level answers it for the core vocabulary; not yet for extensions.</li>
+        <li><b>Namespacing.</b> Whether the qualifiers other names carry are package names (<code>npcbehave.patrol</code>) or names of the vocabulary's own. Shape tools are written bare (<code>lathe</code>); a world's own name hides a tool of the same spelling, and the tool is reached through its package (<code>sculpt.face</code>).</li>
+        <li><b>Which permissions</b> an extension may declare, who approves them, and what a world that uses a revoked extension shows.</li>
+        <li><b>World-defined pipeline steps</b> in the content language, math only.</li>
+        <li><b>The ceiling on world logic:</b> how far a world's own models may go before a capability belongs in a package.</li>
+      </ul>
+
+      <p><a href="portals.html">&larr; Portals</a> | <a href="index.html">Contents</a> | <a href="distribution.html">Distribution &rarr;</a></p>
+    </div>
+  </body>
+</html>

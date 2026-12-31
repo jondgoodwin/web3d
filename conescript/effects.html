@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Effects - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Effects</div>
+    </div>
+    <div class="text">
+      <p>An <b>effect</b> is smoke from a chimney, a burner's flame, a spell's crack (to be built), rain round the eye: a cloud of small glowing or soft things drawn by the graphics card. It is described, not recorded: a recipe of numbers that each machine turns into particles. An effect is a part with no shape, placed and carried like any part; what differs is its aspect, and how it is switched: always on, switched by state, or started by an event. Effects are seen only. None changes anything another engine reads, so none is ever sent between machines beyond the moment it starts.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Particle</dt><dd>One small drawn thing (a puff, a spark, a drop) with a place, a size, a color and an age.</dd>
+        <dt>Emitter</dt><dd>A description of how particles are born and how they move: a rate, a lifetime, a launch shape, speeds, forces, sizes and colors over a life.</dd>
+        <dt>Event</dt><dd>One firing of an emitter: a seed, a start and a stop on the scene's clock, and a placement.</dd>
+        <dt>Additive</dt><dd>Drawn by adding light to what is behind (flames, sparks); smoke is drawn over what is behind instead.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="always-on">Always on</h3>
+<pre>
+part chimney {
+  part smoke: vfx.smoke(rate: rate(6, per: 1 s), life: 8 s, speed: 0.9 m/s,
+                        size: 0.26 m ..= 1.5 m, push: rate(0.05 m/s, per: 1 s) * wind.direction,
+                        seed: 5391, start: 0 s, stop: never),
+    at: pot.mouth;
+}
+</pre>
+      <p>A slow, soft stream of wood smoke: six puffs a second, each living about 8 s, leaving at about 0.9 m/s and slowing as it cools, 0.26 m across at the pot and 1.5 m by the end, fading in quickly and out over the last two-thirds of its life, leaning downwind to about 0.5 m/s. <code>stop: never</code> is a stop that never comes. <code>vfx.smoke</code> is a spelling: the vfx package has a smoke drawing style but no named presets; the numbers are the caller's (below).</p>
+
+      <h3 id="switched-by-state">Switched by state</h3>
+<pre>
+part balloon {
+  var launched: moment = never, lives: server;
+  part envelope: ... {
+    part burner: ... {
+      part flame: effect(vfx.layers([core, tongue, embers]), seed: seed),
+        firing: burst(now(sim)),
+        at: nozzle;
+      part pilot: effect(vfx.layers([pilot]), seed: seed, start: 0 s, stop: never),
+        at: nozzle + (5 cm, 1 cm, 0);
+    }
+  }
+  fn burst(t: moment) span { ... }                         // the burner's burst in force at t
+}
+</pre>
+      <p>The burner's flame is three layers of particles, a short bright blue-white core, a long orange tongue and embers, each with its own rate, lifetime, speed and color over its life, the tongue and embers with buoyancy and a wobble. When it burns is a subscription over the clock and the one stored moment the ride began: 3 s on in every 4 on the ground, 3.2 s in every 5 climbing, 1.5 s in every 20 after the top, none in the last 45 s. Each burst gets its own seed, a hash of the moment it starts and the balloon's seed, so no two bursts look alike and every machine draws the same burst. The pilot light is a part of its own so a burst can end without putting it out. <code>effect(vfx.layers([...]))</code> is a spelling of a list of emitter layers, not a vfx function.</p>
+
+      <h3 id="started-by-an-event">Started by an event</h3>
+<pre>
+on(zapLanded(on: b), {                                   // illustration
+  spawn(crack(seed: hash(now(sim))), under: b, at: b.chest, life: 0.4 s);   // the crack is (to be built)
+});
+</pre>
+      <p>The crack is to be built. The island's zap has the cry only (<a href="sounds.html#one-shot-play">Sounds</a>), a counter and the pose; it draws no crack. The message <code>zapLanded</code> is raised and handled as <a href="events.html#triggers">Events</a> describes.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="description-never-a-simulation">A description, never a simulation</h3>
+      <p>An emitter is a description, never a simulation: particle <i>i</i> of an event is born <i>i</i> / rate seconds after the event starts, and where it is at any age is a closed-form function of (event seed, layer seed, <i>i</i>, age). The forces (drag, gravity and wind, buoyancy, cooling) are solved in closed form. So the renderer draws each effect as it is at this moment, a paused clock holds it still, a clock run forward finds it where it would be, and every screen shows the same smoke with nothing kept or sent. A particle's place on the graphics card is close to the main processor's, not identical: an effect is cosmetic by nature.</p>
+
+      <h3 id="three-ways-to-switch-one-kind">Three ways to switch, one kind of thing</h3>
+      <p>Every effect has a start and a stop on the scene's clock; stop is when spawning stops (never, or a time): particles already born live out their lives. The always-on smoke, the switched burner and an effect started by an event differ only in how they get those two values. A switch costs one start and one stop per burst on the network; between them, nothing.</p>
+
+      <h3 id="where-it-runs">Where it runs</h3>
+      <p>Effects are drawn in each view; a server has none, and the names mean nothing there. An effect drawn into a mirror's or portal's picture is drawn again for that camera.</p>
+
+      <h3 id="effects-reading-the-world">Effects reading the world</h3>
+      <p>An always-on effect can still read a value of the world: the smoke leans on the wind's direction, <code>wind.direction</code>, and states its own push (0.05 m/s each second, which its drag settles to 0.5 m/s); each ground effect does the same (<a href="sky-and-weather.html#the-wind">Sky and weather: the wind</a>). Written over the wind's speed, the same line would stream the smoke flat in a storm. The weather's rain and snow are drawn by <code>falling</code>, whose options are listed with the weather (<a href="sky-and-weather.html#falling-options">Sky and weather</a>). Whether an effect's numbers may change once it has started is open: vfx's emitter is fixed for an event's life.</p>
+
+      <h3 id="fire-as-a-shape">The fire as a shape</h3>
+      <p>A brazier that burns all the time need not use an effect: its flame can be a still shape, an outline turned round an axis like a tall teardrop, in a glowing orange material that casts no shadow, with a steady light over it. The content should say "fire", and the browser may draw it as particles or as a glowing shape: that is a quality choice made below. Whether a light should flicker with its flame is open.</p>
+
+      <h2 id="packages">The packages</h2>
+
+      <h3 id="vfx-stateless-emitters">vfx: stateless emitters</h3>
+      <p>Visual effects drawn by the graphics card, beginning with particles.</p>
+      <table>
+        <tr><th>Piece</th><th>What it holds</th></tr>
+        <tr><td><code>Emitter</code></td><td>a layer seed, rate, lifetime and its jitter; launch shape (point, disc, sphere), radius, spread (a cone about local up), speed and its jitter; drag, gravity (and wind), buoyancy, cooling, wobble; size at start and end, stretch, fade in and out; four color keys (linear, high range; alpha is intensity) and when each applies; a trail time</td></tr>
+        <tr><td><code>Event</code></td><td>seed, start, stop, placement; <code>Event.at(seed, start, placement)</code> never stops</td></tr>
+        <tr><td>Styles</td><td>sprites (glowing, stretched by motion), trails (ribbons along each particle's path), smoke (soft round puffs drawn over what is behind them)</td></tr>
+        <tr><td><code>ParticleRenderer</code></td><td><code>addEmitter(style)</code>, <code>update(handle, emitter, event, now)</code>, <code>render(...)</code></td></tr>
+      </table>
+      <p>Blending is unsorted. Not built: horizontal-only wobble, launch always about local up, removing emitters, textures or flipbooks.</p>
+
+      <h3 id="effectsfx-effects-as-data-simulated">effectsfx: effects as data, simulated</h3>
+      <p>Effects at the standard of the best shooters, defined as data and drawn by the graphics card. It sits beside <code>vfx</code>, which keeps its stateless emitters. An <code>Effect</code> is a record of layers:</p>
+      <ul>
+        <li>particle layers in a pool simulated on the graphics card, colliding with the depth of what is drawn: sparks and smoke;</li>
+        <li>flipbook explosions baked on the graphics card at start-up;</li>
+        <li>heat haze and shock rings that bend the picture;</li>
+        <li>short-lived point lights;</li>
+        <li>mesh debris, scorch decals, camera shake;</li>
+        <li>a small fire and smoke volume by stable fluids.</li>
+      </ul>
+      <p>It is registered once and played by <code>EffectPlayer.play(id, origin, axis, velocity, seed, now)</code>, at most 12 particle layers. Because collision depends on each viewer's frame, effects with collision are free to differ: only the event is shareable. Not done: a text form of an effect, sorting, sound hooks, a fluid that moves.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="sounds.html">Sounds</a>: the same bindings (always on, switched, by event); the roar follows the flame.</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: rain and snow drawn by vfx emitters round the eye.</li>
+        <li><a href="lights.html">Lights</a>: a light bound to an effect.</li>
+        <li><a href="subscriptions.html">Subscriptions</a>: <code>firing: ...</code>, a formula on the flame.</li>
+        <li><a href="events.html">Events</a>: triggers that start effects.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Live effect parameters:</b> may an effect's numbers change once it has started?</li>
+        <li><b>How identical effects must be</b> across machines: stateless and close, or free to differ where they collide with what each viewer draws.</li>
+        <li><b>Code or a data record:</b> vfx's emitters are code; effectsfx's effects are data with no text form yet.</li>
+        <li><b>A light bound to an effect</b>, and a heat haze over a flame.</li>
+        <li><b>Fire as a word:</b> whether content names "fire" and the browser chooses particles or a glowing shape.</li>
+        <li><b>A lifetime on a spawned effect.</b></li>
+      </ol>
+
+      <p><a href="sky-and-weather.html">&larr; Sky and weather</a> | <a href="index.html">Contents</a> | <a href="sounds.html">Sounds &rarr;</a></p>
+    </div>
+  </body>
+</html>

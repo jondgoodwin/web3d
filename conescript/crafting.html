@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Crafting - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Crafting</div>
+    </div>
+    <div class="text">
+      <p><i>Revised 20 December 2026. The spellings are sketches.</i></p>
+
+      <p><b>Crafting</b> is making one thing from others: compost and bonemeal into fertilizer, planks and nails into a birdhouse. This page covers recipes, where they are made, how people learn them, what a person may do with what they make, and how a world keeps powerful things earned.</p>
+
+      <h2 id="recipes">Recipes</h2>
+      <p>A <code>recipe</code> is a named thing. It says what goes in, where it is made, what skill it needs, and what comes out:</p>
+<pre>
+recipe fertilizer,
+  uses: [compost: 2, bonemeal: 1],
+  at: pottingBench,
+  needs: gardening >= 3,
+  makes: fertilizer,
+  takes: 10 s;
+</pre>
+      <p>What goes in is used up. A recipe may also use a tool without using it up, <code>tools: [trowel]</code>, which wears a little each time if the tool says so.</p>
+      <p><b>Groups.</b> Many recipes don't care which of several things they get. A group names them once:</p>
+<pre>
+group eggs: [henEgg, duckEgg, gooseEgg];
+
+recipe cake,
+  uses: [milk, sugar, flour: 3, eggs: 2],
+  at: oven,
+  makes: cake;
+</pre>
+
+      <h2 id="stations">Where things are made</h2>
+      <p>Anything can be a place to make things: a potting bench, an oven, a campfire, a loom. It is a setting on an ordinary part:</p>
+<pre>
+part bench: pottingBenchShape(),
+  station: pottingBench,
+  stationLevel: 2;                 // an improved bench makes more
+</pre>
+      <p>You make a thing by standing near the station and choosing the recipe. A recipe can ask for a better station: <code>at: pottingBench(level: 2)</code>.</p>
+
+      <h2 id="learning">Learning recipes</h2>
+      <p>Knowing a recipe is something a person collects. A recipe can be learned in several ways, and a world says which:</p>
+<pre>
+learn fertilizer,
+  by: [found(compostHeap),          // finding a thing teaches it
+       taught(oldGardener),          // a character shows you
+       bought(40 mina),
+       tried];                       // working it out yourself
+</pre>
+      <ul>
+        <li><b>Tried</b> means a person who puts the right things on the right station, without knowing the recipe, makes it anyway and learns it. EverQuest worked this way.</li>
+        <li><b>Found</b> can also mean picking up everything a recipe uses, as Valheim does.</li>
+        <li><b>A recipe can itself be a thing:</b> a card you find in a bottle on the beach, keep, or give to a friend, as in Animal Crossing.</li>
+      </ul>
+
+      <h2 id="keeping">What you may do with what you make or buy</h2>
+      <p>Every thing a person owns carries three answers:</p>
+      <table>
+        <tr><th>Setting</th><th>Question</th><th>Default</th></tr>
+        <tr><td><code>giving:</code></td><td>May it be given or traded to someone else?</td><td>yes</td></tr>
+        <tr><td><code>copying:</code></td><td>May the owner make more of it from one?</td><td>no</td></tr>
+        <tr><td><code>changing:</code></td><td>May the owner change it, repaint it or take it apart?</td><td>yes for its look; no for what it does</td></tr>
+      </table>
+      <p>A thing can also be <code>giving: false</code> because it was earned, so its power stays with the person who earned it. Second Life puts the same three questions to every item, and its sellers found that letting a buyer copy something valuable undoes the sale.</p>
+
+      <h2 id="power">Power has a price</h2>
+      <p>A watering can that makes a plant grow twice as fast is worth more than one that waters. If anyone could make or sell it, everyone would have it, and growing a garden would stop meaning anything. So what a thing can do is measured, and the measure has to be earned:</p>
+      <ul>
+        <li><b>What a thing can do is chosen from a fixed list.</b> A maker can't write any effect they like. They pick from the effects the browser offers: <code>growth: +20%</code>, <code>glow: 2</code>, <code>lucky: 1</code>. Each effect has a cost in points.</li>
+        <li><b>A thing's points must be earned.</b> Using it needs a skill level (<a href="advancement.html">Getting better</a>), a quest of matching difficulty, or both. A ten-point watering can needs the eighth level of gardening or the end of a hard quest.</li>
+        <li><b>The catalog checks it.</b> A sold part or quest whose rewards are worth more than their requirements is refused, however it is written. This check is new: the games we looked at limit how many items are sold, not how powerful each one is.</li>
+      </ul>
+<pre>
+model goldenCan: wateringCanShape(),
+  effects: [growth: +20%, glow: 1],      // 6 points
+  needs: gardening >= 6,
+  giving: false;
+</pre>
+      <p>Mina is spent and leaves the world as well as moving between people: a small part of each sale, repairs, and some things that wear out. Otherwise every island fills up with mina and mina buys nothing. EVE Online publishes these flows each month, and learned that destroying things does not by itself take money out of the economy.</p>
+
+      <h2 id="finds">Small finds</h2>
+      <p>Small rewards keep a day interesting: a few seeds under a stone, a coin in the long grass. A world scatters them with <code>finds</code>:</p>
+<pre>
+part longGrass: grassPatch(),
+  finds: [seeds: 3, mina: 6, nothing: 11],     // 3 in 20 times, seeds
+  findsPerDay: 20;
+</pre>
+      <p>The daily limit keeps it a pleasure, not a job: a person who cuts grass all day gets no more than one who cuts it now and then. A find may favor what a person is short of. In Ocarina of Time, grass gives hearts to a hurt player and rupees to a healthy one, and its makers said healing was placed everywhere so players wouldn't give up. Finds are free and never paid for, so they aren't gambling.</p>
+
+      <h2 id="in-quests">Crafting in quests</h2>
+      <p>A quest stage can ask for a thing to be made, <code>on(made(me, fertilizer), next())</code>, and a quest can teach a recipe or lend one for a while (<a href="quests.html#crafting-in-quests">Quests</a>). The fertilizer quest is in this sense a crafting ladder: each stage teaches a better recipe than the last.</p>
+
+      <h2 id="elsewhere">How others do it</h2>
+      <ul>
+        <li><b>Minecraft</b> writes each recipe as <a href="https://minecraft.wiki/w/Recipe">a small data file</a>: the ingredients, their pattern on the grid, and the result. Its "tags" are our groups.</li>
+        <li><b>Terraria and Valheim</b> make you stand near a station; Valheim's stations improve, and it teaches a recipe when you first pick up all its ingredients.</li>
+        <li><b>EverQuest</b> hid its recipes: you combined things in a container and found out what happened.</li>
+        <li><b>Animal Crossing</b> hands out recipes as cards, from bottles, balloons and neighbors, and each can be traded.</li>
+        <li><b>World of Warcraft</b> binds powerful items to the person who earns them (<a href="https://warcraft.wiki.gg/wiki/Item_binding">item binding</a>).</li>
+        <li><b>Second Life</b> gives every item <a href="https://wiki.secondlife.com/wiki/Help:Permissions">three permissions</a>: modify, copy, transfer.</li>
+      </ul>
+      <p>Research notes: <code>Research\crafting-advancement-power-2026-12-20.md</code> (on the project's drive).</p>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li>The list of effects, and what each costs in points.</li>
+        <li>How a recipe can fail, if it can, and whether children's worlds should allow it.</li>
+        <li>Whether making something better than a recipe's plain result is possible, by skill or by luck. Luck in anything bought is ruled out.</li>
+        <li>How much of each sale leaves the world, and who reports the flows.</li>
+        <li>Whether a recipe card counts as a thing with the same three answers.</li>
+      </ol>
+
+      <p><a href="quests.html">&larr; Quests</a> | <a href="index.html">Contents</a> | <a href="advancement.html">Getting better &rarr;</a></p>
+    </div>
+  </body>
+</html>

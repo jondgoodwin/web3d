@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Open Functions - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Open Functions</div>
+    </div>
+    <div class="text">
+      <p>An <b>open function</b> is a function a world writes itself and hands to a package tool as one of its parameters. The tool runs it many times: once for every point of something (every texel of a wall tile, every point of the land's grid), or once for each value of a parameter (each tree's height), and keeps the answers as a product: a texture, a grid of heights, a tree. The world writes the body, the few lines that say what is true at one point; the tool owns the loop over the points and what is made from the answers.</p>
+      <p>A <a href="construction.html">construction pipeline</a> passes values to tools. An open function passes <i>logic</i> to a tool, and the tool runs it where and as often as it chooses. That only works if the logic is pure, bounded and deterministic, and those limits are most of this page.</p>
+      <p>A <b>texel</b> is one cell of a texture (an image held for drawing a surface). A <b>signed distance</b> is how far a point is from a shape's edge, counted negative inside and positive outside.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>An open function is an ordinary Cone function (<a href="functions.html">Functions</a>): <code>fn name(params) Result</code> and a block whose last line, written without a semicolon, is its value. It is handed to a tool by name, not called.</p>
+
+      <h3 id="color-from-a-texels-place-the">A color from a texel's place: the frescoes</h3>
+<pre>
+fn dolphinsAt(u: meters, v: meters) texel {                // color, height, roughness, crevice
+  var p = paint(cream, height: 0.2);                       // the painter at this one texel
+  p.lay(waterLines(u, v));
+  ...                                                      // seven fish
+  each (at, size, turn) in [((0.80, 0.55), 0.95, -0.34),
+                            ((1.45, 0.88), 0.95, -0.22), ...] {  // four dolphins
+    p.lay(dolphin(u, v, at, size, turn));
+  }
+  each k in 0 ..&lt; 12 {                                      // twelve scallops along the top
+    p.lay(blueDark, where: distance((u, v), (0.12 m + k * 0.25 m, 1.5 m)) &lt; 0.13 m);
+  }
+  ...                                                      // nine sea urchins, the red frame
+  p.finished(grain: surfacepatterns.noise(u, v, seed: 13))
+}
+
+folder materials {
+  material dolphins: [pbr(white, roughness: 1),
+                  paintedBy(surfacepatterns(tile: (3 m, 1.5 m), texel: dolphinsAt))];
+}
+</pre>
+      <p>Given a point on the fresco panel, <code>u</code> meters along and <code>v</code> meters up, the function says what is painted there. It starts with cream plaster and lays colors over it in the painter's order; each layer covers what lies under it as far as its shape reaches and sets the plaster's height there. Every shape is drawn by its signed distance, so "inside" and "on the dark outline, within about 4.5 mm" are simple tests. A dolphin's body is the nearest of 31 circles along its spine, a fixed loop. <code>paint</code>, <code>lay</code> and the shape helpers are the world's own, not vocabulary names; what <code>p.finished</code> returns is a <code>texel</code>, the value a tile's function gives (<a href="textures.html#material-painted-by-a-worlds-own">Textures: a material painted by a world's own function</a>). A function painted over a whole shape's texture coordinates, rather than a tile, is handed to <code>painted</code> instead, and may be supersampled (<a href="textures.html#painted">Textures: painting an image</a>).</p>
+      <p><code>var p</code> is a named value that changes as the function runs. That is allowed: it lives only inside one call, and no point can see another point's painter.</p>
+
+      <h3 id="height-from-a-ground-position-the">A height from a ground position: the coast and the gullies</h3>
+<pre>
+fn coast(here: point) meters {                             // negative on land, positive at sea; reads x and z
+  var d = distance(here, circle(center: (0, 0, -40), radius: 640 m));
+  d = smoothMin(d, distance(here, capsule(from: (420, 0, 380), to: (700, 0, 600), radius: 75 m)), width: 100 m);
+  ...                                                     // a second peninsula, a spit
+  d = smoothMax(d, -distance(here, circle(center: (-60, 0, 790), radius: 290 m)), width: 80 m);   // the cove, cut out
+  ...                                                     // a bay, an inlet, a cleft
+  let near = 1 - smoothstep(abs(d), from: 70 m, to: 130 m);   // rough only near the coast
+  d + near * 22 m * noise.fbm(warped(here, by: 40 m, size: 300 m, octaves: 3, seed: 11), size: 180 m, octaves: 6, seed: 17)
+}
+
+fn easeOut(t: number) number { let v = 1 - clamp(t, within: 0 ..= 1); 1 - v * v }   // 0 at 0, 1 at 1, steep at the start
+
+fn gullies(here: point, h: meters, slope: direction) meters {   // slope: the raw hill's gradient, rise over run
+  var out = h;
+  var steer = slope;
+  var size = 140 m;
+  var depth = 9 m;
+  if h > 1 m {                                            // only the hill is cut
+    each octave in 0 ..&lt; 4 {
+      let steep = length(steer);
+      if steep > 0.02 {                                   // on ground that level there is no way down to follow
+        let stripes = noise.phacelle(here / size, dir: steer / steep, seed: 31 + octave);
+        let up = clamp(h / 150 m, within: 0 ..= 1);       // how far up the hill it is
+        let crisp = smoothstep(up, from: 0.02, to: 0.2) * (1 - 0.6 * smoothstep(up, from: 0.75, to: 1));
+        let amount = depth * easeOut(steep / 0.25) * crisp;   // deepest on the steep flanks, none at the foot
+        out = out - amount * stripes.depth;               // material only taken away
+        steer = steer - amount / size * stripes.slope;    // small gullies branch off large
+      }
+      size = size / 2;
+      depth = depth / 2;
+    }
+  }
+  out
+}
+</pre>
+      <p>The noise in <code>coast</code> is the noise package's, every call with a <code>seed:</code>; the regions <code>circle</code> and <code>capsule</code> are signed distances on the plan, joined and cut by <code>smoothMin</code> and <code>smoothMax</code>, whose formulas are written out because the land must be identical everywhere (<a href="expressions.html#maths">Expressions: maths functions</a>). <code>gullies</code> is four sizes of stripe 140, 70, 35 and 17.5 m apart, each half as deep as the last, cutting only steep ground of the hill (not at its foot, less toward its summit), each size steered by the slope the last one left: the stripes' <code>slope</code> times the octave's <code>amount</code>, over the spacing, is what a gully adds to the steer. The stripes are the noise package's <code>phacelle2</code>. It only ever takes material away, and it is a filter on single points, not a simulation of water: no point waits for another. How the land uses them is on <a href="terrain.html">Terrain</a>.</p>
+
+      <h3 id="size-from-a-height-the-conifers">A size from a height: the conifers</h3>
+<pre>
+fn cardSize(height: meters) fraction { clamp(pow(height / 20 m, 0.45), within: 0.35 ..= 1) }
+fn crownReach(height: meters) meters { 0.9 m + 0.2 * height }
+</pre>
+      <p>A young conifer's foliage is finer than an old one's: the cards its needles are painted on grow with the tree's height, but more slowly. The function is one line, its answer handed to the tree package's foliage preset, <code>spruceFoliage(seed, cardScale)</code>. In the example it runs eighteen times: six conifer variants, each at three levels of detail. An open function need not run a million times; it is a rule written once and applied to every tree the world grows, so a seventh variant gets the right foliage without anyone choosing a number. <code>crownReach</code> is the groundcover setup's estimate of how far a crown shades.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="limits-an-open-function-needs">The limits an open function needs</h3>
+      <dl>
+        <dt>Pure</dt><dd>It reads only its inputs, fixed values (fields that never change, of the world or of the part it is written in, own or common; named colors; the seed) and other pure functions, as a shape does (<a href="construction.html#shape-is-a-function">Construction: what a shape reads</a>). It reads no state, sends no message, changes nothing outside the call. That is what lets a tool call it a million times, in any order, on any core, and get one answer. It is a value block (<a href="blocks.html">Blocks</a>): no <code>set</code>, <code>start</code>, <code>spawn</code>, <code>send</code>, <code>say</code>, <code>play</code>.</dd>
+        <dt>Bounded</dt><dd>Every loop has a count written in it or ranges over a list fixed in the content. No recursion, no growing lists, no <code>while</code> that runs until something happens. The work of one call is known before it runs, so a browser can tell what a tile will cost before it starts. A call need not always do the same amount of work (a point far from a dolphin skips its 31 circles), but it can never do more than a fixed amount.</dd>
+        <dt>Deterministic</dt><dd>The same inputs give the same answer on every machine. Randomness comes only from noise with a seed, a number that picks one of many possible grains, ideally drawn from the world's seed and the function's name. Whether "the same" means identical to the last bit or only close is a requirement per product: the land must be identical on the server and in every browser, since feet and physics stand on it; a fresco need only look the same, since no rule reads its colors.</dd>
+        <dt>Placed by its data</dt><dd>The content does not choose where it runs. A fresco is needed only where the world is drawn, so only in a browser; the land is needed on the server too. A browser may run it on the main processor at load, on the graphics card, or once and keep the answer; that is a resource choice. For that freedom to be real the function must be expressible wherever a browser might run it: plain numbers, fixed loops, no memory to manage.</dd>
+        <dt>Independent of sampling</dt><dd>It says what is true at a point and should not assume how far apart the points are. If it needs to know (to soften an edge over one texel), the tool should tell it, as an input.</dd>
+      </dl>
+
+      <h3 id="how-it-differs-from-a-pipeline">How it differs from a pipeline</h3>
+      <ul>
+        <li><b>Who writes the body.</b> In a pipeline the world chooses tools and gives them values; every step's inner working is the package's. In an open function the world writes the inner working, and the package supplies the loop around it and what is made from the answers.</li>
+        <li><b>How often it runs.</b> A pipeline's steps run once each, at build. An open function runs as many times as the tool has points: a million for a fresco tile, a million for the land (1025 by 1025 grid points), eighteen for the card sizes.</li>
+        <li><b>What flows.</b> A pipeline passes a result from one tool to the next. An open function passes nothing along: each call answers for one point and forgets it.</li>
+        <li><b>They nest.</b> A pipeline hands an open function to a tool as a parameter; an open function calls tools (<code>noise</code>). An open function is a kind of parameter value: logic where a pipeline would put a number.</li>
+      </ul>
+
+      <h3 id="how-it-differs-from-a-subscription">How it differs from a calc</h3>
+      <p>A calc is a value defined by other values and recomputed while the world runs, whenever an input changes; only its latest answer is kept, and the engines that consume it read it. An open function is a formula of a place or a parameter, run at build over every point at once, its answers kept as a product, and it is asked by the tool it was handed to, which chooses the points. Both are pure. They meet in the sea's waves: a function of place <i>and</i> time, run on the graphics card for every point drawn, every frame. Waves written by a world would be an open function run while the world runs, where the limits above matter most.</p>
+
+      <h3 id="where-it-sits-among-the-layers">Where it sits among the layers of logic</h3>
+      <p>Its body is a small procedure (named values, fixed loops, conditions) with no state and no messages. Its caller is a library call: the tool is handed a whole job by name (make a material, make a height field), with the function as one parameter. So it sits between an expression and a handler: above an expression, because it can loop and name values; below a handler, because it responds to nothing and keeps nothing.</p>
+
+      <h3 id="ceiling-world-or-package">The ceiling: world or package?</h3>
+      <p>An open function is right for what is particular to one world, and a package is right for what any world would want. The coast belongs to the island: two peninsulas, the cove where the cottage stands, a bay, an inlet and a cleft are this island and no other. The gullies are general: any world with a hill could use them, and they belong in a package (<code>terraingen</code> erodes by simulating water and rock over a grid, a different method). The fresco motifs sit in between: one world's for now, a likely package once enough worlds paint walls.</p>
+
+      <h3 id="tools-side-a-contract-for-a">The tool's side: a contract for a function parameter</h3>
+      <p>A tool that takes a function needs a contract for it: its inputs (a point in meters), its output (a texel), and its limits (pure, bounded). The output type is the seam between the world's logic and the package's. For the frescoes it is the surfacepatterns package's <code>PatternTexel</code>: a height, a color, a roughness and a crevice; the package's <code>fillTexels</code> takes any function of (u, v), calls it at the middle of each texel, a row at a time across every core in no fixed order, and works the rest out itself: a bump map from the heights, a soft shadowing of hollows, the maps the renderer draws with. The world never builds a bump map; it says only how high the plaster is at a point. The same pattern appears in <code>sculpt</code>'s <code>sweepScaled</code>, whose radius is a function of the way along (a horn's), and its deformers (<a href="sculpt.html">Sculpting</a>), in <code>sdf</code>, whose shapes are functions from a point to a distance; and in <code>boidflock</code>, which takes the ground's height as a function of (x, z) so its birds keep clear of the hill.</p>
+      <p>Randomness in the packages comes in the same two styles as on <a href="generators.html">Generators</a>: hashed, a pure function of a seed and an index (<code>noise</code>, <code>morphogen</code>, <code>boidflock</code>), which suits an open function; and a sequential stream whose draw order matters (<code>weberpenn</code>, <code>noiserock</code>, <code>leafrosette</code>), which suits a single tool call but not a function asked at points in any order. The noise package is bit-identical on the main processor and the graphics card except its <code>phacelle</code> stripes and the cellular noise's square root.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="functions.html">Functions</a>: the form of every named function.</li>
+        <li><a href="construction.html">Construction pipelines</a>: what hands an open function to a tool.</li>
+        <li><a href="textures.html">Textures and surface patterns</a>: texel functions and the pattern package.</li>
+        <li><a href="terrain.html">Terrain</a>: the land's height as functions of position.</li>
+        <li><a href="generators.html">Generators</a>: sizes from heights, applied per variant.</li>
+        <li><a href="control-flow.html">Control flow</a>: bounded running.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>A function as a parameter.</b> What a tool's contract for a function parameter says: inputs, output, limits.</li>
+        <li><b>World-defined pipeline steps.</b> The open functions here are handed to tools; whether a world's function may also be a step in a pipeline, interoperating with the vocabulary's tools, is open.</li>
+        <li><b>Whole-field questions.</b> "The highest point of the raw hill" needs every point before any point (<code>highest(rawHill, every: 32 m)</code>, over a lattice, the lattice being part of the question); the derivation order does not yet run between two stages of one field.</li>
+        <li><b>Neighbors.</b> A slope should be the field's answer, not a difference of samples, or the land changes with the grid; <code>gradient(f, at: p, step: d)</code> is a difference of samples, and states the step.</li>
+        <li><b>Exactness per product.</b> Bit-identical (the land) or only close (a fresco): content has client, server and both for fields, nothing yet for products, and functions with sines and powers can differ in their last digits between machines.</li>
+        <li><b>Seeds.</b> Randomness from the world's seed plus a name, so editing one function never moves another's noise.</li>
+        <li><b>A fact asked twice.</b> The crown's reach is estimated beside a tree that already knows its own crown; products should answer questions about themselves.</li>
+        <li><b>Cost as a requirement.</b> "A 3 m panel with detail down to about 3 mm" is the requirement; 1024 texels is a resource choice.</li>
+        <li><b>The ceiling.</b> A rule, or at least a test, for which side of the world/package line a function falls.</li>
+      </ol>
+
+      <p><a href="generators.html">&larr; Generators and scattering</a> | <a href="index.html">Contents</a> | <a href="fitted.html">Fitted and grown &rarr;</a></p>
+    </div>
+  </body>
+</html>

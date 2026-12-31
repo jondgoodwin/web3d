@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Visitors and Their Actions - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Visitors and Their Actions</div>
+    </div>
+    <div class="text">
+      <p>A world is visited by people, but <b>content never names a player</b>. Players, their identity, the avatars fetched for them, authentication, payment and messaging are outside the content (<a href="outside.html">Outside the content</a>). What an avatar is made of, and which of its pieces are content, is on <a href="avatars.html">Avatars</a>. What the content sees is <b>bodies</b>: parts with a driver (<a href="control.html">Who is in control</a>). A visitor drives one body; a behavior drives another; both give the body the same named <b>actions</b>, and the world answers them with events. Where a visitor's act meets the content, three layers meet: the physical input (a key, a tap), which is the browser's; the named action, which is the contract; and the content's response.</p>
+
+      <h2 id="beings">Bodies and their drivers</h2>
+      <p>A person or a creature is an ordinary part with a <b>driver</b>. Each step of the world the driver gives its body actions (walk ahead, turn, run, jump, hail), and the engines move the body accordingly. A lantern is placed; a body with a driver moves itself. Who the driver is, is a separate question: for a visitor's avatar it is the visitor, for a villager a behavior, for a puppet world logic, and for the stand-in on the beach, nobody until a visitor takes her over. A body has one driver at a time, and a part is not a different kind of thing for having one.</p>
+<pre>
+model villager {
+  let who: person;
+  part body: who,
+    drivenBy: villagerMind(who: who);           // a behavior drives it; no visitor may take it over
+};
+
+part beach {
+  part standIn: people.averageWoman,
+    mayDrive: visitors;                         // idle until a visitor takes it over
+};
+</pre>
+      <ul>
+        <li><b><code>drivenBy: aBehavior(...)</code></b> is a setting on the part that names the behavior driving it. A <code>behavior name { ... }</code> is a named thing of its own, written once and used by any number of bodies (<a href="control.html#behavior">Who is in control: writing a behavior</a>). The part's place is execution state the engines own: its defined place is only where it starts (frames.html).</li>
+        <li><b><code>mayDrive: visitors</code></b>: whether a visitor may take this body over; no visitor may unless the part says so. Which body a visitor's controls drive and the camera follows is the browser's mechanism; which bodies may be taken over is the world's fact.</li>
+        <li><b>A body needs no driver.</b> A body with no driver is given no actions, and stands idle, breathing and shifting its weight.</li>
+        <li><b>What a spell may aim at.</b> There is no switch on the body for it. A spell or other action decides for itself what it may target, through its own <code>offered:</code> test (below). A guard that the zap and the jig must skip is skipped because those actions say so, and the server enforces it: an action aimed at a target it does not allow is refused even if a changed browser sends it.</li>
+      </ul>
+
+      <h3 id="handle-on-a-being">A handle on a body</h3>
+      <p>Content must still say "the nearest visitor", "whoever asked", "the one who threw it", key a <code>var</code> by them and range over them. It does so with a <b>handle on a body</b>: an id for a body in the world, not a path, which content may compare, use as a key and measure distances from.</p>
+<pre>
+on(action(ask, q, to: g, by: v), ...);                       // v: the body that acted
+var asked: Table[body, bool] = false, lives: both;                    // a var keyed by body
+npcbehave.follow(nearest(visitors), keep: 6 m)               // a relation over visitors' bodies
+</pre>
+      <p><code>nearest(visitors)</code> is whichever visitor-driven body is nearest at this step, without naming any visitor. <code>me</code> is the body driven by the visitor at <i>this</i> machine: on each visitor's machine it is that visitor's body, so a value worked out from it, such as <code>occupied(nearby, by: me)</code>, is each visitor's own and lives on their machine (<code>lives: client</code>; <a href="events.html#zones">Events: zones</a>). It names no one: it is a relation, as <code>nearest(visitors)</code> is. A body is not a player: the same person could be a villager in one world and a visitor's avatar in another, because what a body is (its <code>who</code>) and what drives it (its <code>drivenBy</code>) are separate settings.</p>
+
+      <h3 id="what-a-being-handle-reads">What a body handle reads</h3>
+      <p>A handle reads the body's state, as fields. The ones content may read:</p>
+      <table>
+        <tr><th>Written</th><th>Type</th><th>What it is</th></tr>
+        <tr><td><code>v.feet</code>, <code>v.place</code></td><td>place</td><td>where its feet stand, on the ground; <code>v.place</code> is the same place</td></tr>
+        <tr><td><code>v.name</code></td><td>text</td><td>the name it is known by</td></tr>
+        <tr><td><code>v.height</code></td><td>meters</td><td>how tall its figure is</td></tr>
+        <tr><td><code>v.who</code></td><td>person</td><td>a figure of its height and colors, which is enough to make a copy of it (the looking-glass's reflection). Reading more of a visitor's look stays open (<a href="avatars.html#open">Avatars</a>)</td></tr>
+        <tr><td><code>v.chest</code></td><td>place</td><td>the middle of its chest, 0.7 of its height above its feet; a spell's range is measured to it</td></tr>
+        <tr><td><code>v.eyes</code></td><td>pose</td><td>where its eyes are and which way they look; a plain walker's eyes are 1.7 m up</td></tr>
+        <tr><td><code>v.rotation</code></td><td>rotation</td><td>the way it faces, about <code>up</code></td></tr>
+        <tr><td><code>v.speed</code></td><td>speed (<code>m/s</code>)</td><td>how fast it moves along its heading, signed: negative backing up. In the air it is the speed it left the ground with (a walker's gait is told 0)</td></tr>
+        <tr><td><code>v.verticalSpeed</code></td><td>speed (<code>m/s</code>)</td><td>how fast it rises (negative falling); a fall faster than 5 m/s sends it limp</td></tr>
+        <tr><td><code>v.mode</code></td><td>enum</td><td>what it is doing: <code>walking</code> (on its feet, in the air or not), <code>limp</code> (a ragdoll, falling or lying), <code>gettingUp</code> or <code>seated</code> (<a href="physics.html#ragdoll">Physics: the ragdoll</a>)</td></tr>
+        <tr><td><code>v.standing</code></td><td>bool</td><td>true while <code>v.mode == walking</code>: false while it is limp, lying, getting up or seated</td></tr>
+        <tr><td><code>v.active</code></td><td>bool</td><td>true for a body with a figure of its own (one that walks, jumps and is drawn); false for a plain walker, which is only eyes</td></tr>
+        <tr><td><code>v.health</code></td><td>fraction</td><td>1 whole. A hard landing costs it (<a href="physics.html#landing">Physics: landing</a>); a fall faster than 5 m/s sends the body limp whatever its health, and an emptied health only decides where it gets up (<a href="physics.html#ragdoll">Physics: the ragdoll</a>)</td></tr>
+        <tr><td><code>v.grounded</code></td><td>bool</td><td>whether its feet are on something</td></tr>
+        <tr><td><code>v.onPlatform</code></td><td>bool</td><td>whether it stands on a platform that carries it (the balloon's basket)</td></tr>
+        <tr><td><code>v.isProp</code></td><td>bool</td><td>true for a thing that is moved but has no driver (a ball, a pin); a gate's <code>when:</code> may ask it of whatever tries to cross</td></tr>
+      </table>
+      <p>A handle is <b>typed by what it stands for</b>: a value that holds a guard is <code>let guard: ?guard</code>, the model's name, and the checker knows it has the guard's fields; it is not a bare <code>body</code>. A bare <code>body</code> is for what any body has, the fields above.</p>
+
+      <h2 id="actions-verbs-with-typed-values-and">Actions: verbs with typed values and targets</h2>
+      <p>An <b>action</b> is a named verb a driver may give its body, with a typed value it carries and the kind of thing it is aimed at. It is a message whose sender is a body's driver. In an event it is a trigger:</p>
+<pre>
+on(action(name, value, to: target, by: v), ...)
+on(action(ask, q, to: g, by: v), ...);         // carries a question; aimed at a guard; by body v
+on(action(hail, by: self), ...);               // carries nothing; a body's own hail
+</pre>
+      <p>The handler receives the value, the part or place addressed, and the body that acted. None of these is a key: the content never sees keys, only actions.</p>
+
+      <h3 id="declaring-an-action-proposal">Declaring an action</h3>
+      <p>A world may declare its own actions, with these fields:</p>
+<pre>
+action(ask,
+       carries: (q: question),               // name and typed value
+       to: guard,                            // what it needs as a target
+       range: 4 m,                           // range, checked again on the server
+       offered: offered(ask, by: target),    // availability
+       kind: once,                           // once, or held (a value every step, as walk)
+       suggestKey: 1 ..= 4)                  // the world's own actions only: a digit, a letter in quotes ("B") or a function key (F2)
+
+action(walk, carries: (ahead: number, turn: number, run: bool), kind: held)   // illustration
+action(nextWeather, kind: once, suggestKey: "T")           // carries nothing and needs no target: both left out
+
+action(zap, carries: (eye: place), to: body, range: 25 m, kind: once, suggestKey: F2,
+       offered: v.standing &amp;&amp; v.active &amp;&amp; target.standing &amp;&amp; target.active)   // a spell on a body; it decides what it may target
+</pre>
+      <table>
+        <tr><th>Field</th><th>Meaning</th></tr>
+        <tr><td>What it carries</td><td>A typed record with units and ranges, as fields have: walk carries <code>(ahead: number, turn: number)</code>, each between -1 and 1, ask carries <code>(q: question)</code>. <code>carries:</code> may be left out when the action carries nothing: <code>nextWeather</code>, a key that cycles the weather, is just pressed.</td></tr>
+        <tr><td>Target</td><td>One of: self (hail, drink-me), a part (a seat, a lever, a docking port), a body (zap, jab), or a place, given as a point or as a ray the engine follows (paint, a fireball). <code>to: ray</code> carries the ray from the visitor's eye along where they look, a start and a direction, for the handler to follow as it needs: the bowl hands it to <code>throw</code>, which aims where it first meets the ground or a solid within 60 m (<a href="physics.html#throw">Physics: throwing a body</a>). It may be narrowed by type: <code>to: part is seat</code>. <code>to:</code> may be left out when the action needs no target.</td></tr>
+        <tr><td>Range</td><td>How far the target may be, <code>range:</code>. The server checks it, measured from the eye to the target's chest (<code>t.chest</code>). The browser aims inside it: its lock-on reaches 22 m, to the surface of a 0.35 m sphere round the chest, 3 m inside the zap's <code>range: 25 m</code>.</td></tr>
+        <tr><td>The eye</td><td>An action may carry <code>eye:</code>, a place the browser fills from the camera, so that range and a clear line are worked out from where the person is looking from, not from the body's head. The server believes it only within 5 m of the body's head (0.936 of its height up); beyond that it uses the head.</td></tr>
+        <tr><td>Availability</td><td>When the action is offered: sit only near a free seat, stand only while seated, ask only after the guard has offered it, bowl only while the visitor stands and has a body (<code>offered: v.standing &amp;&amp; v.active</code>, <code>v</code> the body that would act). <code>offered:</code> may read <code>target</code> as well as <code>v</code>: the zap is offered only on a target that is standing and drawn. It drives the browser's hints and its action menu; the server refuses an action that is not available.</td></tr>
+        <tr><td>Once or held</td><td>Most actions happen once; walking is a value every step.</td></tr>
+      </table>
+
+      <h3 id="three-tiers">Three tiers</h3>
+      <table>
+        <tr><th>Tier</th><th>Examples</th><th>Who defines it</th><th>What a world may do</th></tr>
+        <tr><td>Reserved</td><td>leave, portal home, menu, mute, block</td><td>the browser</td><td>Nothing: never remove, rebind or intercept them, and never receive them.</td></tr>
+        <tr><td>Standard</td><td>walk, run, jump, use, sit, hail</td><td>the browser's environment</td><td>Adopt any, and write its own response. The response to <code>walk</code>, <code>run</code>, <code>turn</code> and <code>jump</code> is built in, needs no line from the world, and is the same on the server and in the visitor's predicting browser (<a href="physics.html#built-in-rules-and-their-numbers">Physics: the walking response</a>). A hail may be a wave in one world and a bow in another, but the name and what it carries do not change, so a person's habits carry from world to world.</td></tr>
+        <tr><td>The world's own</td><td>ask, zap, paint; dock and thrust in space; drink-me in a dreamland</td><td>the world</td><td>Everything: name, value, target, range, availability, suggested keys.</td></tr>
+      </table>
+      <p>A space world would declare thrust along three axes and turning about three, with no jump and no run; the keys could be the same as walking's, since walk and thrust are never available together.</p>
+
+      <h2 id="input-mapping">Input mapping</h2>
+      <p>The three layers:</p>
+      <table>
+        <tr><th>Layer</th><th>What it is</th></tr>
+        <tr><td>1. Physical input</td><td>A key, a stick, a gesture, a panel. The browser's, or a future overlay's. Out of the content's scope.</td></tr>
+        <tr><td>2. A named action</td><td>What the driver means the body to do. A world may define these, as it uses vocabulary names. Examples: walk (ahead, turn, run), jump, sit, hail; ask, carrying a question, aimed at a guard.</td></tr>
+        <tr><td>3. The content's response</td><td>An event, a library behavior, a subscription. For example, a gait turns walk and jump into motion and a pose; <code>on(action(hail, ...))</code> is a wave and a smile; a hall's handler answers <code>ask</code>.</td></tr>
+      </table>
+      <p>The browser's side of the seam:</p>
+      <ul>
+        <li><b>Key bindings belong to the person</b>, among the person's settings outside the content (<a href="outside.html">Outside the content</a>). Reserved actions are fixed by the browser, the same everywhere, so a person can always leave or mute. Standard actions use the person's own bindings, set once, in every world. A world's own actions have suggested keys, which the person may override; when a suggestion collides with the person's binding, the person wins.</li>
+        <li><b>A generic action menu.</b> A browser with no input for an action lists every action currently available by name; on a tablet with no keyboard, that menu is the main way to act.</li>
+        <li><b>Targeting is the browser's.</b> An action needing a body takes the person's locked target if there is one, else the browser locks the best candidate. A candidate is a body other than the person's own that is standing, drawn and that the action's own <code>offered:</code> test allows, inside a 45&deg; cone about the camera's direction and within 22 m (to the surface of a 0.35 m sphere at its chest). Each is scored by twice its angle from the middle of the cone (as a share of 45&deg;) plus its distance (as a share of 22 m), and the lowest wins: the body nearest the middle of the cone, then the nearest. The held target's score is multiplied by 0.75, so the lock does not flicker between two near choices. A lock is kept while the target stays within 27.5 m (1.25 times the reach) whichever way the camera turns, and is let go once it has been out of reach for 1.5 s. There is no test for a wall in between; the server's clear line settles that. The browser highlights the locked target, and content has no field for it. Content narrows the choice only by the action's <code>offered:</code> test, and cannot make an action land on something other than what the person chose. A behavior picks its target directly.</li>
+        <li><b>One action, many sources.</b> A key, a tap, a gamepad button, a voice command and a behavior are equal sources. A villager hails a villager by the same action a person uses.</li>
+      </ul>
+
+      <h3 id="offering-an-action">Offering an action</h3>
+      <p><code>offer(ask, to: h)</code> makes a world's own action available to one body, after a hail (<a href="actions.html">Actions</a>). How the browser shows it, a panel, four buttons, a spoken menu, is the browser's. The content says what may be asked; the browser decides how to ask it.</p>
+
+      <h2 id="speech-is-an-act">Speech is an act</h2>
+      <p>A speaker (an NPC, a door, a radio, a player, a narrator) computes its words as a pure value, then performs the act <code>say(g, words, to: v)</code> at a moment. It puts the words nowhere. <b>How speech appears is the world's</b>: the world has a rule that answers every speech act and manifests it as its designer chose:</p>
+<pre>
+on(spoke(speaker, words, to: v), ...);        // the world's rule for every speech act
+</pre>
+      <p>In what it shows, <code>you</code> names the body the visitor drives, whose picture this is, and a bubble is shown with <code>show(element, for: d)</code> (overlays.html). A bubble layout anchored above the speaker, a subtitle, speech from text, a chat-log line, several at once, or nothing out of earshot or through a wall: each is a way the world may show it (overlays.html). <b>Only the act crosses the network</b>; each visitor's machine manifests it, and the visitor's own preferences (captions, translation) may apply on top. A visitor's own speech is the same act: a player is one of the speakers.</p>
+<pre>
+on(action(ask, q, to: g, by: v), {             // the guards' riddle
+  if within(v, g, 4 m) {
+    if asked[v] {
+      say(g, "You have had your question.", to: v);
+    } else {
+      set(asked[v], true);
+      say(g, answer(g, q), to: v);
+    }
+  }
+})
+</pre>
+      <p><b><code>to: v</code> names the addressee, not the audience.</b> A guard's line is addressed to the asker, and everyone near sees it: the act goes to every visitor's machine, the plate over the guard's head shows it to all, and the asker's panel takes the line as its answer because the panel acts only for its own visitor (<code>on(spoke(g, line, to: you), ...)</code>). So others learn by watching that a guard refuses a second question. <code>say(g, words, voice: 118 Hz)</code> overrides the speaker's own voice for that one line, so a speaker whose lines differ in pitch (the Worm's) gives each its own. A line of speech carries its words; the engine may compress lines on the wire, which content never sees.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+      <h3 id="authority">Authority</h3>
+      <p>The server holds the truth and may refuse at every stage:</p>
+      <ul>
+        <li>An action arrives tagged only with its connection, and the server turns that into the body that acted, so no browser can act for another.</li>
+        <li>An action is refused if it is not available, out of range, or the body cannot act: sitting or limp. A spell does not stop its target from acting. It holds the target's walk, turn, run and jump (<code>holdIntents</code>, <a href="actions.html#hold">Actions</a>); the target may still cast.</li>
+        <li>A browser's targeting is advice, checked again: the browser aims at 22 m, 3 m inside the zap's <code>range: 25 m</code> that the server checks, measured from the eye to the target's chest, with a clear line (<a href="physics.html#collision-layers">Physics: a clear line</a>). The browser keeps a lock a little longer than it acquires one, to 27.5 m, so a lock held at the edge may be refused.</li>
+        <li>A person's own browser may show the action at once (the wave starts when the key goes down), but never its meaning: health falls only when the server says so.</li>
+      </ul>
+      <h3 id="nothing-a-visitor-can-forge">Nothing a visitor can forge</h3>
+      <p>Values that decide what a body may do or what a villager thinks of it live on the server, written by logic that runs there, kept there or shown only to their own visitor. A browser that claimed a better standing would have nothing to send it to.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="events.html">Events</a>: actions as triggers.</li>
+        <li><a href="actions.html">Actions</a>: <code>say</code>, <code>offer</code>, <code>send</code>.</li>
+        <li><a href="behaviors.html">Package behaviors</a>: behaviors that produce actions.</li>
+        <li><a href="fields.html">Fields</a>: fields keyed by body.</li>
+        <li><a href="control.html">Who is in control</a>: the body, its driver, and what passes between them.</li>
+        <li><a href="overlays.html">Overlays</a>: how a world shows speech; the pointer.</li>
+        <li><a href="text.html">Text</a>: dialogue, lines and choices.</li>
+        <li><a href="distribution.html">Distribution</a>: only acts cross the network.</li>
+        <li><a href="ex-riddle.html">The riddle</a> and <a href="ex-dialogue.html">a shopkeeper's dialogue</a>.</li>
+        <li><a href="avatars.html">Avatars</a>: the body as one piece of a visitor's avatar; <a href="outside.html">Outside the content</a>: possession, identity, the person's settings.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>What every speaker must have.</b> A world's speech rule reads the speaker's <code>title</code>, <code>voice</code> and <code>height</code>, so every speaker, a door or a radio included, must have them. There is no way to state what fields a speaker offers (an interface or contract), so a world rule over all speech has no checked inputs (<a href="ex-riddle.html">The riddle of the two guards</a>).</li>
+        <li><b>Who declares actions:</b> the world, with the browser choosing an input by the action's type; the world with a suggested input; or a fixed environment vocabulary worlds may only adopt. And for an action a browser has no input for: listed by name in a menu, or the world refused.</li>
+        <li><b>What a body handle is:</b> its own value type with tests such as "driven by a visitor"; visitors' bodies under a root of the tree content may query but not write; or only relations allowed, never a stored handle. How content ranges over bodies is closed: <code>each v in visitors</code> around a rule, and <code>any(visitors, v =&gt; ...)</code> for a test (<a href="events.html#conditions-became-and-held">Events</a>).</li>
+        <li><b>Visitor or body:</b> only bodies a person drives lay Ariadne's thread; the content needs to say "a body a person drives" without saying which person.</li>
+        <li><b>One key for two actions</b> whose availability never overlaps (sit and stand; walk and thrust).</li>
+        <li><b>How far a world may narrow targeting.</b></li>
+        <li><b>Telling the actor about a refusal.</b></li>
+        <li><b>May world logic make a person's body perform an action?</b> Recommended no.</li>
+        <li><b>The questions' presentation:</b> may the content say "four buttons", or only "a choice of four"?</li>
+        <li><b>Multiplayer configuration and world-defined input</b> (group size, key and gesture mappings) are deferred, not yet explored.</li>
+      </ul>
+
+      <p><a href="control.html">&larr; Who is in control</a> | <a href="index.html">Contents</a> | <a href="avatars.html">Avatars &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Text and Structured Text - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Text and Structured Text</div>
+    </div>
+    <div class="text">
+      <p>Worlds are full of words: what a guard says, the questions a visitor may ask, a sign by the path, a shopkeeper's patter, a narrator. This page covers <b>text</b> as a value (strings, comparing, joining) and <b>structured text</b>: dialogue written as data that logic chooses from, made of lines, choices, and the act each choice performs.</p>
+
+      <p>Two principles run through it. <b>Text is a value; saying it is an act.</b> A speaker computes its words as a pure value, then performs <code>say</code> at a moment; it puts the words nowhere, and how they appear is decided elsewhere. And <b>the description is kept until the last moment</b>: text is rendered to pixels at the size it ends up on screen, so words on a sign stay sharp as you walk up.</p>
+
+      <h2 id="text-values">Text values</h2>
+      <p><b>How you write it.</b> Text is written in double quotes, as Cone's string literals are (<code>refterm.html</code>, "Literals"). Cone's escapes apply: <code>\n</code> for a new line, <code>π</code> for a character by its number (<code>refbasics.html</code>).</p>
+<pre>
+"You have had your question."
+"He would say: the door beside him."
+let piLabel = "π";
+</pre>
+      <p><b>One type.</b> ConeScript has one text type, <code>text</code>. Cone has two, an owned <code>String</code> and a borrowed <code>&amp;str</code>, and converts between them with <code>String.from(...)</code> (<code>reftypecoll.html</code>); the difference is about who owns the memory, which a world never says.</p>
+      <p><b>Comparing.</b> Text compares with <code>==</code> and <code>!=</code>, byte for byte, and a <code>match</code> may test text against literals (<code>refmatch.html</code>, "Equivalence"):</p>
+<pre>
+match word {
+  case "box" { 1 }
+  case "ball" | "bat" { 2 }
+  else { 0 }
+}
+</pre>
+      <p><b>Joining.</b> Cone joins text with its append operator, <code>&lt;-</code>, which takes several values at once (<code>refbasics.html</code>: <code>print &lt;- "π=", calcpi(10), "\n";</code>). In ConeScript (illustration of the spelling):</p>
+<pre>
+var line = "Guard: ";
+line &lt;- answer(g, q);            // "Guard: The door beside me."
+</pre>
+      <p>How numbers, moments and quantities with units are turned into text (a clock on the HUD, "12 m to go"), and whether text may hold placeholders filled in later, are <a href="#open">open</a>: neither Cone nor this design yet says.</p>
+
+      <h2 id="texts-as-data">Texts as data</h2>
+      <p>A world declares the texts its logic chooses among, so the content says what may be said and asked, and the browser decides how to show it. The riddle's four questions are an enum, and their words a function over it (<a href="values.html#enums">Values: enums</a>); the guards' answers are texts returned by <code>answer</code> (<a href="functions.html">Functions</a>). Keeping answers as references to parts (<code>eastDoor</code>) until the last step, and turning them into words only at the end, keeps the logic checkable.</p>
+
+      <h2 id="speech">Saying: text as an act</h2>
+      <p><b>What it is.</b> <code>say(speaker, text, to: body)</code> is an act: the speaker (an NPC, a door, a radio, a player, a narrator) says these words to that body, now. It is performed in an acting block, never in a value block.</p>
+<pre>
+on(action(ask, q, to: g, by: v), {
+  if within(v, g, 4 m) &amp;&amp; !asked[v] {
+    set(asked[v], true);
+    say(g, answer(g, q), to: v);
+  }
+})
+</pre>
+      <p><b>How it appears is the world's.</b> The world has a rule that answers every speech act, <code>on(spoke(speaker, text, to: v), ...)</code>, and manifests it as its designer chose: a bubble anchored above the speaker, a subtitle, text-to-speech, a chat-log line, several at once, or nothing out of earshot or through a wall. Only the act crosses the network; each visitor's machine manifests it, and the visitor's own preferences, such as captions or translation, may apply on top. See <a href="overlays.html">Overlays, HUDs and speech</a> and <a href="distribution.html">Distribution</a>.</p>
+      <h2 id="dialogue">Structured text: dialogue</h2>
+      <p><b>What it is.</b> Conversation written as data that logic chooses from: <b>lines</b> to be said, <b>choices</b> a visitor may pick, and <b>the act each choice performs</b>, for hundreds of lines chosen by many variables.</p>
+      <p><b>Why it is in the language.</b> The ceiling on world logic is high for logic and low only for heavy computation (meshes, physics), which belongs in packages. Dialogue is logic, and a world must be able to write a lot of it: one shopkeeper's dialogue may serve forty shopkeepers.</p>
+      <p><b>How you might write it</b> (illustration: the spelling is not chosen):</p>
+<pre>
+fn greeting(v: body) dialogue {
+  dialogue([
+    line(if lampLevel &gt; 0 { "Evening. The lamps are lit." } else { "Good day." }),
+    choice("What do you sell?",       then: offer(wares, to: v)),
+    choice("Which way to the beach?", then: say(self, "Follow the lanterns.", to: v)),
+    choice("Goodbye.")
+  ])
+}
+</pre>
+      <ul>
+        <li><code>line(text)</code> is something the speaker says. Its words may depend on the world (here, whether the lamps are lit).</li>
+        <li><code>choice(text, then: act)</code> is something the visitor may pick, and the act picking it performs. The act is carried as a value and performed only when chosen, as an animator is built as a value and runs only when started.</li>
+        <li>The whole is a value of type <code>dialogue</code>, computed by an ordinary function, so conditions, loops, local names and calls to other dialogue functions all work in it.</li>
+        <li><code>offer</code> stands for an action that offers a visitor an action, such as one of a set of questions; its spelling is not settled.</li>
+      </ul>
+
+      <p><b>What it means.</b> Building a dialogue does nothing. It is presented by an act (which one is not yet spelled), each visitor's machine shows it as the world's style dictates (a panel with buttons, a list of spoken options), and a visitor's pick comes back as an action the world answers, as the riddle's questions do: the visitor chooses a named action carrying a value, aimed at a speaker, and the browser finds an input for it. The content says what may be chosen, never which key or button chooses it (<a href="visitors.html">Visitors and their actions</a>).</p>
+
+      <p>Lines on a timetable are an animator whose values are lines of speech: keyframes of text (<a href="animators.html">Animators</a>).</p>
+
+      <h2 id="styled-text">Styled text</h2>
+      <p>Text that carries styles (bold, italic, underline, size, color, links) within a run of words is a 2D matter. The <code>richtext</code> package holds documents of paragraphs, headings and lists whose text carries inline styles, with line breaking and layout. Fonts, sizes and wrapping on screen are on <a href="layouts.html">Layouts</a>.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li>Speech as an act and its manifestation: <a href="overlays.html">Overlays, HUDs and speech</a>, <a href="actions.html">Actions</a>.</li>
+        <li>Choices as a visitor's actions: <a href="visitors.html">Visitors</a>.</li>
+        <li>Lines on a timetable: <a href="animators.html">Animators</a>.</li>
+        <li>Text drawn on a sign or a screen: <a href="layouts.html">Layouts</a>, <a href="images.html">Images</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>The spelling of dialogue:</b> <code>dialogue</code>, <code>line</code>, <code>choice(..., then:)</code> are an illustration of what is needed, not a chosen form; and how a dialogue is presented to a visitor (which act).</li>
+        <li><b>The boundary of presentation:</b> may the content say "four buttons", or only "a choice of four"?</li>
+        <li><b>Formatting:</b> numbers, moments and quantities into text; placeholders.</li>
+        <li><b>Text keyframes:</b> an animator whose values are lines.</li>
+        <li><b>Performing a carried act: closed.</b> A choice carries its act as a value, and <code>send(c.then)</code> performs it, as the origin of the handler that sends it: the shopkeeper's rule sends the choice's act as the shopkeeper's, on the server, while the visitor's own act was the <code>choose</code> (<a href="actions.html#send">Actions: send</a>; <a href="ex-dialogue.html">A shopkeeper's dialogue</a>).</li>
+        <li><b>Presenting a dialogue.</b> The act that presents a dialogue is unspelled. The example writes <code>present(d, to: v)</code> and a trigger <code>presented(d, by: s, to: v)</code>, by analogy with <code>say</code> and <code>spoke</code>; no page defines them. If presenting has the same shape as speech, the two should be one mechanism (<a href="ex-dialogue.html">A shopkeeper's dialogue</a>).</li>
+      </ul>
+
+      <p><a href="control-flow.html">&larr; Control flow</a> | <a href="index.html">Contents</a> | <a href="parts.html">Parts &rarr;</a></p>
+    </div>
+  </body>
+</html>

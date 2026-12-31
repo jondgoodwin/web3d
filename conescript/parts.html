@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Parts - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Parts</div>
+    </div>
+    <div class="text">
+      <p>Everything in a world has a <b>name</b>, a <b>holder</b> and a <b>kind</b>. The first word of a line says the kind, that is, what the line makes: <code>part lantern</code>, <code>material oak</code>, <code>light sun</code>, <code>model chair</code>. A <b>part</b> is one kind: a physical thing with a place in the world, or a group that moves together (the lantern, the cottage, the land). The named things nest into one tree, as the modules of a Cone program do, and a thing's place in that tree, written as a path, is its name, its identity and the line along which it is owned. What a part holds decides what it does (it is drawn, it senses, it can be sat on); what a line's first word says decides what it is.</p>
+
+      <h2 id="kinds">The kinds of named thing</h2>
+      <p>Every named thing is one of these kinds, written by its first word. The word says what the line makes, so a misuse can be named: "<code>oak</code> is declared a material, but <code>box(...)</code> makes a shape: write <code>part oak</code>". The words are special only at the start of a line: <code>part light: ...</code> still names a part <code>light</code>, <code>material:</code> is still the option and a field's type may still be <code>material</code>.</p>
+      <table>
+        <tr><th>Word</th><th>Makes</th><th>Has a place</th><th>May hold</th><th>May be used by</th></tr>
+        <tr><td><code>world</code></td><td>the world a file describes; the file's first line</td><td>no</td><td>scenes (or their contents directly), folders, parts, models, materials, lights, sounds, cameras, fields and rules</td><td>portals from elsewhere, by address and arrival</td></tr>
+        <tr><td><code>scene</code></td><td>one of several separate spaces in a world; left out when there is only one</td><td>no</td><td>what a world holds, except another scene</td><td>portals and arrivals that lead into it</td></tr>
+        <tr><td><code>folder</code></td><td>a holder for arrangement only</td><td>no</td><td>anything. It takes no <code>at:</code>, <code>rotation:</code>, <code>scale:</code> or <code>material:</code>; what it holds is placed from the nearest holder that has a place</td><td>paths only: <code>materials.oak</code></td></tr>
+        <tr><td><code>part</code></td><td>a physical thing, or a group that moves together (portals are parts for now)</td><td>yes</td><td>parts, fields, rules, shapes and the rest, and the things registered on it (<code>zone</code>, <code>solid</code>, <code>seat</code>)</td><td>rules (<code>clicked</code>, <code>set</code>, <code>remove</code>); fields of type <code>part</code></td></tr>
+        <tr><td><code>model</code></td><td>a thing written to be copied, not itself in the world</td><td>no (its copies have)</td><td>ordinary lines: parts, lights, fields, rules, each placed in every copy</td><td>copies (<code>part seat: models.chair</code>), <code>spawn</code>, <code>worldAvatars</code></td></tr>
+        <tr><td><code>material</code></td><td>how a surface answers light</td><td>no</td><td>its own fields (<code>glow</code>)</td><td><code>material:</code> on a drawn part; a field of type <code>material</code></td></tr>
+        <tr><td><code>light</code></td><td>a light, the sun included</td><td>yes</td><td>its fields</td><td>the engine; rules that change its fields</td></tr>
+        <tr><td><code>sound</code></td><td>a sound, from a place or everywhere</td><td>optional</td><td>its fields</td><td><code>play(...)</code>; the mixer</td></tr>
+        <tr><td><code>camera</code></td><td>a camera</td><td>yes</td><td>its fields</td><td>views, mirrors, portals</td></tr>
+        <tr><td><code>arrival</code></td><td>a spot where a visitor arrives</td><td>yes</td><td>nothing</td><td>portals and addresses (<code>first.ddd#arrivals.start</code>)</td></tr>
+        <tr><td><code>shape</code>, <code>outline</code>, <code>spine</code>, <code>image</code>, <code>layout</code>, <code>style</code></td><td>that kind of thing, named for use by others</td><td>no</td><td>its recipe and fields</td><td>a part draws a shape; a material is painted by an image; overlays show a layout</td></tr>
+      </table>
+      <p>Fields (<code>let</code>, <code>var</code>, <code>calc</code>), functions (<code>fn</code>) and rules (<code>on</code>, <code>each</code>) are written as before. Rules are unnamed. A shader is not a kind. Where a line has nothing after its name, choose by what it is: with <code>at:</code>, <code>rotation:</code> or <code>scale:</code>, or moved, turned, tinted or copied by a rule, it is a <code>part</code>; if it only holds things without a place, or arrivals (<code>materials</code>, <code>models</code>, <code>arrivals</code>), it is a <code>folder</code>; if it groups the things that make up one object or place (<code>island</code>, <code>cottage</code>), it is a <code>part</code>. The word must match what makes the thing: a line that makes a shape is a <code>part</code> (drawn) or a <code>shape</code> (named for use by others), never a <code>material</code>. A copy is written with the word for what it is (<code>part seat: models.chair</code>), and a model whose own line is a light is copied with <code>light</code>.</p>
+      <p>Why kinds, and why this tree: <code>rationale.md</code> (14 Dec) says what changed from the first view, that everything is one kind of thing whose contents decide what it is. What stays: one naming tree, paths, one owner for each named thing, lifetime by holder, sharing by reference, lookup outward.</p>
+
+      <h2 id="what-a-part-is">What a part is</h2>
+      <p>A part is not a type and not an object in Cone's sense. It is a place in the world that can also hold things, and the tree it sits in is the same tree as the folders'. Four facts follow:</p>
+      <ul>
+        <li><b>It holds things of many kinds.</b> A lantern holds its glass and bulb (child parts), its size and gain (fields), the formulas that tint it (calcs), its nearness rule (an event) and the zone round its post (a thing the part is). A cottage holds its porch, which holds two wall lanterns. The world holds the lamp level and the rule that fades it at dusk.</li>
+        <li><b>Its place decides what it is, and what it holds decides what it does.</b> A part has a frame (<a href="frames.html">Frames</a>); it is placed. A part with a shape is drawn; one with a zone senses; one with a seat can be sat on (frames.html). A group that only arranges, with no place of its own, is a <code>folder</code>.</li>
+        <li><b>It is handed to the engines piece by piece.</b> When the world loads, the engine takes each thing a part holds and gives it to the system that runs it: its events to the subscription and event engine, its frame to placement, its shapes to drawing and to physics, its sounds to the mixer. Game engines call this arrangement ECS, "entity, component, system": an entity is only an id, its components are plain data, and each system runs every entity that has the components it reads. The part is the entity; what it holds are its components.</li>
+        <li><b>Its lifetime follows its holder.</b> Whatever a part holds lasts as long as the part. A material held by one lantern goes when the lantern goes; one held by the world lasts as long as the world.</li>
+      </ul>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>A line is written with its kind's word and its name, then optionally <code>: what</code>, then optionally named options separated by commas: <code>part</code> for a part, <code>material</code> for a material, and so on (the table above). Its contents (fields, child parts, rules and calls) go between its braces <code>{ }</code>. A line may continue after a trailing comma, indented past its first word. The rest of this page is about parts.</p>
+      <ul>
+        <li><b>What</b> (after the colon) says what the line is made of: a call that makes a shape (<code>panes(size)</code>), a sound or an effect, or a model or placed part to copy (models.html). A copy names what it copies: <code>wallLantern</code>, or <code>lanternHead(panel: p)</code> with field values. A light is its own kind (<code>light sun: sunLight(...)</code>), and so is a material, which may be a <b>list</b>, a base material followed by its modifiers: <code>material lanternGlass: [shiny(srgb(255, 205, 130), highlight: 0.45, shininess: 30), translucent(covers: 0.12), glowing(color: glassColor, strength: glow)]</code>.</li>
+        <li><b>Options</b> are named by the argument rule (<a href="expressions.html#first-argument">Expressions</a>) and are listed under <a href="#part-options">Part options</a>: where the part is, how it is turned, its material.</li>
+      </ul>
+<pre>
+part cottage,
+  at: (-16, land.height((-16, 0, 330)), 330)   // a one-off, placed on the land
+{
+  part porch {
+    part wallLantern1: wallLantern, at: (-0.7, 2.4, 0);
+    part wallLantern2: wallLantern, at: (0.85, 2.4, 0);
+  }
+}
+
+folder materials {                          // a folder: a holder with no place
+  material lanternGlass: ...;
+  material lanternBulb  : ...;
+}
+</pre>
+      <p>The wall lanterns' places are in the porch's frame, which is in the cottage's. Each material is a <code>material</code> of its own, held by the folder <code>materials</code>, which has no place; a drawn part names one with <code>material: materials.lanternGlass</code> (materials.html). Two places are two parts: a figure's eyes are <code>part leftEye: ..., at: body.bone(leftEye)</code> and <code>part rightEye: ...</code>.</p>
+
+      <h3 id="part-options">Part options</h3>
+      <p>The options follow the colon and the what, in this order when several are given. Each has a default, so each is named.</p>
+      <table>
+        <tr><th>Option</th><th>Type and default</th><th>Meaning</th></tr>
+        <tr><td><code>material:</code></td><td>material (a <code>material</code>, <code>materials.lanternGlass</code>)</td><td>the material a drawn part is made of</td></tr>
+        <tr><td><code>at:</code></td><td>a place, or an attachment such as <code>around(camera, rotation: world)</code>, <code>body.bone(head)</code>, <code>nearest(course, to: ear)</code>; default the parent's origin</td><td>where the part is, in its parent's frame (frames.html)</td></tr>
+        <tr><td><code>rotation:</code></td><td>rotation = <code>noRotation</code></td><td>how the part is turned: <code>rotation: rotation(0.3 rad)</code>, <code>rotation: rotation(a, about: axis)</code>, or a rotation value</td></tr>
+        <tr><td><code>scale:</code></td><td>number = 1</td><td>the part's size relative to its parent, the same along every axis, scaling the part and all it holds about its place (as on a zone's line). A stretch along one axis is a change of shape: <code>scale(s, by: (x, y, z))</code> in <a href="shape-tools.html#placing-a-shape">Shape tools</a></td></tr>
+        <tr><td><code>unscaled:</code></td><td>bool = false</td><td>true: the part's meters are true meters again, whatever the scale above it (<a href="frames.html#scaled">Frames</a>)</td></tr>
+        <tr><td><code>castsShadow:</code></td><td>bool = true</td><td>whether the part throws shadows</td></tr>
+        <tr><td><code>home:</code></td><td>a place</td><td>the place the part is brought back to (<a href="frames.html#home">Frames: a part's home</a>)</td></tr>
+        <tr><td><code>clearance:</code></td><td>meters = 0 m</td><td>the room the part needs: a scatter keeps clear of it (<a href="generators.html#what-a-scatter-means">Generators: what a scatter means</a>). The amphora's is <code>clearance: 1.2 m</code>, the balloon's <code>12 m</code></td></tr>
+        <tr><td><code>detailBySize:</code></td><td>list of pixel sizes</td><td>the apparent sizes at which coarser builds of the part take over, stated as a requirement: <code>detailBySize: [240 px, 80 px]</code> draws the part from its second build under 240 px across the screen and its third under 80 px (<a href="construction.html#what-a-pipeline-cannot-say">Construction: detail by size</a>)</td></tr>
+        <tr><td><code>visibleUpTo:</code>, <code>fadeFrom:</code></td><td>meters; fraction</td><td>how far the part must be drawn, and the share of that distance (from its far end back) over which it fades out: <code>visibleUpTo: 140 m, fadeFrom: 0.7</code> keeps it whole to 98 m and fades it out by 140 m. The engine may draw it farther, never nearer</td></tr>
+        <tr><td><code>lives:</code></td><td><code>client</code> | <code>server</code> | <code>both</code></td><td>where the part exists (<a href="distribution.html">Distribution</a>)</td></tr>
+      </table>
+      <p>A part of a particular kind takes options of its own, in the same place. A land, which draws its own ground, takes <code>material:</code> like any drawn part and also <code>edge:</code> (what lies past the border of its grid) and <code>fineOver:</code> (where its ground is drawn finest): <code>part land, at: (0, 0, 0), material: shaded(terrain), edge: sea(wade: 0.6 m)</code> (<a href="terrain.html">Terrain</a>).</p>
+      <p>Every drawn part also has a <b>setting</b> <code>tint</code>, a <code>color</code> whose default is white, which may be a formula (<code>tint: gain</code> on the glass's own line) or, declared <code>var tint = ...</code> in the part's block, written by a <code>set</code> (<a href="materials.html#one-part-different-the-tint">Materials: the tint</a>). It multiplies a painted material's colors too, and its components may pass 1. A tree's age tint is its part's <code>tint</code>, and its leaves' registration takes the part's.</p>
+<pre>
+  part glass: panes(size),
+    material: materials.lanternGlass,
+    at: hangsAt;
+  part bulb: filament(size),
+    material: materials.lanternBulb,
+    at: hangsAt,
+    castsShadow: false;
+  if let Some(p) = panel {
+    part solar: scale(p, by: size),
+      material: panelIn,
+      at: hangsAt;
+  }
+  light light: pointLight(color: color(1, 0.14, 0.01), source: 2 cm, reach: 5 m, castsShadow: true),
+    at: hangsAt + (0, 0.335 m * size, 0);
+</pre>
+      <p>The balloon, with a turned and scaled envelope and a basket scaled with it, its platform and zone written in the envelope's units (<code>meterUnit</code> is a meter in those units, 1/9):</p>
+<pre>
+  part envelope: balloonEnvelope(),
+    material: paints.envelopePaint,
+    at: (0, -bottom, 0),
+    rotation: rotation(0.3 rad),
+    scale: 9
+  {
+    part basket: scale(wickerBasket(), by: meterUnit),
+      material: paints.wicker
+    {
+      platform(self, floor: floorTop * meterUnit, standOn: move(box(width: 2 * inside * meterUnit, depth: (inside + outside) * meterUnit),
+                                                  by: (0, 0, (outside - inside) * meterUnit / 2)),   // no height: any height
+               walls: (wallTop - floorTop) * meterUnit, on: [left, right, back]);
+      zone aboard: box(width: 2 * inside * meterUnit, height: 2 m * meterUnit, depth: (inside + outside) * meterUnit),
+                   at: (0, (floorTop - 0.1 m) * meterUnit, (outside - inside) * meterUnit / 2);
+    }
+  }
+</pre>
+      <p><b>Engine registrations are calls in the part's body that name the part.</b> What a part is handed to an engine as (a platform to stand on, a body that moves) is written as a call in the part's body whose first argument is the part, as <code>body(self, ...)</code>, <code>solid(self, ...)</code> and <code>seat(frame, ...)</code> already are. The calls are <code>body</code>, <code>solid</code>, <code>platform</code> and <code>seat</code>. A zone that senses is not a call but a declaration in the part's braces, <code>zone name: shape</code>, like <code>part</code> and <code>field</code> (<a href="events.html#zones">Events: zones</a>). Who or what decides what a part does is not a registration: it is the part's <code>drivenBy:</code> and <code>mayDrive:</code> settings (<a href="control.html">Who is in control</a>). The others that fit a part to another one are written the same way: <code>fittedTo(self, body)</code>, <code>skinnedTo(self, body)</code>, <code>under(self, trousers)</code>, <code>grownOn(self, body.head)</code>, <code>foliage(self, X, material: m)</code>. <code>foliage</code> registers the tree's leaves, drawn in the material <code>m</code>; trees that name the same material share it, and its tint is the part's <code>tint</code>.</p>
+<pre>
+zone name: shape
+platform(p: part, floor: meters, standOn: shape, walls: meters = 0 m, on: List[side] = [])
+</pre>
+<pre>
+part post: stake(),
+  material: materials.lanternBlack,
+  at: (0, 0, 0)
+{
+  zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);      // the zone round the post
+}
+
+part villager: people.averageWoman,                     // a model reached by a path
+  mayDrive: visitors;                                     // a visitor may take this body
+</pre>
+
+      <h3 id="names-and-paths">Names and paths</h3>
+      <p>A path names a named thing by the chain of its holders, joined by dots, the same dot that reaches a field:</p>
+<pre>
+island.cottage.porch.rockingChair
+pathLanterns.lantern[12].glass
+</pre>
+      <ul>
+        <li><b>A name need only be unique among its siblings.</b> Every lantern may have a part named <code>glass</code>; <code>cottage.porch.wallLantern1</code> and <code>cottage.kitchen.wallLantern1</code> are different parts.</li>
+        <li id="lookup"><b>A bare name is found as in nested scopes.</b> A bare name, or the first name of a path, is looked up in the current part (what it holds: its children, fields and functions), then in the part enclosing it, and so on outward to the world's root; the first match wins. So inside a lantern <code>glass</code> is its own glass, while <code>lampLevel</code> and <code>materials.lanternBulb</code> are found on the world's root, the first part outward that holds them. A nearer name hides a farther one of the same spelling. In a model, the search starts at the copy and goes outward through the holders that enclose the model's text (<a href="expressions.html#lookup">Expressions: how a name is found</a>).</li>
+        <li><b>A path that starts with the world's own name is absolute,</b> from the world's root: <code>island.materials.lanternBulb</code>, <code>island.labyrinth.gate</code>. It is needed only where a nearer part of the same name would otherwise be found. A neighbor may also be named <code>self.parent.lantern[13]</code>, and <code>self.parent</code> alone is the part's parent. Relative names keep a model self-contained, so one lantern can be copied forty times and each copy's <code>glass</code> means its own.</li>
+        <li><b>A field of a part</b> is written with the same dot: <code>materials.lanternBulb.glow</code>, <code>cap.dip</code>, <code>island.cottage.open</code>. A part's children, fields and functions are all its members, reached alike, so <b>they share one set of names</b>: a part may not have a child and a field of the same name.</li>
+        <li><b>Parts made in numbers</b> by a loop are one of a numbered family, named with an index from the loop's values as a list's element is: <code>part lantern[2 * p + k]: ...</code> declares one of the family <code>lantern</code>, and <code>lantern[12]</code> reads one (<a href="generators.html">Generators</a>). <b>Parts spawned while the world runs</b> are numbered the same way under their parent: <code>westWall.splat[17]</code>. A part named by hand (<code>wallLantern1</code>) keeps its name.</li>
+        <li id="children"><b>A part's children</b> are listed by <code>p.parts</code>: the parts directly under it, in the order they were declared, spawned ones after, so a rule may go through them with <code>each</code>: <code>each p in bowlingPins.parts { ... }</code>. Every copy of a model, wherever held, is <code>copiesOf(model)</code> (<a href="models.html#finding-every-copy">Models: finding every copy</a>).</li>
+      </ul>
+      <p>The path separator <code>/</code> is also Cone's division sign: <code>i / 20</code> divides, <code>army.troll[0]</code> is a path. This is listed under Open questions.</p>
+
+      <h3 id="folders-and-files">Folders and files</h3>
+      <p>Here "folder" is a directory on disk. The <code>folder</code> kind written in a world's text is the same idea inside a file: a holder that gives its contents a path and has no place of its own.</p>
+      <ul>
+        <li><b>A world is a directory, and folders on disk map to paths,</b> as Cone's modules map to source files. A file sits beside the part that uses it.</li>
+        <li id="adding"><b>A file's declarations belong to the part its folder maps to</b>: the world's root for a file in the world's top folder. <b>A file adds a part under another part by declaring it with a path:</b>
+<pre>
+part cottage.porch.wallLantern1: wallLantern, at: (-0.7, 2.4, 0);
+part cottage.porch.wallLantern2: wallLantern, at: (0.85, 2.4, 0);
+</pre>
+          The porch itself is declared once, in the cottage's text; this file only adds to it. A file in the world's top folder adds to the world's root: its fields, rules and parts are the world's own, as if written at the top of the world's text. The lanterns' file is one, since it holds the world's lamp level and the rules that fade it as well as the lantern designs:
+<pre>
+var lampLevel: fraction = 0,
+  within: 0 ..= 1;                                 // the world's own, from the top folder
+on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), ease: linear, from: current, begin: dusk.due)));
+model lanternHead {
+  ...
+}
+</pre>
+ The lanterns' file can then hold every lantern, wherever each hangs. Two declarations of the same path (a <code>wallLantern1</code> here and another in the cottage's own text) are an error when the world is loaded, naming both places.</li>
+        <li><b>Files are the escape hatch, recipes the default.</b> A world describes most things as recipes the browser builds (a lathe profile, a granite pattern from a seed). A file (a photograph, a recording) is used where no recipe will do. Files are stored by the hash of their content, so one image used by two worlds downloads once.</li>
+      </ul>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="path-is-a-chain-of-frames">A path is a chain of frames</h3>
+      <p>A part's position, rotation and size are stated relative to its parent and composed down the path. An office placed 10 m aft in a spaceship stays there: when the ship flies and turns, the office moves and turns with it, and nothing in the office's description changes. A folder has no place, so what it holds is placed relative to the nearest holder that has one, the world's origin at the top; under the hypothesis of scenes, the chain stops at the part's scene, since each scene has its own coordinate system (<a href="worlds.html#scenes">Worlds, scenes and regions</a>). The kinds of frame are on frames.html.</p>
+
+      <h3 id="path-carries-ownership">A path carries ownership</h3>
+      <p>What happens to a part happens to everything under it: removing it, showing or hiding it, putting it to sleep as a region, drawing its distant form in place of its parts. Removing the boss removes the army it holds; hiding the cottage hides its porch and wall lanterns. A simpler version of one mesh drawn further away (per-mesh level of detail) stays the engine's choice; what a whole hierarchy looks like from far away is the designer's intent, stated as content (<a href="construction.html#distant">Construction: distant forms</a>).</p>
+
+      <h3 id="any-part-can-be-a-region">Any part can be a region</h3>
+      <p>A region is not a kind of part. Any part can be one: a part whose contents may be absent from a visitor's machine, with a stand-in drawn while they are. Regions nest: a city, a district in it, a house's interior in that. They wake when they might be seen (<a href="worlds.html#regions">Worlds, scenes and regions</a>).</p>
+
+      <h3 id="path-is-identity-not-location">A path is identity, not location</h3>
+      <p>When a rider stands in the balloon's basket, being carried is execution state: the engine moves the rider with the basket, but the rider's path does not change. In the same way a door swung open has a current placement different from its defined one. Who owns a part's current place, the content or an engine, is on frames.html.</p>
+
+      <h3 id="world-is-the-top-part">The world is the root of the tree</h3>
+      <p>The world itself is the root of the tree, a <code>world</code> and not a part: it has no place. World state (the lamp level, which weather is in force) is the root's fields; world settings (how long the day is) are its fixed fields; world rules (the lamps' dusk fade, the spells) are its events. There is no separate kind of "world script". Under the hypothesis of scenes, the world's children are its scenes, and the world itself holds what they share: its rules, state that survives moving between scenes, and what a visitor carries from one to another (<a href="worlds.html#world">Worlds: the world above its scenes</a>).</p>
+
+      <h3 id="shared-things-are-parts-held-somewhere">Shared things are held somewhere</h3>
+      <p>A material used by many parts is not a special "shared definition". It is a <code>material</code>, a kind of its own; sharing is only several parts referring to one instance, as several references point at one struct. The instance has identity and may have changing fields: one bulb material, its <code>glow</code> derived once, can light every lantern of two types. It lives wherever it is held (the world's root, a model, one lantern), lasts as long as its holder, and anyone refers to it by path. The <code>materials</code> folder is a convention of arrangement, not of meaning.</p>
+
+      <h3 id="tree-may-grow-and-shrink-while">The tree may grow and shrink while the world runs</h3>
+      <p>A part's set of children may change as the world runs: a wall hit by paint gains splats, a boss gains an army. That set is state of the parent, living on the client, the server or both like any other field. The rest follows from rules already stated: the new part's name is a numbered path under the parent, its frame and ownership are the parent's, and its lifetime is a handler or an animator's end (actions.html, <code>spawn</code> and <code>remove</code>).</p>
+      <p><b>A part's children are drawn only while it is.</b> A child is present when its parent is, and gone when its parent is gone: a flock of birds that is a child of a sky is not drawn where that sky is not (the labyrinth, a scene with no sky), and a lantern's glass goes with the lantern. This is the lifetime-by-holder rule applied to what is drawn, and needs no line of content.</p>
+
+      <h3 id="two-namespaces">Two namespaces</h3>
+      <p>A world's own names are paths in its tree. Beside them are the <b>vocabulary names</b> the browser supplies: <code>lathe</code>, <code>pointLight</code>, <code>dusk</code>, <code>npcbehave.patrol</code>. A world never names a package to import; the browser finds vocabulary names where they are used. Shape tools are written bare (<code>lathe</code>, <code>box</code>, <code>loftAlong</code>), never with their package's name (<a href="shape-tools.html">Appendix: shape tools</a>). A world's own name is found first (<a href="#lookup">above</a>), so a world should not give its own parts or shapes the tools' names. <b>A local name hides a tool of the same name.</b> A world's own shape <code>face</code>, or a part <code>glass</code>, is what <code>face</code> and <code>glass</code> mean where it is in scope. The tool is still reached through its package: <code>sculpt.face</code> is the tool, whatever the world has called its own.</p>
+
+      <h3 id="what-a-part-cannot-do">What a part cannot do</h3>
+      <ul>
+        <li>It cannot hold a reference into the engine's memory. World logic holds only values and ids.</li>
+        <li>It never names a player. Visitors are outside the content; a part a visitor drives is reached by relation (visitors.html).</li>
+        <li>It never states resources: how a part is stored, streamed or culled is below the content. A part may state the detail it needs, as requirements the engine meets or exceeds (<code>detailBySize</code>, <code>visibleUpTo</code>, <code>fadeFrom</code>), never less. Saying that a part is a region, where it can be seen from, and what it looks like from afar are not resource choices but design intent (<a href="worlds.html">Worlds, scenes and regions</a>).</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="fields.html">Fields</a>: the values a part holds, own or common, fixed or changing.</li>
+        <li><a href="models.html">Models, copies and spawning</a>: a model is a thing written to be copied, and any placed part can be copied by naming it.</li>
+        <li><a href="frames.html">Frames</a>: the kinds of frame, and what each registers with.</li>
+        <li><a href="worlds.html">Worlds, scenes and regions</a>: how the tree under the world is partitioned; <a href="portals.html">Portals</a>: the joins between scenes.</li>
+        <li><a href="loading.html">Loading</a>: what a part declares is built; what its <code>on(created, ...)</code> does is started.</li>
+        <li><a href="events.html">Events</a> and <a href="subscriptions.html">calcs</a>: the logic a part holds.</li>
+        <li><a href="generators.html">Generators</a>: parts made in numbers, and their paths.</li>
+        <li><a href="packages.html">The vocabulary</a>: the names a world does not define.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Places as names.</b> A villager's round names places (the cottage's front, the bridge's crest) that are not parts. Whether a named place is a part with no shape, or something else, is not stated.</li>
+        <li><b>Persistence.</b> Which server state survives a restart and which resets.</li>
+        <li><b>Naming a grandchild.</b> Rules written on the balloon must name <code>envelope.basket.cap</code> and <code>envelope.burner.flame</code> in full, while the reference pages write <code>clicked(cap)</code> and <code>flame.firing</code> as if a grandchild were found by its own name. Either a name is searched for below the part (and must be unique there), or paths are written out (<a href="ex-balloon.html">The balloon ride</a>).</li>
+              </ul>
+
+      <p><a href="text.html">&larr; Text and structured text</a> | <a href="index.html">Contents</a> | <a href="fields.html">Fields &rarr;</a></p>
+    </div>
+  </body>
+</html>

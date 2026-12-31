@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Functions - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Functions</div>
+    </div>
+    <div class="text">
+      <p>A <b>function</b> is a named block with parameters, written when reuse calls for a name: the riddle's <code>honest(g)</code> read by all four answers, or one shopkeeper's dialogue used by forty shopkeepers. It is not a new kind of thing: it is a <a href="blocks.html">block</a> with a name and inputs. Functions are written as in Cone (<code>reffunc.html</code>), without anything about memory.</p>
+
+      <p>What a world adds: a function written <b>inside a part or a model</b> sees that part's or model's fields, as a method sees its object's; and <b>where a function runs</b> is not written anywhere, because it follows from the data it reads.</p>
+
+      <h2 id="how-you-write-a-function">How you write a function</h2>
+<pre>
+fn square(a: number) number {
+  a * a
+}
+</pre>
+      <p>The name, the parameters in parentheses (each a name, a colon and a type), the type of the value returned, and the body, a block whose last line, written without a semicolon, is the returned value (<code>reffunc.html</code>, "Implicit returns"). A function that returns nothing leaves the return type out and keeps the semicolon on its last line. <code>return</code> leaves early with a value:</p>
+<pre>
+fn ceiling(x: number) number {
+  if x &gt; 6 { return 6; }
+  x
+}
+</pre>
+
+      <h3 id="parameters">Parameters</h3>
+      <ul>
+        <li>Parameters are local names inside the body. They are fixed unless declared <code>var</code>, and changing a <code>var</code> parameter changes only the function's copy (<code>reffunc.html</code>, "Parameter Mutability").</li>
+        <li>A parameter may have a default; every parameter after it must have one too, and a call may leave off a trailing run of defaulted arguments (<code>reffunc.html</code>, "Parameter Defaults"). In Cone a default must be a constant; whether ConeScript allows a default computed from the part's fields is <a href="#open">open</a>.</li>
+        <li>The argument rule: a parameter without a default is required and may be given by position, in declared order, or by name; a parameter with a default must be named; positional arguments come first, and after the first named argument every argument is named (<a href="expressions.html#first-argument">Expressions: the argument rule</a>). A function that takes any number of like values takes them as one list.</li>
+        <li>A function may return several values as a tuple, <code>fn loHi(xs: List[number]) number, number</code> (<code>reffunc.html</code>, "Return types").</li>
+      </ul>
+
+      <h2 id="functions-inside-parts">Functions inside parts</h2>
+      <p><b>What it is.</b> A function written inside a part belongs to that part and sees its fields, child parts and other functions by their bare names, without being handed them. That is how a Cone method sees its object's fields: a bare name that is a field of the object means that field (<code>refcorout.html</code>, "Generator methods"; <code>refclosure.html</code>, "What a closure captures"). Here the "object" is the part.</p>
+
+      <p><b>Example: the riddle of the two guards.</b> Two guards stand by two doors in the hall; one always lies. The rule that answers a question reads both guards, both doors and which guard lies, so it lives on the hall, the nearest part that holds everything it reads. The facts: the true door is always the east one; the honest guard names it as the way to the middle, the liar the west; asked which door his fellow would name, both name the west door, so the other door is the way.</p>
+<pre>
+model doorway {                                  // a model, the labyrinth kit's door: a gap in a wall, copied for each door
+  ...                                                          // (its frame and shape are the kit's; the example needs only its name)
+}
+
+part hallOfTwoDoors {
+  part westDoor: doorway, at: (-8, 0, 20.5);
+  part eastDoor: doorway, at: ( 8, 0, 20.5);
+  ...
+  let liar: guard = draw([westGuard, eastGuard], per: run), lives: server;   // drawn afresh each run; never sent
+
+  fn honest(g: guard) bool { g != liar };                       // reads the hall's field
+  fn other(g: guard) guard { if g == westGuard { eastGuard } else { westGuard } };
+  fn doorOf(g: guard) doorway { if g == westGuard { westDoor } else { eastDoor } };
+  fn flip(d: doorway) doorway { if d == westDoor { eastDoor } else { westDoor } };
+  fn names(g: guard) doorway  { if honest(g) { eastDoor } else { westDoor } };  // for "middle"
+
+  fn answer(g: guard, q: question) text {
+    let myDoor     = doorOf(g);
+    let fellowSays = if honest(g) { names(other(g)) } else { flip(names(other(g))) };
+    match q {
+      case middle { if names(g) == myDoor { "The door beside me." } else { "The door beside my fellow." } }
+      case fellow { if fellowSays == myDoor { "He would say: the door beside me." }
+                    else { "He would say: the door beside him." } }
+      case truth  { "Yes. I always tell the truth." }
+      case mine   { if honest(g) == (myDoor == eastDoor) { "Yes. My door leads there." }
+                    else { "No. My door does not lead there." } }
+    }
+  }
+}
+</pre>
+      <p><code>doorway</code> is a <a href="models.html">model</a>: written once and copied for each door. Its type is its name, as <code>guard</code>'s is, so a function can take and return a door. <code>honest</code> reads <code>liar</code> without being handed it, because it is written in the hall. <code>answer</code> uses a <code>match</code> over the four questions, so the checker knows every question has an answer (<a href="control-flow.html#match">Control flow: match</a>).</p>
+
+      <p><b>Why.</b> This is logic that is the content: there is no package for a liar's paradox. A world must be able to write a few lines of its own, reading several parts and a server-only field. Written on the part they belong to, the functions are checked against its fields, which is what lets the engine know exactly what each one reads.</p>
+
+      <p><b>On a model.</b> A function written on a model is part of what each copy takes from it, and in each copy it sees that copy's own fields (<a href="models.html">Models</a>).</p>
+
+      <h2 id="where">Where a function runs</h2>
+      <p><b>What it means.</b> Nothing in the riddle says where <code>answer</code> runs. It reads <code>liar</code>, which lives only on the server, so it runs on the server. <b>Where a function runs follows from the data it reads</b>. A function that reads only fields every machine has may run on any of them; one that reads a server-only field runs only on the server; one that reads a per-camera value runs for each camera.</p>
+      <p><b>Why.</b> The author writes meaning, never machines. The language works out placement from what each block reads, which is only possible because the logic is built in and checked against the fields. See <a href="distribution.html">Distribution</a>.</p>
+
+      <h2 id="functions-that-act">Functions that act</h2>
+      <p>Most functions are value blocks with a name: they calculate and return. A function called from a value block may not act, since a value block may not (<a href="blocks.html#value">Blocks</a>). Whether a function may contain acts at all, to be called only from acting blocks, is <a href="#open">open</a>.</p>
+      <p>A function may, though, <b>return an act as a value</b> without performing it, as an animator is built as a value and only runs when started. The structured dialogue on <a href="text.html#dialogue">Text</a> does this: each choice carries the act it will perform when chosen (illustration):</p>
+<pre>
+fn greeting(v: body) dialogue {                          // illustration
+  dialogue([
+    line(if lampLevel &gt; 0 { "Evening. The lamps are lit." } else { "Good day." }),
+    choice("What do you sell?",       then: offer(wares, to: v)),
+    choice("Which way to the beach?", then: say(self, "Follow the lanterns.", to: v)),
+    choice("Goodbye.")
+  ])
+}
+</pre>
+
+      <h2 id="what-a-response-returns">What a response returns</h2>
+      <p>A response to an event returns nothing by default. Two cases may want a returned value:</p>
+      <ul>
+        <li><b>A reply to a question:</b> logic asking another part and using the answer, <code>let a = ask(guard, whichDoor);</code> (illustration).</li>
+        <li><b>Whether an event was handled,</b> so that a click on the balloon's cap does not also run a click rule the balloon itself might have (illustration). Without "handled", every enclosing part that listens for clicks would hear every click inside it.</li>
+      </ul>
+      <p>See <a href="events.html">Events</a>.</p>
+
+      <h2 id="closures">Closures</h2>
+      <p>A closure is a function written where it is used, with no name, as in Cone (<code>refclosure.html</code>). The short form names its parameters, an arrow and the body; the full form looks like a function without a name:</p>
+<pre>
+x =&gt; x * 2
+(a, b) =&gt; a.count &lt; b.count
+u =&gt; 1.0 + depth * sin(u * ribs)          // a profile handed to a tool, as Cone's own manual shows
+fn(x: number) number { x + off }
+</pre>
+      <p>The arrow is <code>=&gt;</code>, not <code>-&gt;</code>, which would read as "returns". A closure's body may name the locals and fields around it.</p>
+      <p>In a world the main use of closures is the <b>open function</b>: a calculation handed to a tool, such as the fresco's texels or the conifers' sizes, so that the tool's numbers belong to the world rather than to a fixed function (<a href="open-functions.html">Open functions</a>). Such a closure must be pure, since the tool calls it as often as it needs.</p>
+      <p>Cone's rules about what a closure captures are rules about borrowing, which ConeScript leaves out. What a ConeScript closure captures, and whether it may keep changing state of its own (Cone's <code>[var cnt = 0]</code>), is <a href="#open">open</a>.</p>
+
+      <h2 id="recursion">Recursion</h2>
+      <p>A function may call itself, as in Cone (<code>reffunc.html</code>, "Recursive Functions"). Recursion, like a loop, runs within the block's budget (<a href="control-flow.html#bounded">Bounded running</a>).</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li>The block a function names: <a href="blocks.html">Blocks</a>.</li>
+        <li>Functions inside parts and on models: <a href="parts.html">Parts</a>, <a href="models.html">Models</a>.</li>
+        <li>Functions handed to tools: <a href="open-functions.html">Open functions</a>; steps of a pipeline: <a href="construction.html">Construction</a>.</li>
+        <li>Placement on machines: <a href="distribution.html">Distribution</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Functions that act:</b> allowed, and callable only from acting blocks; or never, with acts only in <code>on(...)</code>.</li>
+        <li><b>What a closure captures</b> without borrowing, and whether it may hold changing state.</li>
+        <li><b>Defaults from fields:</b> whether a parameter's default may read the part's fields.</li>
+        <li><b>Where logic that spans parts lives.</b> The riddle puts it on the common parent. Whether a part's function may read its children's fields, its siblings', or a server-only one, and the rule that a server field may be read only by logic that runs on the server, are not yet stated.</li>
+        <li><b>World-defined pipeline functions:</b> whether a world may define its own pipeline steps, math only, that interoperate with the vocabulary's tools.</li>
+      </ul>
+
+      <p><a href="blocks.html">&larr; Blocks</a> | <a href="index.html">Contents</a> | <a href="control-flow.html">Control flow &rarr;</a></p>
+    </div>
+  </body>
+</html>

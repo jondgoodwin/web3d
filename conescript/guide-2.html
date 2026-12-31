@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Guide 2: Bring it to life - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Guide 2: Bring it to life</div>
+    </div>
+    <div class="text">
+      <p><i>This manual shows a newer form of ConeScript that is still being worked out. The browser doesn't read it yet.</i></p>
+
+      <p>The block from <a href="guide-1.html">page 1</a> just sits there. On this page it changes four ways: it becomes brushed steel, it turns slowly, it brightens when you walk up to it, and it hops when you click it. The changes bring in six new ideas: a <code>pbr</code> material; a value worked out from a <b>formula</b> that keeps itself up to date (the tint, and the turning); a <b>var</b>, a value that rules and animators may change (<code>hop</code>); an <b>animator</b> that changes a var over time; a <b>zone</b> that notices who is inside it; and an <b>event</b> rule, written inside the part it belongs to.</p>
+
+      <figure>
+        <svg viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="A steel block turning slowly above a gray floor; a dashed circle on the floor around it marks how close you must come for it to brighten">
+          <rect x="0" y="0" width="400" height="260" fill="#1d2230"/>
+          <polygon points="20,250 120,170 380,170 395,250" fill="#8a8a86"/>
+          <ellipse cx="208" cy="208" rx="150" ry="30" fill="none" stroke="#d8d8d0" stroke-width="2" stroke-dasharray="7 6"/>
+          <polygon points="62,206 112,189 204,190 232,200 186,216 88,216" fill="#5e5e5b"/>
+          <polygon points="140,62 220,44 276,62 196,82" fill="#c9ced6"/>
+          <polygon points="140,62 196,82 196,168 140,148" fill="#7d838c"/>
+          <polygon points="196,82 276,62 276,148 196,168" fill="#a7adb6"/>
+          <path d="M 128,36 A 90,22 0 0 1 300,40" fill="none" stroke="#e8c070" stroke-width="3"/>
+          <polygon points="300,40 288,30 290,46" fill="#e8c070"/>
+        </svg>
+      </figure>
+
+      <h2 id="the-script">The whole world, changed</h2>
+      <p>Lines marked <code>// new</code> are new or changed since page 1.</p>
+<pre>
+world hello {
+  part floor: box(width: 10, height: 0.1, depth: 10),
+    material: matte(srgb(140, 140, 135)),
+    at: (0, -0.1, 0);
+
+  part block: box(width: 0.6, height: 0.6, depth: 0.6),
+    material: pbr(                             // new: brushed steel
+      color: srgb(170, 172, 176),
+      roughness: 0.35,
+      metal: 1),
+    at: (0, 0.4 + hop, 0),                     // new: rises while it hops
+    rotation: rotation(now(world) * 30 deg/s), // new: one full turn every 12 seconds
+    tint: if occupied(nearby, by: me) { 1.4 } else { 1 }   // new: brighter while you are near
+  {
+    var hop: length = 0 m;                                  // new: how high it has hopped
+    zone nearby: sphere(radius: 2 m), at: (0, 0.3, 0);     // new: the space round the block
+    on(clicked, start(keys(hop, [                           // new: a click makes it hop
+        key(0 s,   0 m),
+        key(0.3 s, 30 cm),
+        key(0.6 s, 0 m)])));
+  }
+
+  light sun: sunLight(
+    direction: (0.4, 1, 0.3),
+    color: color(1, 0.96, 0.9),
+    lux: 80000 lux,
+    castsShadow: true);
+
+  arrival start,
+    at: (0, 0, 3),
+    facing: (0, 0, -1);
+
+}
+</pre>
+      <p>The block now has braces of its own, because it holds three things: a var, a zone and a rule about clicks.</p>
+
+      <h2 id="metal">A material that looks like metal</h2>
+      <p>Page 1's <code>matte</code> gave only a color. <code>pbr</code> stands for physically based rendering, the standard way to describe a surface: by its color, how rough it is, and whether it is metal. <code>matte</code> is the simple case, with no shine. Roughness runs from 0, a mirror finish, to 1, completely matte; 0.35 gives the soft sheen of brushed steel. <code>metal: 1</code> says the surface is metal, so its reflections take on its own color, as steel's and brass's do, where paint and plastic reflect white.</p>
+      <p>A material can also carry a pattern. A wooden block is the same box painted by a pattern of boards:</p>
+<pre>
+material: [
+  pbr(color: white, roughness: 1),
+  paintedBy(surfacepatterns.PlankParams.decking(512, seed: 3))],
+</pre>
+      <p>The list says: start from a plain white surface with no shine, then paint it with the planks pattern. The pattern is made by the browser from a seed, like the shapes, so no image is downloaded. <a href="textures.html">Textures and surface patterns</a> has the other patterns: shingles, flagstones, stone, bark and brick.</p>
+
+      <h2 id="turning">Turning: a formula of the clock</h2>
+      <p><code>rotation:</code> is a formula of the world's clock, <code>now(world)</code>, the seconds the world has been running. Turning 30 degrees a second makes a full turn every 12 seconds. <code>rotation(a)</code> turns about the up axis. Because the angle is worked out from the clock, every visitor's browser sees the same angle, and nothing needs to start it.</p>
+
+      <h2 id="formulas">Formulas keep themselves up to date</h2>
+      <p>A setting written as a formula is kept up to date, like a spreadsheet cell: whenever what it reads changes, the browser works it out again. The turning reads the clock, so it changes all the time. The tint reads whether you are inside the zone, so it changes when you step in or out. A setting with a plain value, like page 1's <code>at: (0, 0.4, 0)</code>, never changes. No special word is needed; the formula shows it.</p>
+
+      <h2 id="var">A value that may change: var</h2>
+      <p><code>var hop: length = 0 m;</code> declares a value of the block's own that may be changed. It has a name, a kind of value (a length) and a starting value. Only a <code>var</code> may be changed by a rule, an animator or physics. <code>at</code> reads <code>hop</code>, so the block rises as <code>hop</code> rises, and sits at 0.4 m when <code>hop</code> is 0.</p>
+
+      <h2 id="events">Clicking it: an animator and an event</h2>
+      <p>An <b>animator</b> changes a value over time. <code>keys</code> is the simplest kind: it takes a var through a list of <b>keyframes</b>, each a time and a value, and moves smoothly between them. Here <code>keys(hop, [...])</code> moves <code>hop</code> from 0 up to 30 cm at 0.3 seconds, and back to 0 at 0.6 seconds. Because only <code>hop</code> changes, the block keeps turning while it hops.</p>
+      <p>An animator does nothing until it is started. <code>on(trigger, action)</code> is an <b>event</b> rule: it runs its action each time the trigger happens. This one sits inside the block's braces, so <code>clicked</code> means a click on this block. Its action, <code>start(...)</code>, sets the animator going.</p>
+      <p>Times like <code>0.3 s</code> count the world's running time, which every browser and the server count alike. That clock is the default, so it is not named.</p>
+
+      <h2 id="near">Responding to you</h2>
+      <p>The block brightens while you are within 2 m of its middle. Two lines do this:</p>
+      <ul>
+        <li><code>zone nearby: sphere(...)</code> makes a <b>zone</b>, a space that notices who is inside it, and names it <code>nearby</code>. You can't see it or bump into it. This one is a ball reaching 2 m out. A sphere is centred on its own point, so the ball's centre is where the naming line's <code>at: (0, 0.3, 0)</code> puts it, measured from the block, whose own point is the middle of its bottom. So 0.3 puts the ball's middle at the block's middle. The zone belongs to the block, so it goes wherever the block goes.</li>
+        <li><code>tint: ...</code> is the formula for the block's <b>tint</b>. <code>occupied(nearby, by: me)</code> asks whether you, the visitor on this machine, are inside the zone. While you are, the tint is 1.4; otherwise it is 1. A part's tint multiplies the color it is drawn in, so 1.4 is 40% brighter.</li>
+      </ul>
+      <p><code>me</code> is a different person on each visitor's machine, so the block brightens for whoever is standing beside it, on their own screen. Nothing is sent over the network.</p>
+
+      <h2 id="running">What runs when</h2>
+      <p>The world still opens as on page 1: the browser builds everything in it, then starts the world. Now there is something to run. On every tick the browser advances the world's clock, checks who is inside the zone, and works out again any formula whose inputs changed. A click is noticed when it happens, and its rule runs then.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Make it turn faster by raising 30 deg/s, or the other way by making it negative.</li>
+        <li>Swap the block's steel for the wood above.</li>
+        <li>Make the hop higher, or add a key so it bounces twice.</li>
+        <li>Widen the zone to 4 m, so the block notices you from further away.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>Six more ideas. A <code>pbr</code> material describes a surface by its color, roughness and metal. A formula keeps a value up to date with what it reads, as the tint and the turning do. A <code>var</code> is a value that rules and animators may change. An animator changes a var over time. A zone notices who is inside it. An event rule, written inside its part, runs an action when its trigger happens. The next page leaves the turning and hopping behind and grows the block into a lantern.</p>
+
+      <p><a href="guide-1.html">&larr; Guide 1: A first world</a> | <a href="index.html">Contents</a> | <a href="guide-3.html">Guide 3: Grow it into a lantern &rarr;</a></p>
+    </div>
+  </body>
+</html>

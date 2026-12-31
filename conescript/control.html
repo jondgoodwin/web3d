@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Who is in control - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Who is in control</div>
+    </div>
+    <div class="text">
+      <p><i>The spellings on this page are sketches; the open questions at the end say what is not yet fixed.</i></p>
+
+      <p>A ball moves because something hit it. A door opens because a rule says so. A guard, a horse or your own avatar is different: from moment to moment, something <b>decides</b> what it does. This page is about that something, and how it is joined to the thing it controls.</p>
+
+      <h2 id="body-and-driver">The body and its driver</h2>
+      <p>The two are kept apart:</p>
+      <ul>
+        <li>The <b>body</b> is a part like any other. It has a shape, a place, a weight and everything else a part has. It knows how to do things, such as walk, turn and sit, but not when to do them.</li>
+        <li>The <b>driver</b> decides. It may be a visitor at their own machine, or a <b>behavior</b>, which is a mind written in advance. It has no shape and no place.</li>
+      </ul>
+      <p>So a person is not a special kind of part. It is a part with a driver, and the driver can change while the world runs.</p>
+<pre>
+part guard: people.guard,
+  at: (4, 0, 2),
+  mass: 85 kg,
+  drivenBy: watchman(post: (4, 0, 2));         // a behavior
+
+part horse: animals.horse,
+  at: (10, 0, 5),
+  drivenBy: grazer(around: (10, 0, 5)),
+  mayDrive: visitors;                          // a visitor may take over
+
+part statue: people.guard,
+  at: (0, 0, 8);                               // no driver: it stands there
+</pre>
+      <p>Anything can have a driver: a crane, a boat, a lift, a walking teapot.</p>
+
+      <h2 id="between">What passes between them</h2>
+      <p>Only two things pass, one each way:</p>
+      <table>
+        <tr><th>Direction</th><th>What passes</th><th>Examples</th></tr>
+        <tr><td>driver to body</td><td><b>actions</b>: what to do</td><td>walk ahead, turn, sit, pick up the cup, ask a question</td></tr>
+        <tr><td>body to driver</td><td><b>senses</b>: what it notices</td><td>a person came into sight, a noise to the left, something touched my arm, my way is blocked</td></tr>
+      </table>
+      <p>Because that is all that passes, the body cannot tell what is driving it. A visitor's keys and a behavior's decisions arrive as the same actions, and the server checks them in the same way. One can be swapped for the other, and a behavior can be tried out on any body that knows the same actions.</p>
+
+      <h3 id="actions">What a body can be told to do</h3>
+      <p>A body lists the actions it answers. A ready-made person already answers the usual ones. A crane has its own:</p>
+<pre>
+part crane: craneShape(),
+  answers: [swing, raise, lower, grab, release];
+</pre>
+      <p>For a visitor, the browser matches its keys, sticks and gestures to those actions (<a href="visitors.html#input-mapping">Input mapping</a>). A body never hears about keys.</p>
+
+      <h3 id="senses">What a body can notice</h3>
+      <p>The senses belong to the body, because it is the body that has eyes in a certain place:</p>
+<pre>
+part guard: people.guard,
+  senses: [sight(range: 15 m, across: 120 deg), hearing(range: 10 m)];
+</pre>
+      <p>A behavior learns only what its body senses, so a guard doesn't know about someone creeping up behind it. A visitor gets the same body's view through the picture, the sound and, on some devices, touch. A world could let a visitor drive an owl and hear as an owl does.</p>
+
+      <h2 id="behavior">Writing a behavior</h2>
+      <p>A <code>behavior</code> is a named thing, written once and used by any number of bodies. It holds its own memory, and rules that turn what is sensed into actions:</p>
+<pre>
+behavior watchman {
+  let post: place;                             // given by whoever uses it
+
+  on(saw(person), do(turnTo(person)));
+  on(heard(noise), do(walkTo(noise.place)));
+  on(calmFor(8 s), do(walkTo(post)));
+}
+</pre>
+      <p>When two rules want different things, such as a noise and a fire at once, one must win. The usual answer is an order of importance, with the more urgent behavior interrupting the less urgent one. How a world writes that order is open.</p>
+      <p>Most worlds would use a ready-made behavior and set its numbers: patrol these places, follow that person at 6 m, graze near home, keep away from strangers. <a href="behaviors.html">Package behaviors</a> lists them.</p>
+
+      <h2 id="carrying-out">Deciding is not doing</h2>
+      <p>Three things are at work when a guard crosses a yard, and they stay separate:</p>
+      <ol>
+        <li>The <b>driver</b> decides to walk to the gate.</li>
+        <li>The <b>body</b> carries it out: which foot goes where, how the arms swing, how it keeps its balance. The walking in <a href="behaviors.html">Package behaviors</a> belongs here, and so does a face that blinks. A visitor's avatar and a guard walk by the same means.</li>
+        <li><b><a href="physics.html">Physics</a></b> has the last word: a wall stops it, a push knocks it over.</li>
+      </ol>
+
+      <h2 id="changing">Changing drivers</h2>
+      <p>A body has one driver at a time. When a visitor takes over the horse, its own behavior waits, and it carries on when the visitor lets go.</p>
+      <ul>
+        <li>What belongs to the <b>body</b> stays with it: its place, its health, what it is holding.</li>
+        <li>What belongs to the <b>driver</b> goes with the driver: what it remembers, what it was planning.</li>
+      </ul>
+      <p><b>Riding</b> can work in either of two ways. The rider may simply become the driver. Or the horse keeps its own mind, and the rider's directions are one more thing it senses, so it can refuse a jump. The second is closer to a real horse, and needs nothing new: it is a behavior that listens to its rider.</p>
+
+      <h2 id="avatars">Avatars</h2>
+      <p>A visitor's avatar is a body whose driver is that visitor. The world supplies the body and says what it can do. The visitor brings their look, where the world allows it, and their own key settings. <a href="avatars.html">Avatars</a> says which piece belongs to whom.</p>
+      <p>Rules can still ask who did something. In <code>on(clicked(block, by: v), ...)</code>, <code>v</code> is the body that acted, whoever is driving it. Who the person behind it is stays outside the world.</p>
+
+      <h2 id="where">Where each runs</h2>
+      <ul>
+        <li>A behavior runs on the server, so everyone sees the same guard do the same thing.</li>
+        <li>A visitor's choices are made on their own machine and sent as actions. Their browser shows the result at once, and the server has the final say.</li>
+        <li>A behavior could also be an AI model running somewhere else. It would send actions and receive senses like any other driver, and could do nothing a visitor couldn't.</li>
+      </ul>
+
+      <h2 id="elsewhere">How others do it</h2>
+      <ul>
+        <li><b>Unreal</b> keeps the two apart much as here: a <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/pawn-in-unreal-engine">pawn</a> is the body, and a <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/controllers-in-unreal-engine">controller</a>, a player's or an AI's, takes it over and lets it go. It gives the <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/ai-perception-in-unreal-engine">senses</a> to the controller; here they are the body's.</li>
+        <li><b>Unity's</b> toolkit for learned behavior passes the same two things: <a href="https://unity-technologies.github.io/ml-agents/Learning-Environment-Design-Agents/">observations one way and actions the other</a>. One setting lets a person drive in place of the trained mind.</li>
+        <li><b>Minecraft</b> builds a creature from a <a href="https://learn.microsoft.com/en-us/minecraft/creator/documents/entitybehaviorintroduction">list of behaviors with priorities</a>, the more urgent interrupting the less. One seat can be <a href="https://learn.microsoft.com/en-us/minecraft/creator/reference/content/entityreference/examples/entitycomponents/minecraftcomponent_rideable">named as the driver's</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>The join itself:</b> whether <code>drivenBy:</code>, a setting on the body, is the right way to connect the two, or whether the connection should be written outside both.</li>
+        <li><b>The names:</b> <code>behavior</code>, <code>drivenBy</code>, <code>mayDrive</code>, <code>answers</code>, <code>senses</code>.</li>
+        <li><b>Matching:</b> what happens when a driver asks for an action the body doesn't answer, such as telling a fish to sit.</li>
+        <li><b>Importance:</b> how a behavior orders what it wants, and how small behaviors combine into a larger one.</li>
+        <li><b>Halfway through:</b> what becomes of a half-finished action when the driver changes.</li>
+        <li><b>Bumping:</b> whether bodies with drivers block each other. Blocking is more real, but it lets one visitor stand in a doorway and keep everyone out.</li>
+        <li><b>Consent:</b> whether a world may ever drive a visitor's own avatar, for a dance or a fall, and how the visitor says no.</li>
+        <li><b>Crowds:</b> whether a flock of birds has one driver or forty.</li>
+      </ol>
+
+      <p><a href="physics.html">&larr; Physics</a> | <a href="index.html">Contents</a> | <a href="visitors.html">Visitors and their actions &rarr;</a></p>
+    </div>
+  </body>
+</html>

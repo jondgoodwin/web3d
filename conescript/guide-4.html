@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Guide 4: Light it - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Guide 4: Light it</div>
+    </div>
+    <div class="text">
+      <p>A lantern should give light. On this page it is evening, the lantern has a lamp inside, its glass glows, and it lights up as you walk toward it, fading on over a second and a half and dimming again when you walk away. Two ideas are new: a <b>light that is placed</b> in the world, and a <b>glowing</b> material. A third, the <b>chase</b>, is an animator that follows a moving goal.</p>
+
+      <figure>
+        <svg viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="The lantern at evening: dark sky, glowing amber glass, and a warm pool of light on the floor around its foot">
+          <defs>
+            <radialGradient id="pool" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#e8a050" stop-opacity="0.7"/>
+              <stop offset="100%" stop-color="#e8a050" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffd27a" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#ffd27a" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect x="0" y="0" width="400" height="260" fill="#0f1220"/>
+          <polygon points="20,250 120,170 380,170 395,250" fill="#3a3a3c"/>
+          <ellipse cx="200" cy="214" rx="150" ry="34" fill="url(#pool)"/>
+          <ellipse cx="200" cy="82" rx="70" ry="60" fill="url(#halo)"/>
+          <polygon points="188,214 212,214 206,204 194,204" fill="#1c1d20"/>
+          <rect x="196" y="112" width="8" height="94" fill="#1c1d20"/>
+          <polygon points="168,112 232,112 226,106 174,106" fill="#5a4a38"/>
+          <rect x="168" y="112" width="64" height="6" fill="#1c1d20"/>
+          <rect x="176" y="56" width="48" height="50" fill="#ffc870"/>
+          <rect x="174" y="56" width="5" height="50" fill="#1c1d20"/>
+          <rect x="221" y="56" width="5" height="50" fill="#1c1d20"/>
+          <rect x="197" y="56" width="5" height="50" fill="#1c1d20"/>
+          <polygon points="160,56 240,56 206,26 194,26" fill="#2a2b30"/>
+        </svg>
+      </figure>
+
+      <h2 id="the-script">The whole world, changed</h2>
+<pre>
+world hello {                                          // the world
+  folder materials {
+    material steel: pbr(color: srgb(60, 62, 66), roughness: 0.4, metal: 1);
+    material amber: [matte(srgb(255, 205, 130)), translucent(covers: 0.5),
+                 glowing(color: color(1, 0.45, 0.1), strength: glow)] {         // new: it can glow
+      calc glow: nits = lantern.level * 40 nits;                                // new: follows how lit the lantern is
+    }
+    material stone: matte(srgb(140, 140, 135));
+  }
+  part floor: box(width: 10, height: 0.1, depth: 10),
+    material: materials.stone,
+    at: (0, -0.1, 0);
+  part lantern, at: (0, 0, 0) {
+    fn frame() shape { ... }                            // as on page 3
+    part body : frame(), material: materials.steel;
+    part glass: box(width: 0.22, height: 0.26, depth: 0.22),
+      material: materials.amber,
+      at: (0, 0.94, 0);
+    light lamp : pointLight(color: color(1, 0.6, 0.25), source: 2 cm, reach: 4 m, castsShadow: true),
+                at: (0, 1.07, 0),                       // new: a lamp in the middle of the glass
+                intensity: level * 60 candela;          // new: brighter as the lantern lights
+    calc near: bool = occupied(nearby, by: me), lives: client;
+    var level: fraction = 0, within: 0 ..= 1, lives: client;    // new: how lit it is
+    zone nearby: sphere(radius: 2 m), at: (0, 1, 0);
+    on(created, start(chase(level, toward: if near { 1 } else { 0 },             // new
+                            speed: rate(1, per: 1.5 s))));
+  }
+  light sun: sunLight(direction: (0.9, 0.12, 0.3), color: color(1, 0.6, 0.35), lux: 300 lux,
+                castsShadow: true);                     // new: a low evening sun
+  folder arrivals {
+    arrival start,
+      at: (0, 0, 3),
+      facing: (0, 0, -1);
+  }
+}
+</pre>
+
+      <h2 id="evening">First, make it evening</h2>
+      <p>A lamp is lost in full daylight, so the sun has moved. Its direction is now nearly level, <code>(0.9, 0.12, 0.3)</code>: low on your right, just above the horizon. Its color is the orange of a setting sun, and its light is 300 lux instead of 80,000, about what is left half an hour before dark. Nothing else about the sun changed. (On the next page the sun moves by itself, with the time of day.)</p>
+
+      <h2 id="lamp">A light with a place</h2>
+      <p>The sun is a light by direction: it lights everything from one angle. A lamp is a light <b>with a place</b>: <code>pointLight</code> shines in every direction from a point, and grows fainter with distance, as a bulb does. It is placed with <code>at:</code> like a part, here in the middle of the glass, 1.07 m up.</p>
+      <ul>
+        <li><code>color</code> is the light's color, a warm orange.</li>
+        <li><code>source: 2 cm</code> is how big the glowing bulb is; a bigger source casts softer shadows.</li>
+        <li><code>reach: 4 m</code> is how far its light carries.</li>
+        <li><code>castsShadow: true</code> asks for its shadows, so the post and the corner posts throw shadows across the floor.</li>
+      </ul>
+      <p>How bright it is, its <code>intensity</code>, is a formula of <code>level</code>, so it changes as <code>level</code> does: <code>intensity: level * 60 candela</code>. A <b>candela</b> is the unit of how strong a light is; at <code>level</code> 1 the lamp is 60 candela, a bright bulb.</p>
+
+      <h2 id="glow">Glass that glows</h2>
+      <p>A light lights other things, but the glass itself must look lit too. The amber material gains a third item, <code>glowing(...)</code>: the surface gives out light of its own color, at a strength. The strength is a value on the material, <code>glow</code>, measured in <b>nits</b>, the unit of how bright a glowing surface looks. It is a <code>calc</code>: a value worked out from a formula, and worked out again whenever what it reads changes. Here it reads the lantern's <code>level</code>, so it is 40 nits when the lamp is fully lit.</p>
+      <p>Because <code>glow</code> belongs to the material, every part drawn in amber glows together. On the next page six lanterns share it.</p>
+
+      <h2 id="chase">Fading on: a chase</h2>
+      <p><code>level</code> is how lit the lantern is, from 0 (dark) to 1 (fully lit). <code>within: 0 ..= 1</code> says it belongs in that range, and <code>var</code> says it may change while the world runs. The lamp's intensity and the glass's glow both follow it. <code>near</code> is a <code>calc</code> too: it is worked out again whenever you step in or out of the zone.</p>
+      <p>A <code>chase</code> is an animator that moves a value toward a goal at a set speed, and keeps following if the goal moves. Its goal here is 1 while you are near and 0 when you are not. <code>speed: rate(1, per: 1.5 s)</code> moves it the whole way from 0 to 1 in a second and a half. Walk up, and the goal jumps to 1 and the lantern fades on; walk away, and it fades back off, from wherever it had got to. The chase is started once, when the world starts, and never stops.</p>
+      <p>Like <code>near</code>, <code>level</code> lives on each visitor's machine, so the lantern lights for whoever is walking up to it, on their own screen.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Change the lamp's color to a cold blue-white, <code>color(0.8, 0.9, 1)</code>, and the glow's to match.</li>
+        <li>Slow the fade to five seconds.</li>
+        <li>Turn the sun back up to 80,000 lux and see how little the lamp shows by day.</li>
+        <li>Give the lamp a longer reach, and watch the pool of light on the floor grow.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>A light can come from a direction, like the sun, or from a place, like a lamp. A glowing material gives out its own light, and a <code>calc</code> on the material sets how strongly. A chase follows a goal that changes. The last page puts six of these lanterns along a garden walk, lights them all at dusk, and makes a world you can go into and out of.</p>
+
+      <p><a href="guide-3.html">&larr; Guide 3: Grow it into a lantern</a> | <a href="index.html">Contents</a> | <a href="guide-5.html">Guide 5: A place to visit &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Frames - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Frames</div>
+    </div>
+    <div class="text">
+      <p>A <b>frame</b> says where a part is: a position, a rotation and a size. Most frames are stated relative to the parent's, so a lantern's glass is placed in the lantern's frame and moves when the lantern moves. But not every placed thing is placed that way. Rain is placed round the camera that is drawing the picture; the sun is placed by a direction, and walking never brings it nearer. So every placed part has a frame, and a frame is one of a <b>few kinds</b>. The kind decides which engines the part is handed to. A named thing with no frame at all (a material, a model, a folder, a rule, world state) is data or arrangement, not a placed part.</p>
+
+      <h2 id="kinds-of-frame">The kinds of frame</h2>
+      <table>
+        <tr><th>Kind</th><th>Position from</th><th>Rotation from</th><th>Examples</th></tr>
+        <tr><td><b>Placed</b></td><td>the parent's frame, composed down the path</td><td>the parent</td><td>a lantern; the land, placed at the origin</td></tr>
+        <tr><td><b>Around the camera</b></td><td>the camera drawing the picture</td><td>the world, or a planet</td><td>rain, snow, stars, a sky dome</td></tr>
+        <tr><td><b>By direction</b></td><td>a direction, which may change over time; never a distance</td><td>&mdash;</td><td>the sun and moons, as separate things (a <code>light</code>, a part that draws a disc)</td></tr>
+        <tr><td><i>perhaps</i> a generated-list entry</td><td>its generator</td><td>its generator</td><td>a tuft of groundcover, a bird of a flock</td></tr>
+        <tr><td><i>perhaps</i> bones</td><td>a bone of a skeleton in its current pose</td><td>the bone</td><td>a held lantern, a helmet</td></tr>
+      </table>
+      <p>The last two are listed as possibilities, not settled kinds.</p>
+
+      <h3 id="viewer-is-the-camera-not-the">The viewer is the camera, not the player</h3>
+      <p>"Around the camera" means the camera drawing the picture, not the visitor's body. The test case is a far-seeing stone, a palantír: looking through it at another land, the rain in its picture is round the projected eye and is that land's rain. So parts placed around the camera exist <b>once per camera</b>, and what they show is looked up where that camera is. As an illustration: a world showing a mirror, a portal and a minimap besides the main view has four cameras drawing, and rain round each.</p>
+
+      <h3 id="following-position-turning-or-both">Following position, rotation, or both</h3>
+      <p>A part placed relative to the viewer has settings for whether rotation follows and whether its content stays fixed to the world:</p>
+      <ul>
+        <li><b>Far backdrops</b> (the sky, stars, the sun, a skyline) follow position only.</li>
+        <li><b>Local fields</b> (rain, snow, dust, insects, near grass, the ocean's surface) follow the viewer's position. Today's rain and snow are carried with the eye as a whole, so a walk drags the drops along; fields that stay fixed to the world, so that walking passes drops, are a design still to be built.</li>
+        <li><b>Hands and a held lantern</b> follow everything; they are ordinary placed children of the body.</li>
+      </ul>
+      <p>A field that follows the viewer needs to ask what is around the viewer. Today's rain falls through roofs. The design that would stop it is falling weather blocked like a shadow, found by the engine with the sky along the fall's direction as the light, set by <code>blockedByRoofs: true</code> (to be built; sky-and-weather.html).</p>
+
+      <h3 id="by-direction-many-at-once">By direction: many at once</h3>
+      <p>The sun and the moons are separate parts, each placed by a direction that may change over time; walking never moves them. Several may be present at once: two suns light a scene together. The stars turn about the celestial pole with the hour, with the camera at their center, so they are placed round the camera with the world's rotation, <code>at: around(camera, rotation: world)</code>, like the sky dome. There is no background color: what lies behind everything is whatever the designer draws there.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>A placed frame is written with the <code>at:</code> option, in the parent's frame, meters, y up. Expressions are allowed: the frame may read other parts and <code>let</code>s. A frame that reads a <code>var</code> or the clock is a formula, kept up to date as a <code>calc</code> is, and the part moves with it (below).</p>
+<pre>
+part cottage, at: (-16, land.height((-16, 0, 330)), 330) {   // placed, on the land
+  part porch {                                               // no at: at the cottage's origin, noRotation
+    part wallLantern1: wallLantern, at: (-0.7, 2.4, 0);
+  }
+}
+
+model lanternHead {
+  let hangsAt: place = (0, 0, 0);
+  light light: pointLight(...), at: hangsAt + (0, 0.335 m * size, 0);      // read from fields
+}
+
+folder pathLanterns {
+  ... part lantern[0]: pathLantern, at: spot;                                   // a walkway's spot: on the ground
+}
+part amphora, at: (amphoraSpot.x, land.height(amphoraSpot), amphoraSpot.z);        // read from the land
+</pre>
+      <p>To say where a part is, use <code>at:</code>. A part with no <code>at:</code> stands at its holder's origin, unturned and unscaled, as the balloon's skirt, drawn in the envelope's own units, does, and a part at the top with none stands at the world's origin. Whether a thing is in the world does not follow from <code>at:</code>: every written part is, and a thing written only to be copied is a <code>model</code>, which has no place of its own, though its copies do (<a href="models.html#model-and-any-part">Models and copies</a>). The type of a place is <code>place</code> (<a href="values.html#place-type">Values: the types</a>).</p>
+
+      <h3 id="scaled">A turn and a scale</h3>
+      <p>A placed frame may also be turned and scaled, with the options <code>rotation:</code>, <code>scale:</code> and <code>unscaled:</code>, given after <code>at:</code> in that order: <code>at: (x, y, z), rotation: rotation(a), scale: k</code>. Each may be left out.</p>
+<pre>
+part envelope: balloonEnvelope(),
+  material: paints.envelopePaint,
+  at: (0, 5.58 m, 0),
+  rotation: rotation(0.3 rad),
+  scale: 9                                   // 9 m a unit, turned about up
+{
+  part burner: burnerRing(),
+    material: paints.charcoalSteel,
+    at: (0, 0, 0),
+    unscaled: true;                          // back to true meters
+}
+part pin[3]: ninepin,
+  at: (...),
+  scale: 0.6;                                // a pin: 0.6 of the amphora
+part trough: scale(waterTrough(), by: (2, 1, 0.5)),   // stretched: the shape, not the frame
+  material: materials.oak,
+  at: (...);
+part sign: signBoard(),
+  material: materials.oak,
+  at: (...),
+  rotation: rotation(90 deg, about: right);  // about another axis
+part vane: weatherVane(),
+  material: materials.iron,
+  at: (...),
+  rotation: lean * heading;                  // two rotations combined: illustration
+</pre>
+      <ul>
+        <li><b><code>rotation:</code></b> takes a rotation, <code>noRotation</code> by default. <code>rotation(a)</code> turns the part by the angle <code>a</code> about <code>up</code>, counterclockwise seen from above, as every positive turn is (<a href="shape-tools.html#how-to-read-the-tables">Shape tools: how to read the tables</a>). <code>rotation(a, about: axis)</code> turns it about another axis through its place, and any other value of type <code>rotation</code> turns it by that (<a href="values.html#turnings">Values: rotations and poses</a>).</li>
+        <li><b><code>scale: k</code></b> (one number, 1 by default) scales the part and everything under it by <code>k</code> about its place, the same along every axis, as it does on a zone's line. A stretch along one axis is a change of shape, written with the shape tool <code>scale(s, by: (x, y, z))</code> (<a href="shape-tools.html#placing-a-shape">Shape tools: placing a shape</a>), as the trough above is. <code>k</code> is any expression of fixed values: a literal, a fixed field, <code>1 / 9</code>, <code>pinScale</code>. It is a frame scale: it shares the one built shape and rebuilds nothing (<a href="construction.html#two-kinds-of-scale">Construction: two kinds of scale</a>).</li>
+        <li><b>The order:</b> the part is scaled, then turned, then moved to its place, so the place itself is in the parent's units and never scaled.</li>
+        <li><b>Units inside.</b> Every number inside a part given <code>scale: k</code> (its shapes, its areas and platforms, its children's places) is in the part's own units, before the scale: inside the envelope above, <code>1.1 m</code> is 9.9 m in the world. This holds for every number a shape reads, wherever its field is declared: a length is read in the units of the part that draws the shape.</li>
+        <li><b><code>unscaled: true</code></b> (a bool, false by default). A part given <code>at: p, unscaled: true</code> has true meters as its own units, whatever the scale of its ancestors: everything inside it (its shapes, areas, platforms, children's places) is in meters. Its own place <code>p</code> is still in its parent's units, and it still turns and moves with its parent. The balloon's burner and cables, measured in meters, hang under an envelope drawn 9 m to a unit this way, so no number in them is ever multiplied by 9 or by a ninth. The basket does not: it is scaled with the envelope, and its platform and area are written in the envelope's units (<a href="construction.html#units-in-a-scaled-part">Construction: units in a scaled part</a>; <a href="ex-balloon.html">The balloon ride</a>).</li>
+      </ul>
+      <p>The other kinds have no settled spelling. Two have been tried:</p>
+<pre>
+part rain: falling(kind: rain, radius: 9 m, above: 6 m, fall: 8 m/s),
+  at: around(camera, rotation: world),
+  strength: weather.rain;                                  // a formula on the part's line: Sky and weather
+
+particles(around: eye, radius: 9 m, above: 6 m);           // another spelling, not settled
+</pre>
+      <p>Attachments other than a fixed place in the parent have been sketched as values of the <code>at:</code> option, and calls in the part's body:</p>
+<pre>
+at: body.bone(head)                                        // a bone in the current pose
+skinnedTo(self, body)                                      // all of a skeleton: a call in the part's body
+at: nearest(course, to: ear)                               // the brook's point nearest the listener
+spawn(splat, under: h.thing, at: h.point, ...)             // whatever the paint hit
+</pre>
+      <p>A part placed by direction is given its direction by the call that makes it, <code>direction:</code>, where a placed part is given <code>at:</code>. As an illustration:</p>
+<pre>
+light sun: sunLight(direction: sunDirection(latitude: latitude, day: date, hour: hour(now(world))), ...);
+part sunFace: sunDisc(direction: sun.direction);           // the sun as seen; the sky package's spellings
+</pre>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="kind-decides-what-the-part-registers">The kind decides what the part registers with</h3>
+      <p>When the world loads, each part is handed to the systems that run it, ECS-style ("entity, component, system": an entity is an id, its components plain data, and each system runs every entity with the components it reads; parts.html). The frame's kind is one of the things that decides which:</p>
+      <ul>
+        <li><b>Physics and the network take placed frames only.</b> Rain round each camera is never sent and never collides.</li>
+        <li><b>Streaming and culling skip camera kinds.</b> A part round the camera is always near; there is nothing to stream or cull by distance, and it never sleeps with a region (<a href="worlds.html#regions">Worlds: regions</a>).</li>
+        <li><b>The renderer resolves camera kinds per camera.</b> Each camera drawing a picture gets its own instance.</li>
+      </ul>
+
+      <h3 id="path-is-a-chain-of-frames">A path is a chain of frames</h3>
+      <p>Placed frames compose down the path. An office placed 10 m aft in a spaceship stays there as the ship flies and turns. A part with no frame passes its children through: they are placed relative to the nearest holder that has one (a <code>folder</code> has none), the world at the top, or, under the hypothesis of scenes, the part's scene.</p>
+
+      <h3 id="scenes">Each scene has its own coordinate system</h3>
+      <p>A world is partitioned into scenes, and each scene is truly separate: its own coordinate system, its own rules, its own rendering (<a href="worlds.html#scenes">Worlds, scenes and regions</a>). So a chain of frames ends at its scene. Nothing places one scene relative to another; a place in one scene and a place in another cannot be compared, subtracted or measured between. The only join between scenes is a portal, which carries a body from the frame of its mouth to the frame of its arrival (<a href="portals.html">Portals</a>).</p>
+
+      <h3 id="who-owns-a-parts-current-place">Who owns a part's current place</h3>
+      <p>The content places a part; that is its defined place. But the current place, and the current rotation, can belong to someone else for a while. Together they are the part's <b>pose</b>, <code>p.pose</code>, readable at any time (<a href="values.html#turnings">Values: rotations and poses</a>):</p>
+      <ul>
+        <li><b>An engine may take it.</b> A thing a part is can hand its pose to an engine: a pin with a body is moved by physics; a rider on a platform is carried. Carrying is execution state; the rider's path does not change.</li>
+        <li><b>An animator may take it back.</b> The props' glide home, a forced move over the horns. While an animator drives a body's pose, the body is out of the physics world: it is moved by the animator alone, passes through what it meets and pushes nothing. When the animator ends, the body is simulated again where the animator left it, at rest and asleep (<a href="physics.html#bodies-who-owns-the-place">Physics: bodies</a>).</li>
+        <li><b>A formula may place it.</b> A placement that follows the clock is written as a formula for <code>at:</code> on the part's own line, with no animator and no new rule (the one-writer rule applies: nothing else may drive it). A ferry that swings 20 m to and fro across a landing, once a day:
+<pre>
+part ferry: ferryBoat(),
+  material: materials.oak,
+  at: landing + (0, 0, 20 m * sin(360 deg * hour(now(world)) / 24));
+</pre></li>
+        <li><b>Driven bodies place themselves.</b> A driven body's place is execution state the engines own; its defined place is only where it starts.</li>
+      </ul>
+      <p>A part's place and rotation may be <code>set</code> only while nothing else drives them: no animator writes them and no awake body owns them.</p>
+
+      <h3 id="home">A part's home</h3>
+      <p>Every placed part has a <b>home</b>, <code>p.home</code>, a pose: where a reset brings it back. By default it is the part's defined place, unturned or turned as its frame says. A part may state another, separate from where it first stands, with the <code>home:</code> option, given a place (unturned) or a pose:</p>
+<pre>
+part ball,
+  at: (-9, land.height((-9, 0, 342)) + 0.5 m, 342),
+  rotation: rotation(0.6 rad),             // drawn on the lawn until first bowled
+  home: bowlingPins.laneHead;              // brought back to the lane's head
+</pre>
+      <p>The ball lies on the lawn, 12 m in front of the porch, until it is first bowled; every reset after that brings it to the head of the bowling lane. The pins' homes are their places in the rack, so they state none (<a href="physics.html#acting-on-physics">Physics: acting on physics</a>).</p>
+
+      <h3 id="offset">Moving a part by a var</h3>
+      <p>A part has no separate offset to animate. A part that an animator moves a little declares a <code>var</code> in its block and reads it in <code>at:</code>. The balloon's cap dips by animating a <code>var dip: offset = (0, 0, 0)</code> from <code>(0, -2 cm, 0)</code> back to <code>(0, 0, 0)</code>, with <code>at: capRest + dip</code> on its line (<a href="ex-balloon.html">The balloon ride</a>). The same rule as for a place applies: nothing else may drive the var while an animator does.</p>
+
+      <h3 id="whether-a-part-moves">Whether a part moves</h3>
+      <p>Whether a part moves follows from its placement, <code>at</code>, <code>rotation</code> and <code>scale</code> together. If all three are constant, the part never moves: it is static. If any is a formula, the part moves on its own path: it is kinematic, pushing others and never pushed. If any is a <code>var</code>, physics and rules may move it: it is dynamic. There is no separate <code>movable</code>.</p>
+
+      <h3 id="world-place">A part's place in world coordinates</h3>
+      <p><code>p.worldPlace</code> reads any part's place in world coordinates, through every frame above it. For a part whose frames are all fixed it is known when the world is built; for any other part it is read as the world runs. Use it where a place is worked out from other places instead of typing the numbers: the looking-glass's link from its pane to the corridor's mouth is <code>mouth.worldPlace - pane.worldPlace</code> (<a href="cameras.html#window">Cameras and views</a>).</p>
+
+      <h3 id="frames-and-the-sky">Frames and the sky</h3>
+      <p>The land is a large flat placed part that never moves, its questions asked in its frame; the sky is a part round the camera, and the sun and moons are placed by direction, the sun as a <code>light</code> (terrain.html, sky-and-weather.html).</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="parts.html">Parts</a>: the tree the frames compose along.</li>
+        <li><a href="worlds.html">Worlds, scenes and regions</a>: a scene's own coordinate system; <a href="portals.html">Portals</a>: the joins between them.</li>
+        <li><a href="cameras.html">Cameras and views</a>: mirrors, portals, far-seeing, per-camera parts.</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: sun and moons by direction; stars and rain round the camera.</li>
+        <li><a href="physics.html">Physics</a>: bodies, platforms and seats, which take a part's current place.</li>
+        <li><a href="animators.html">Animators</a>: <code>along</code> on a place.</li>
+        <li><a href="overlays.html">Overlays</a>: a 2D layout anchored over a 3D part.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>The spelling of frame kinds:</b><code>at: around(camera, ...)</code>, <code>around: eye</code>; by direction is the argument <code>direction:</code> of the call that makes the part.</li>
+        <li><b>A turn and a scale in a frame</b> are the options <code>rotation:</code>, <code>scale:</code> and <code>unscaled:</code> (<a href="#scaled">A turn and a scale</a>); and whether a turn may be given as a facing (<code>facing: (x, 0, z)</code>) instead of an angle, are open.</li>
+        <li><b>Whether generated-list entries and bones are kinds of frame.</b></li>
+        <li><b>A view of blocked rain from the sky</b> (<code>blockedByRoofs</code>, to be built).</li>
+        <li><b>Whether there is ground everywhere</b> is the designer's choice; a bounded land must say what happens past its edge (terrain.html).</li>
+        <li><b>Weather placed in the world (to be built):</b> a storm is a placed part moving with the wind; the near drops round the camera ask the storms with <code>rainAt</code> how hard it rains at each point. Today the rain is the weather's, the same everywhere.</li>
+      </ul>
+
+      <p><a href="models.html">&larr; Models, copies and spawning</a> | <a href="index.html">Contents</a> | <a href="construction.html">Construction pipelines &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Sculpting (narrative draft) - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Sculpting: how a shape is made</div>
+    </div>
+    <div class="text">
+
+      <p>Every solid thing a world shows (a lantern, a wall, a boat) is drawn from a <b>mesh</b>: a surface of triangles a graphics card can draw. (Lights, sounds and on-screen panels are drawn in other ways; this page is only about surfaces.) A 3-D art program usually saves each surface as its finished mesh. A ConeScript world does not ship the mesh. It describes how to make it: a <b>procedural generation pipeline</b>, a series of steps such as "draw the post's cross-section, then turn it on a lathe". The visitor's 3-D browser downloads that description and runs the pipeline, which <b>hydrates</b> it into the mesh that is drawn.</p>
+      <p>This page follows one object, a garden lantern, from its first block to its finished form, and introduces each kind of step at the point the lantern needs it. The lantern uses most of the tools; the few it has no need for (rounding edges, for one) are shown on other small objects along the way. By the end you will know the four things a pipeline does (start from a solid, shape from paths, combine pieces, refine the surface) and which tool to reach for at each. Every tool's exact options are in the <a href="shape-tools.html">Shape tools appendix</a>, which this page links to rather than repeats.</p>
+
+      <h2 id="why">Why a recipe instead of a mesh</h2>
+      <p>A mesh lists every point of every triangle; the lantern's recipe is a few dozen numbers. Sending the recipe has three payoffs:</p>
+      <ul>
+        <li><b>It is small.</b> A world arrives quickly, however detailed its objects.</li>
+        <li><b>It hydrates at any level of detail.</b> The same recipe can make a fine mesh for a lantern at your feet and a coarse one for a lantern across the lawn.</li>
+        <li><b>It stays editable.</b> Change one number (the roof a little steeper) and the mesh is made again. Nothing is lost to a frozen export.</li>
+      </ul>
+      <p>Every machine runs the same recipe and gets exactly the same mesh, so every visitor sees the same lantern.</p>
+
+      <h2 id="first-steps">The first steps: a ready-made solid</h2>
+      <p>The simplest pipeline is a single step that makes a ready-made solid: a box, a cylinder, a sphere or a cone. The lantern's head sits on a <b>plinth</b>, a flat block 14 cm square:</p>
+<pre>
+move(box(width: 0.14, height: 0.02, depth: 0.14), by: (0, 0.24, 0))     // 14 cm square, 2 cm thick
+</pre>
+      <p>Sizes are in meters, and y is up. A box takes only its width, height and depth, and stands with the middle of its foot on the origin; <code>move</code> carries it to where it goes. Here the move lifts its foot to 24 cm above the ground. The four corner posts of the head are boxes too, tall and thin. A surprising amount of any world starts this way.</p>
+
+      <h2 id="from-paths">But most things aren't boxes: start from a path</h2>
+      <p>The lantern stands on a <b>stake</b>: a thin round post that tapers to a point where it goes into the ground. No box makes that. What an artist would do is draw the post's side view, half of it, and spin it round. ConeScript does the same.</p>
+      <p>The half side view is a <b>profile path</b>: a line of points drawn flat, like a curve on paper. Each point says how far out from the middle the post is, and at what height:</p>
+<pre>
+let stake = [(0, -0.22), (0.008, -0.20), (0.018, -0.12), (0.018, 0.244), (0, 0.244)];
+            // (out from the middle, height): a point in the ground, a 1.8 cm post, a flat top
+lathe(profile: stake, steps: 32)                                 // spun round in 32 steps
+</pre>
+      <p>The <b>lathe</b> turns the profile round the vertical axis, as wood is turned. Posts, vases, bulbs and balloons are all made this way.</p>
+      <p>A profile path can do three other things, each for a different kind of form:</p>
+      <ul>
+        <li><b>Extrude it:</b> push a flat shape straight out to a depth. A rounded rectangle extruded 3 cm becomes a tabletop; the outline of a letter becomes a sign.</li>
+        <li><b>Sweep it along a space path:</b> a <b>space path</b> is a line through 3-D space, like a curve drawn in the air. Sweep a small circle along one and you get a rail, a rope or a handle; sweep an ellipse that shrinks as it goes and you get a horn.</li>
+        <li><b>Loft through several profiles:</b> place a few different cross-sections along a space path, and the loft stretches a skin through them, as a boat's hull is built through its sections.</li>
+      </ul>
+      <p>The lantern's roof is a loft. It is hipped: 19 cm square at the eaves, it rises gently, then more steeply, to a top 10.4 cm square, all in 5 cm of height. Three squares at three heights describe it:</p>
+<pre>
+loftAlong(profiles: [profilePath.rectangle(width: 0.19,  height: 0.19),     // the eaves
+                     profilePath.rectangle(width: 0.14,  height: 0.14),     // where the pitch changes
+                     profilePath.rectangle(width: 0.104, height: 0.104)],   // the top
+          path: spacePath.line(from: (0, 0.388, 0), to: (0, 0.438, 0)),    // 5 cm straight up
+          stations: [0, 0.28, 1],             // where each square sits along the path
+          caps: false)                        // open underneath: it sits on the fascia
+</pre>
+      <p>The <b>stations</b> place the squares: the first at the bottom, the middle one 28% of the way up, the last at the top. Putting the middle square low makes the first band shallow and the second steep.</p>
+
+      <h2 id="combining">One piece is rarely the object: combine them</h2>
+      <p>The lantern now has a stake, a plinth, posts and a roof, each made separately and each sitting where its numbers put it. Combining tools gather them into one shape, copy them, and cut them.</p>
+      <ul>
+        <li><b>Join</b> puts pieces together as one shape: <code>join([plinth, posts, roof])</code>.</li>
+        <li><b>Copy</b> repeats a piece. The lantern's head has four identical sides of rails and arches, so one side is built and copied four ways round: <code>arrayRadial(side, count: 4)</code>. A fence repeats a post along a line with <code>arrayLinear</code>.</li>
+        <li><b>Move, turn and scale</b> put a piece where it belongs. The whole head is scaled by one number, its <code>size</code>, so a smaller lantern is the same recipe at size 0.8.</li>
+        <li><b>Cut one piece out of another</b> (<code>difference</code>): a box cut out of a wall makes a window opening.</li>
+        <li><b>Mirror</b> builds one half and reflects it, for anything symmetrical.</li>
+      </ul>
+      <p>Each piece stays in its own material: the lantern's glass, its bulb and its bronze are separate parts, each drawn in its own material. A shape is one surface in one material, so an object of several materials is several shapes.</p>
+
+      <h2 id="refining">It looks machine-made: refine the surface</h2>
+      <p>Pieces made of boxes and lathes have perfectly sharp edges and perfectly flat faces, which real things rarely do. The last group of tools works on the surface of a shape already made. Most of them ask which part of the surface to change, and you say it by description rather than by numbering faces: "the edges sharper than 30 degrees", "the faces facing up". That description is a <b>selection</b>.</p>
+      <ul>
+        <li><b>Bevel</b> rounds chosen edges. A tabletop with its hard edges softened:
+<pre>
+bevel(top, edges: sharperThan(30 deg), width: 4 mm, segments: 3)
+</pre></li>
+        <li><b>Inset</b> shrinks chosen faces inside a border: a window frame and its recess. <b>Extrude faces</b> pushes chosen faces out: a chimney from a roof.</li>
+        <li><b>Subdivide</b> smooths a coarse shape into a fine one, as a subdivision surface does in any 3-D art program.</li>
+        <li><b>Bend, twist and taper</b> reshape a whole piece; <b>displace</b> pushes the surface in and out for detail, such as the ribs on a horn.</li>
+      </ul>
+      <p>The lantern is crisp metalwork, so it keeps its sharp edges and skips this step. A stone, a cushion or a carved handle would not.</p>
+
+      <h2 id="handing-on">Then hand it on</h2>
+      <p>A finished shape still needs to know how a texture wraps it. Each tool leaves sensible texture coordinates as it goes: a lathe wraps round and up the profile, a box wraps each face. The uv tools replace them where you want something else. What the surface is made of is the next subject: <a href="materials.html">Materials</a> and <a href="textures.html">Textures</a>.</p>
+
+      <h2 id="the-whole-lantern">The whole lantern</h2>
+      <p>Put together, the lantern's pipeline is the four steps in order: ready-made boxes for the plinth and posts; a lathe for the stake and a loft for the roof; join and copy to assemble the head; no refining, because it is metal. The complete recipe, with every number from the island, is on <a href="ex-lantern.html">The lanterns</a>.</p>
+
+      <h2 id="beyond">Beyond sculpting</h2>
+      <p>Some forms are better made by a specialist than by sculpting: a tree grown from a seed, a rock, a person's body from measurements, cloth draped over it, hair, or grass across a meadow. Each has its own package, which takes a few settings and returns a finished form. They are listed in the <a href="shape-tools.html">Shape tools appendix</a> and described on the pages for <a href="generators.html">Generators</a> and <a href="fitted.html">Fitted and grown</a>.</p>
+
+      <h2 id="look-it-up">Where to look things up</h2>
+      <ul>
+        <li><a href="shape-tools.html">Shape tools appendix</a>: every tool, its exact options, units and defaults.</li>
+        <li><a href="construction.html">Construction pipelines</a>: how a pipeline is written as a function, and when it is hydrated.</li>
+        <li><a href="ex-lantern.html">The lanterns</a>: the full example.</li>
+      </ul>
+
+      <p class="status"><i>Narrative draft, 20 Oct 2026, beside the <a href="sculpt.html">current Sculpting page</a> for comparison. It uses newer names: <code>profilePath</code> for a flat path (today <code>outline</code>), <code>spacePath</code> and <code>path:</code> for a path through space (today <code>spine</code>). A part's address (<code>a.b</code>) would be its <b>part path</b>.</i></p>
+
+      <p><a href="sculpt.html">&larr; Sculpting</a> | <a href="index.html">Contents</a> | <a href="generators.html">Generators and scattering &rarr;</a></p>
+    </div>
+  </body>
+</html>

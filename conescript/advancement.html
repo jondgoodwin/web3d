@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Getting Better - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Getting Better</div>
+    </div>
+    <div class="text">
+      <p><i>Revised 20 December 2026. The spellings are sketches.</i></p>
+
+      <p>People get better at what they do. A gardener grows rarer plants, a carpenter builds finer furniture. This page is about how a world records that, and what it opens up.</p>
+
+      <h2 id="skills">Skills, by doing</h2>
+      <p>A <code>skill</code> is a named thing a person gets better at by doing it:</p>
+<pre>
+skill gardening,
+  levels: 10,
+  growsBy: [planted: 1, harvested: 2, made(fertilizer): 3],
+  at5: choose(grower, forager),
+  at10: choose(orchardist, florist);
+</pre>
+      <ul>
+        <li><b>It grows by doing.</b> Planting, harvesting and making things count toward the next level. No points are handed out to spend.</li>
+        <li><b>Ten levels,</b> each one a little further than the last.</li>
+        <li><b>A choice at levels 5 and 10.</b> A grower's crops are bigger; a forager finds more in the wild. A person can change their mind later, for a price, so no choice is a trap.</li>
+        <li><b>Nothing is ever lost.</b> No skill falls from not being used, and there is no limit on how many skills one person can have.</li>
+        <li><b>After the tenth level,</b> a person can earn a mark of mastery and start again, keeping what they learned.</li>
+      </ul>
+      <p>What a level opens is written where it is used: a recipe says <code>needs: gardening >= 3</code>, a door says it opens for carpentry 5, a part's power needs a level to use (<a href="crafting.html#power">Crafting: power has a price</a>).</p>
+
+      <h2 id="no-classes">No classes to start with</h2>
+      <p>Many games ask you to choose a class at the start, a warrior or a wizard, before you know what you'll enjoy. We wouldn't. A person is what they have done: someone who gardens a lot is a gardener. A world can still have titles or uniforms that people choose, but they come from skills, not instead of them.</p>
+
+      <h2 id="tracks">Several ways to grow, not one level</h2>
+      <p>A single level number tells a decorator and an explorer that they are playing the same game, one well and one badly. So a person's progress shows in several places at once, each on their island:</p>
+      <table>
+        <tr><th>Track</th><th>Grows by</th><th>Shows as</th></tr>
+        <tr><td>Skills</td><td>Doing</td><td>What you can make and grow</td></tr>
+        <tr><td>The island's charm</td><td>The care and variety of what's placed</td><td>A flag at the landing that visitors see</td></tr>
+        <tr><td>The passport</td><td>Visiting worlds and finishing quests there</td><td>Stamps in a book on the shelf</td></tr>
+        <tr><td>The pet</td><td>Care, tricks and travels</td><td>What it can do for you</td></tr>
+        <tr><td>Friendships</td><td>Visits, gifts, quests done together</td><td>The guest book</td></tr>
+      </table>
+      <p>These come from the island design of 25 November; only skills are language.</p>
+
+      <h2 id="where-kept">Where it is kept</h2>
+      <p>A person's skills, recipes, ledger and belongings belong to them, not to any one world, and go with them from world to world. A world reads them and adds to them, but can't take them away. Where they are stored and how a world proves it has added fairly are questions for the browser and the network.</p>
+
+      <h2 id="elsewhere">How others do it</h2>
+      <ul>
+        <li><b>Stardew Valley:</b> five skills, each to level 10, with a choice of two professions at 5 and 10. Levels open recipes. The closest model for a gentle game.</li>
+        <li><b>Skyrim:</b> skills rise by use; a skill at its top can be made "legendary", which starts it again.</li>
+        <li><b>RuneScape:</b> many skills, one shared table of how much each level takes.</li>
+        <li><b>Ultima Online:</b> skills rise by use, with a limit on the total, so getting better at one means letting another slip. That suits a game about fighting, and children dislike losing what they had.</li>
+        <li><b>EverQuest:</b> a class chosen at the start, which decides which skills you can raise and how far.</li>
+        <li><b>Animal Crossing:</b> no level at all. Progress is your island and your collection of recipes.</li>
+      </ul>
+      <p>Research notes: <code>Research\crafting-advancement-power-2026-12-20.md</code> (on the project's drive).</p>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li>Which skills the browser names for every world, and whether a world may add its own.</li>
+        <li>Whether skills carry between all worlds, or each world family keeps its own.</li>
+        <li>How a person changes a choice they made at level 5, and what it costs.</li>
+        <li>Whether a pet, or another body a person drives, has skills of its own.</li>
+      </ol>
+
+      <p><a href="crafting.html">&larr; Crafting</a> | <a href="index.html">Contents</a> | <a href="loading.html">Loading &rarr;</a></p>
+    </div>
+  </body>
+</html>

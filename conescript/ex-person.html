@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>A Villager - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: A Villager</div>
+    </div>
+    <div class="text">
+      <h2 id="what-a-villager-is">What a villager is</h2>
+      <p>Four villagers live round the cottage. This page writes out one of them, the follower: a tall slim man, 1.864 m, with light skin, blue eyes and close-cropped hair, in a blue-gray shirt tucked into brown trousers. He lives on the lawn west of the cottage's front, at (-25, 342), and starts there facing north. He keeps his distance: whichever visitor is nearest, he walks to stay about 6 m from them, following when they walk off and stopping when they stop, keeping to the walkway where that does not cost him much more distance.</p>
+      <p>He walks as a person does: his feet stay planted on the ground while they bear his weight, his heel strikes first with the toe up, his pelvis dips and rises with his steps, his arms swing against his legs; when he stops he finishes two more steps and stands with both feet flat, breathing and shifting his weight. His face is alive: he blinks 15 to 20 times a minute, his eyes dart and his head follows, his brows and lips drift a little. Anyone, villager or visitor, can hail: press H and your figure raises its right arm and waves for 3 seconds, turning its head and leaning its chest whatever its legs are doing, and smiles while it waves. A villager does the same when its mind decides to. By default nobody answers a hail; this page adds, as an illustration, a villager smiling back for 2 seconds at anyone who hails within 4 m.</p>
+
+      <h2 id="listing">The listing</h2>
+<pre>
+// ===== The person: body, face and clothes, a model the humanbody package provides (shown here in part) =====
+enum sexKind { male, female }
+
+model person {                            // a model only: no value changes while the world runs
+  let sex: sexKind = male;
+  let build: humanbody.build = average;                 // the 19 survey measures (height among them), muscle, belly, bust, age
+  let face: humanbody.face = usual;                     // seven numbers, 0 to 1, 0.5 the sex's usual
+  let look: humanbody.look;                             // skin, lips, brows, iris; how much the crop darkens the scalp
+  let outfit: humanbody.outfit = shirtAndTrousers;
+  let cloth: (color, color);
+  let boots: color;
+
+  part body: {
+      var made = humanbody.body(sex, build, face);
+      humanbody.faceRig(made);                          // adds 50 morph targets, a jaw and two eye bones, ears, teeth, tongue, mouth
+      made
+    },
+    material: humanbody.skin(look)
+  {
+    skinnedTo(self, body);
+
+    part leftEye: humanbody.eyes(look.iris),
+      material: materials.eyeGloss,
+      at: body.bone(leftEye);
+    part rightEye: humanbody.eyes(look.iris),
+      material: materials.eyeGloss,
+      at: body.bone(rightEye);
+
+    part shirt: humanbody.top(outfit, color: cloth.0) {
+      fittedTo(self, body);
+      under(self, trousers);
+      skinnedTo(self, body);
+    }
+    part trousers: humanbody.bottom(outfit, color: cloth.1) {
+      fittedTo(self, body);
+      skinnedTo(self, body);
+    }
+  }
+}
+
+folder people {                           // the cast: persons not in the world
+  model tallSlimMan: person(
+    build: (height: 1.864 m, muscle: 0.45, belly: 0.1),
+    face: (brow: 0.4, nose: 0.7, noseWidth: 0.4, lips: 0.4, jaw: 0.45),
+    look: (skin: srgb(236, 196, 176), iris: srgb(80, 120, 160), crop: 0.5),
+    cloth: (srgb(70, 92, 120), srgb(78, 70, 60)),
+    boots: srgb(70, 48, 34));
+}
+
+// ===== Where minds may walk: built once from the land and the solids =====
+let walkable: navmesh.mesh = navmesh.build(
+  from: [land, solids],
+  agent: (radius: 0.3 m, height: 1.9 m, climb: 0.4 m, slope: 40 deg),
+  cells: (across: 0.2 m, up: 0.1 m),
+  costs: (path: 1, other ground: 3));
+
+// ===== The villager: a person with a mind =====
+model villager {
+  let who: person;
+  let home: place;
+  let mind: behavior;                                   // a whole behavior, by name, with its dials
+  let seed: seed;
+
+  // what the body's pose and face are: the author's formulas over the behaviors' values
+  let gait: animator = walkgait.walker(body, seed: seed);     // built once; it writes gait.pose
+  var hailPose: pose;                                   // written by the hail's clip
+  var wave: fraction = 0;                               // how much of the hail is laid over the walk
+  var hailing: ?handle = None;
+  var smile: fraction = 0, lives: client;               // the hail's own smile
+  var reply: fraction = 0, lives: client;               // answering another's hail (illustration)
+
+  part body: who,
+    drivenBy: mind,                                     // the mind decides; no visitor takes it over
+    pose: blend(gait.pose, hailPose, weight: wave,
+                mask: bones([rightUpperArm, rightForearm, rightHand, neck, chest])),
+    face.happiness: max(smile, reply);                  // open: a setting of a part the body holds, written from here
+
+  on(created, {
+    start(gait);                                                   // feet planted; walk, run, idle
+    start(facerig.alive(body, [blink, gaze, idle]));               // each view's own, within 40 m of the eye
+    start(chase(smile, toward: if hailing != None { 0.85 } else { 0 },
+                settle: rate(99%, per: 0.35 s)));
+  });
+
+  // the hail: a wave over five bones for 3 s; a second press during it is ignored
+  on(action(hail, by: body), {
+    if hailing == None {
+      set(hailing, Some(start(together([
+        clip(humanbody.hail, on: hailPose),
+        keys(wave, [key(0 s, 0), key(0.33 s, 1), key(2.5 s, 1), key(3 s, 0)],
+             ease: smoothstep)]))));
+    }
+  });
+  on(ended(hailing), set(hailing, None));
+
+  // the response: smile back at anyone who hails within 4 m           // illustration
+  on(action(hail, by: v), {
+    if v != body &amp;&amp; distance(v, body) &lt; 4 m {
+      start(keys(reply, [key(0 s, 0), key(0.35 s, 0.85), key(1.65 s, 0.85), key(2 s, 0)]));
+    }
+  });
+}
+
+// ===== The follower, placed =====
+part village {
+  part follower: villager(
+      who: people.tallSlimMan,
+      home: (-25, 342),
+      seed: 37,
+      mind: npcbehave.follow(nearest(visitors), keep: 6 m, on: walkable)),
+    at: (-25, land.height((-25, 342)), 342);                // facing north
+}
+</pre>
+
+      <h2 id="walking-through-it">Walking through it</h2>
+
+      <h3 id="body-fitted-and-grown">The body, fitted and grown</h3>
+      <p><code>person</code> is a <a href="models.html">model</a> the humanbody package provides (<a href="fitted.html#the-person-in-full">Fitted and grown: the person in full</a>), whose <code>let</code>s describe a body: its sex (an <a href="values.html#enums">enum</a>), build (the survey measures, stature among them), face, look, outfit, cloth colors and boots. Its <code>body</code> part is a <a href="construction.html">pipeline</a> of the humanbody package's tools: a body built from survey measures (mesh, a skeleton of 22 bones, skin weights), then a face built on the body's head (50 morph targets, a jaw and two eye bones, with its ears, teeth, tongue and mouth), drawn in a skin painted from the look, bent by its own skeleton. The eyes ride two bones of the skeleton rigidly, one part for each (two places are two parts). The shirt and trousers are <a href="fitted.html">fitted</a>: each is the body's own surface over a region, pushed out by an ease plus the thickness beneath and cut at its hems, the shirt (4 mm ease, 3 mm thick) under the trousers (6 mm, 4 mm), tucked in; both bend with all the body's bones (<a href="fitted.html">Fitted and grown: the relations</a>). A new outfit rebuilds only the clothes and which of the body's triangles are drawn; a new build rebuilds everything below the body.</p>
+      <p><code>people.tallSlimMan</code> is a copy of <code>person</code> with the follower's own values, placed nowhere: one of a cast of seven. A record field takes a partial override, <code>build: (muscle: 0.45, belly: 0.1)</code>, leaving the rest at the preset's.</p>
+
+      <h3 id="where-minds-may-walk">Where minds may walk</h3>
+      <p><code>walkable</code> is a world <a href="fields.html"><code>let</code></a> holding a navigation mesh, the map a mind plans routes on: built once from the land and the solids, for an agent 0.3 m round and 1.9 m tall that can step up 0.4 m and climb slopes of 40&deg;, in cells 0.2 m across and 0.1 m high, with ground off the walkway costing three times as much to cross (<a href="behaviors.html">Package behaviors</a>).</p>
+
+      <h3 id="villager-a-person-who-is-a">The villager: a person with a mind</h3>
+      <p><code>villager</code> is a model with four own <code>let</code>s: who the villager is (a person), its home, its mind and its seed. <code>part body: who</code> makes the body a copy of the person, and <code>drivenBy: mind</code> gives it a driver: the body is an ordinary part, and the mind decides what it does each step (<a href="control.html">Who is in control</a>). It has no <code>mayDrive</code>, so no visitor may take it over. <code>mind</code> is a <code>let</code> whose value is a whole <code>behavior</code> from the npcbehave package, with its dials: here <code>npcbehave.follow(nearest(visitors), keep: 6 m, on: walkable)</code>, given per copy (<a href="behaviors.html">Package behaviors: a behavior is a value</a>). <code>nearest(visitors)</code> is whichever visitor-driven body is nearest at this step, without naming any visitor.</p>
+      <p>When a villager is made, its <code>on(created, ...)</code> start act (<a href="loading.html">Loading</a>) starts three things as <a href="animators.html">animators</a>, each writing one value of the body every step: the walk (walkgait's walker, made for the person's height and the villager's seed, writing <code>gait.pose</code>); the face (facerig's blinks, glances and idle drift, each view's own); and the smile, a settling chase that closes 99% of the gap to 0.85 in 0.35 s while the body hails, and back to 0 after. The mind is not started: <code>drivenBy</code> joins it to the body, and it gives the body actions, the same actions a visitor's keys would produce.</p>
+
+      <h3 id="pose-and-the-face-the-authors">The pose and the face: the author's formulas</h3>
+      <p>The body's pose is not written by the walk directly: it is a formula, <code>pose: ...</code>, on the body's own line, over two poses, the gait's and the hail's, blended by <code>wave</code> over five bones (the right upper arm, forearm and hand, the neck and the chest). The face's happiness, <code>face.happiness: ...</code> on the same line, is the larger of the body's own smile and its answering smile. Several effects on one value meet in a formula the author wrote, never in a combining rule hidden in the engine (<a href="subscriptions.html">Subscriptions: several effects on one value</a>). <code>smile</code> and <code>reply</code> live on each visitor's machine (<code>lives: client</code>): two visitors may see a smile at slightly different moments, and that is correct.</p>
+
+      <h3 id="hail-and-its-response">The hail and its response</h3>
+      <p><code>hail</code> is a standard action every body answers (<a href="visitors.html">Visitors: three tiers</a>): H for a visitor, the mind's choice for a villager, the same action either way. The handler is an <a href="events.html">event</a> on the body's own hail. It starts a <code>together</code> of two animators, the humanbody package's hail pose played as a clip, and a key track on <code>wave</code> that rises over the first 0.33 s, holds, and falls over the last 0.5 s of 3 s, each with an S-shaped ease. Its handle is kept in <code>hailing</code>, so a second press during a hail is ignored: "the newest takes over" would restart the wave, and the guard says no (<a href="animators.html">Animators: one value per name</a>). When the group ends, <code>hailing</code> is cleared.</p>
+      <p>The response is the illustration: when any other body hails within 4 m, this villager's <code>reply</code> rises to 0.85 over 0.35 s, holds, and falls by 2 s. It is a world rule on top of the library's mind; the mind knows nothing of it. Because <code>reply</code> is a client value, each view can decide it from the hail it already sees, with nothing sent.</p>
+
+      <h3 id="follower-placed">The follower, placed</h3>
+      <p><code>follower</code> is a copy of <code>villager</code> under <code>village</code>, with its own person, home, seed and mind, standing on the land at its home (<a href="terrain.html">Terrain</a>). Its defined place is only where it starts: once it is made, a driven body's place is execution state the engines own (<a href="frames.html">Frames: driven bodies place themselves</a>). The other three villagers would be three more lines: the round (<code>npcbehave.patrol</code>), the gardener (<code>npcbehave.graze</code>) and the shy one (<code>npcbehave.flee</code>), as on <a href="behaviors.html">Package behaviors</a>.</p>
+
+      <p><a href="ex-terrain.html">&larr; The land</a> | <a href="index.html">Contents</a> | <a href="ex-boss.html">A boss and its army &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Blocks - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Blocks</div>
+    </div>
+    <div class="text">
+      <p>A <b>block</b> is a few lines of logic that belong together. It holds interim calculations under local names, and its last line, written without a semicolon, is its value. The names live only inside it. A block can go wherever an expression can: as the definition of a <code>calc</code> or of a setting's formula, as an argument, as a default. This is Cone's block (<code>refblock.html</code>), unchanged except that nothing in it is about memory.</p>
+
+      <p>A world adds one rule Cone does not have. A block is either a <b>value block</b>, which defines a value and may only calculate, or an <b>acting block</b>, which answers an event and may calculate and then act. The reason is the paradigm: the engine recalculates values when and as often as it chooses, so an act inside a value would happen an unknown number of times in unknown places.</p>
+
+      <h2 id="how-you-write-a-block">How you write a block</h2>
+      <p>As in Cone, a block is a sequence of statements in braces, each ended by a semicolon; the braces alone decide where a block begins and ends, and indentation is for the reader (<code>refblock.html</code>, "Statements", "Blocks"). Its value is its last line, written without a semicolon (a semicolon throws a value away, so a block whose last line ends in one gives no value):</p>
+<pre>
+{
+  let sum = a + b;
+  let mult = a * b;
+  sum / mult           // the block's value
+}
+</pre>
+      <p>Wherever an expression may stand, a block may stand:</p>
+<pre>
+firing: {                                  // the flame's setting; it sits on the flame
+  let t = now(sim);
+  ...
+  pulse(from: launched, every: 5 s, for: 3.2 s, at: t).contains(t)
+};
+</pre>
+
+      <p>A block is written in Cone's form, in braces with semicolons (none after a last line that gives the block's value): <code>let</code> is Cone's <code>let</code>, a function is written <code>fn</code>, and the block's value is its last line, written without a semicolon. World declarations (<code>part</code>, <code>let</code>, <code>var</code>, <code>calc</code>, <code>on</code>) hold their settings and contents in braces, and a block inside them is in braces too.</p>
+
+      <h3 id="parts-in-blocks">Parts inside <code>each</code> and <code>if</code></h3>
+      <p>In a part's body, the braces of an <code>each</code> or an <code>if</code> may hold <code>part</code> declarations beside Cone statements. Each turn of the <code>each</code> declares its parts again, named from the loop's values; an <code>if</code> declares its parts only when its condition holds. The condition and the loop's list are fixed when the part is built: they read <code>let</code>s, which do not change (a model's <code>panel</code>, a count), so the parts are made at build like any other (<a href="loading.html">Loading</a>). A statement and a <code>part</code> line both end with a semicolon; their first word tells them apart.</p>
+<pre>
+folder pathLanterns {
+  each p in 0 ..&lt; 6 {
+    let way  = land.walkway;                                         // a statement
+    let spot = way.spotAt(way.fromEnd(1.8 m + 2.8 m * p), across: 1.5 m);
+    part lantern[p]: pathLantern, at: spot;                             // a declaration, once a turn
+  }
+}
+
+model lanternHead {
+  let panel: ?shape = None;
+  if let Some(p) = panel {
+    part solar: scale(p, by: size), material: panelIn;                 // only for a head given a panel
+  }
+}
+</pre>
+      <p>The parts an <code>each</code> declares are a numbered family, <code>lantern[0]</code> to <code>lantern[5]</code>, named with an index as a list's element is (<a href="expressions.html#paths">Expressions: paths</a>).</p>
+      <p>A shape is a function, <code>fn name(...) shape { ... }</code>, and its body is an ordinary block: its value is its last line, the shape it makes, and it holds no <code>part</code> lines (<a href="construction.html">Construction</a>).</p>
+
+      <h3 id="join">Joining shapes: <code>join([...])</code></h3>
+      <p><code>join(shapes: List[shape])</code> is an ordinary function that takes a <b>list</b> of shapes and gives one shape of them all. Nothing is welded: the pieces are one shape of several separate surfaces (<a href="shape-tools.html#joining-and-copying">Shape tools: joining</a>). A shape made of several pieces always says <code>join</code>, since a shape made by a statement and ended by a semicolon is thrown away like any value.</p>
+<pre>
+fn wallBracket() shape {
+  join([
+    move(box(width: 0.08, height: 0.14, depth: 0.015), by: (0, -0.07, 0.0075)),      // a plate on the wall
+    move(box(width: 0.03, height: 0.03, depth: 0.155), by: (0, -0.015, 0.0925))    // an arm 17 cm out
+  ])
+}
+</pre>
+      <p>Where the pieces come from a loop, build the list with Cone's own collection form, <code>List[shape]() &lt;- ..., each ... yield ...</code>, then join it. An <code>if</code> choosing between pieces is an ordinary <code>if</code> whose branches are shapes:</p>
+<pre>
+fn bracketRing(spokes: count, plated: bool) shape {
+  let pieces = List[shape]() &lt;- box(width: 0.04, height: 0.3, depth: 0.04),
+                               each f in 0 ..&lt; spokes yield turn(arm, by: f * 90 deg, about: up);
+  if plated { join(pieces) } else { box(width: 0.08, height: 0.02, depth: 0.08) }
+}
+</pre>
+      <p>Nested loops build the list in a <code>var pieces = List[shape]();</code> with <code>pieces &lt;- ...;</code> inside the loops, or run one loop over <code>0 ..&lt; 16</code> and read the row and column as <code>k % 4</code> and <code>floor(k / 4)</code>. Joining may take a second, named option for how the pieces meet, <code>join(pieces, how: blend(1.5 cm))</code>.</p>
+
+      <h2 id="local-names">Local names</h2>
+      <p>A local name is declared with <code>let</code> (its value never changes) or <code>var</code> (it may be given a new value), as in Cone (<code>refterm.html</code>, "Variable declarations"):</p>
+<pre>
+let height = 1.86;          // fixed
+var total = 0;              // changeable
+total += 4;
+</pre>
+      <p>Its type is usually inferred from its value, and may be written: <code>let height meters = 1.86 m;</code>. A local lives from its declaration to the end of its block; an inner block sees the outer block's names, and the outer does not see the inner's (<code>refblock.html</code>, "Local Variables").</p>
+
+      <p><b>A local name may not hide a name its definition reads.</b> Cone allows an inner name to hide an outer one and advises against it (<code>refblock.html</code>, "Local Variables"). ConeScript refuses it when the hidden name is read by the block's own definitions, because that is where it caused a silent mistake: the balloon's course has a point called the summit, and the moment the ride reaches it was first written with the same name, so <code>let top = launched + ride.timeAt(top)</code> read as if the moment were defined from itself. The point is called <code>summit</code> and the moment <code>reachedSummit</code>.</p>
+
+      <h2 id="value">Value blocks</h2>
+      <p><b>What it is.</b> A block that defines a value: the definition of a <code>calc</code> or of a setting's formula, a default, an argument, the body of a function called from any of these. It is a pure calculation.</p>
+
+      <p><b>What it may not do.</b> It may not <code>set</code>, <code>start</code>, <code>spawn</code>, <code>send</code>, <code>say</code> or <code>play</code>, or perform any other act that changes the world (<code>stop</code>, <code>remove</code>). It may change its own <code>var</code> locals: those are not the world.</p>
+
+      <p><b>What it may do.</b> Calculate, name interim values, loop, branch, call functions that do not act, and make observations that change nothing in the world, such as writing a line to a debug log.</p>
+
+      <p><b>Why.</b> The engine recalculates a value when and as often as it chooses: every frame, only when an input changes, on the server, on each visitor's machine. An act inside a value block would happen an unknown number of times in unknown places. Keeping value blocks pure is what makes recalculation safe, and so makes the spreadsheet approach possible at all. Cone has the same idea as an option, the <code>pure</code> function, which may not change state or do input and output (<code>reffunc.html</code>, "Pure functions"); in ConeScript every value block is pure by rule.</p>
+
+      <p><b>Example: the balloon's burner.</b> The burner fires in bursts, and which burst is in force is worked out in a few named steps. The rhythms: on the ground 3 s on in every 4; climbing to the summit 3.2 s in every 5; after it 1.5 s in every 20; in the last 45 s before landing nothing, a burst in progress cut short where the quiet begins; after landing the ground's rhythm, counted from the landing. The ride is 170 s.</p>
+<pre>
+part balloon {
+  var launched: moment = never,
+    lives: server;
+  // the next two sit on their owners, the flame and the roar:
+  firing: {
+    let t             = now(sim);
+    let landed        = launched + ride.length();              // 170 s after launch
+    let reachedSummit = launched + ride.timeAt(along: course.pointNamed(summit));   // about 70 s in
+    let quiet         = landed - 45 s;
+    let burst = if launched == never {
+      pulse(from: start(sim), every: 4 s, for: 3 s, at: t)     // the clock's zero: the moment the world began
+    } else if t &gt;= landed {
+      pulse(from: landed, every: 4 s, for: 3 s, at: t)
+    } else if t &lt; reachedSummit {
+      pulse(from: launched, every: 5 s, for: 3.2 s, at: t)
+    } else if t &lt; quiet {
+      pulse(from: reachedSummit, every: 20 s, for: 1.5 s, at: t)
+    } else {
+      until(pulse(from: reachedSummit, every: 20 s, for: 1.5 s, at: quiet), quiet)
+    };
+    burst.contains(t)
+  };
+  gain: if flame.firing { 1.5 } else { 0 };
+}
+</pre>
+      <p>A value that takes several steps to say is still a value: written as a block it stays a pure formula of the clock and one stored moment, so a visitor who arrives mid-ride sees the right burst.</p>
+      <p><b>The calls it uses.</b> They are plain functions of moments:</p>
+      <table>
+        <tr><th>Call</th><th>Type</th><th>What it is</th></tr>
+        <tr><td><code>pulse(from: moment, every: duration, for: duration, at: moment)</code></td><td><code>span</code></td><td>the burst of the period that holds <code>at</code>, the periods counted from <code>from</code>: it begins at <code>from</code> plus a whole number of periods and lasts <code>for</code>. Before <code>from</code> it is the first period's. It is returned even when <code>at</code> is past its end, so <code>contains</code> tells whether it is on</td></tr>
+        <tr><td><code>until(s: span, m: moment)</code></td><td><code>span</code></td><td>the same span, cut short where <code>m</code> falls inside it; unchanged when it ends sooner</td></tr>
+        <tr><td><code>span</code></td><td>type</td><td>a stretch of time with <code>start</code> and <code>stop</code> (moments), and <code>s.contains(t)</code>, true from <code>start</code> up to but not including <code>stop</code></td></tr>
+        <tr><td><code>start(sim)</code></td><td><code>moment</code></td><td>the clock's zero: the moment the world began. A ground rhythm counted from it is on from the first moment, before any ride</td></tr>
+      </table>
+      <p>The summit is a named point of the ride's course: <code>course.pointNamed(summit)</code> is its distance along, and <code>ride.timeAt(along:)</code> is the time the ride reaches that distance (<a href="animators.html#asking-an-animator">Animators: asking an animator</a>).</p>
+
+      <h2 id="acting">Acting blocks</h2>
+      <p><b>What it is.</b> A block that answers an event: the block given to <code>on(trigger, ...)</code>. It may calculate first, under local names, and then act. Its statements are done in order.</p>
+<pre>
+on(action(ask, q, to: g, by: v), {
+  let inReach = within(v, g, 4 m);
+  if inReach &amp;&amp; asked[v] {
+    say(g, "You have had your question.", to: v);
+  } else if inReach {
+    set(asked[v], true);
+    say(g, answer(g, q), to: v);
+  }
+});
+</pre>
+      <p>When a body asks a guard a question, first work out whether it is within 4 m; if it has asked before, the guard says so; if not, mark it as having asked and say the answer.</p>
+      <ul>
+        <li>The same local names serve both kinds of block, so nothing new has to be learned for handlers.</li>
+        <li>Several actions under one condition are simply an <code>if</code> block with several statements. Cone's <code>if</code>/<code>else if</code>/<code>else</code> takes exactly one branch.</li>
+        <li><code>on(trigger, action)</code> takes one action, so several actions are an acting block, <code>on(trigger, { a; b; })</code>, as on <a href="events.html">Events</a>.</li>
+      </ul>
+
+      <h2 id="calculate-then-kick-something-off">Calculate, then kick something off</h2>
+      <p>"Calculate something and, when it becomes true, act" needs no third kind of block. It is two lines: a value, and a rule that watches it.</p>
+<pre>
+calc home: bool = launched != never &amp;&amp; !riding;
+on(became(home), play(sound.chime, at: basket));      // illustration
+</pre>
+      <p>The rule fires once, at the moment <code>home</code> becomes true, however often <code>home</code> is recalculated, and the purity of the first line is kept.</p>
+
+      <h2 id="where-blocks-run-and-for-how">Where blocks run, and for how long</h2>
+      <ul>
+        <li><b>Where:</b> a block runs where the data it reads is. A block that reads a server-only field runs on the server (<a href="functions.html#where">Functions: where a function runs</a>; <a href="distribution.html">Distribution</a>).</li>
+        <li><b>How long:</b> each block runs within a budget; long work yields and resumes, so a runaway loop cannot stall a shared server (<a href="control-flow.html#bounded">Control flow: bounded running</a>).</li>
+        <li><b>When:</b> a value block runs when the engine chooses, and as often as it chooses; an acting block runs once each time its trigger fires.</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li>A named block with parameters is a function: <a href="functions.html">Functions</a>.</li>
+        <li>Value blocks define values through <a href="subscriptions.html">subscriptions</a>; acting blocks answer <a href="events.html">events</a> and perform <a href="actions.html">actions</a>.</li>
+        <li>Building at load is a value block's kind of work: pure, and so skippable when its products are cached; starting is an acting block's (<a href="loading.html">Loading</a>).</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Which observations a value block may make.</b> A debug log, yes. A counter of how often it ran? A timing? Anything a later rule can read is no longer an observation.</li>
+        <li><b>The precise form of the hiding rule:</b> a local may not reuse a name that its own right-hand side, or a later line of the block, reads from outside.</li>
+      </ul>
+
+      <p><a href="expressions.html">&larr; Expressions and operators</a> | <a href="index.html">Contents</a> | <a href="functions.html">Functions &rarr;</a></p>
+    </div>
+  </body>
+</html>

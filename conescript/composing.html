@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Recipes - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Recipes: Composing Shapes</div>
+    </div>
+    <div class="text">
+      <h2 id="what">What a recipe is</h2>
+      <p>A <b>recipe</b> is the formula from which a visitor's machine builds one specific shape: this horn, this head, this stool. It is a set of calls to tools, with concrete arguments, arranged so that what each call makes feeds the next. The recipe crosses the network; the mesh is made on arrival, at the detail the visitor's distance and hardware call for.</p>
+      <p>Three things are kept apart:</p>
+      <ul>
+        <li><b>The recipe</b>, which this page describes: the shortest specification of a particular shape in terms of tools that already exist. It is fixed, exact and deterministic: the same recipe builds the same shape on every machine.</li>
+        <li><b>The tools</b> a recipe calls: the browser's primitives (<a href="sculpt.html">Sculpting</a>), named forms from packages (a rock, a tree of a species, a body), and tools a world defines for itself. How tools are defined and parameterized is not a recipe's concern; a recipe only uses them.</li>
+        <li><b>How recipes are produced</b>: by editors, by AI, by fitting to a photograph or a scan, by normalizing an artist's recorded work into its shortest form. That happens outside the language (last section).</li>
+      </ul>
+      <p>A recipe is judged on four things held in balance: <b>small</b> (a few hundred bytes), <b>fast to build</b>, <b>high quality</b> (it builds what was intended), and <b>flexible</b> (it gives a far copy cheaply and a near copy richly, and keeps any amounts the shape exposes for animation or for copies to vary).</p>
+
+      <h2 id="calls">1. Calls, and what passes between them</h2>
+      <p>Each call takes things and makes a thing. Five kinds of thing pass between calls: a flat <b>outline</b>, a <b>spine</b> (a line in 3-D) with a frame at each point, an editable <b>surface</b> carrying named values on every point, a distance <b>field</b>, and the drawable triangle <b>mesh</b>. A recipe usually runs: outline, generator (outline to surface), edits (surface to surface), and the engine finishes it into a mesh. Most sculpt tools return a new surface and leave their input untouched, which is what lets calls be composed freely.</p>
+<pre>
+lathe(hornOutline, steps: 24).bend(70 deg).subdivide(1)          // a recipe as a chain of calls
+</pre>
+      <p>A call is written as a method of what the last call made (a <b>uniform call</b>: any tool whose first parameter is the surface may be called on it), so a recipe reads in the order it builds. Where a call needs two earlier products, a block names them (<a href="blocks.html">Blocks</a>).</p>
+
+      <h2 id="address">2. Addressing part of a shape</h2>
+      <p>Many calls change only part of a shape: curl the outer half, flatten the underside, bevel the outside edges. A recipe never names vertices, which change with every refinement. It addresses part of a shape in three ways.</p>
+      <h3 id="coordinates-the-generator-leaves">Coordinates the generator leaves</h3>
+      <p>A generator records where every point came from as named values on the point: a lathe records <code>along</code> (round the turn) and <code>around</code> (along its outline, 0 at the base, 1 at the tip), since a lathe is a sweep round a circle; a sweep, the distance along its spine and the place on its outline (<a href="shape-tools.html">Appendix: shape tools</a>). Every later call carries them through (<a href="construction.html">Construction</a>), so the recipe can speak in them: "every tenth of the way along", "the outer half". The lathe already records them. Every generator declares its coordinates, and a call's shaping function is given the point's coordinates by name (at present it receives a vertex number).</p>
+      <h3 id="regions">Regions</h3>
+      <p>A <b>region</b> is an argument saying where a call applies and how strongly: a weight from 0 (untouched) to 1 (fully changed), soft at its edges so changes blend. It is built from coordinates (<code>region(along: 0.5 ..= 1, fade: 0.2)</code>), from distance to a landmark or a seam (<code>near(tip, 3 cm)</code>), from surface properties (<code>facing(down)</code>, <code>convexEdges(sharperThan: 30 deg)</code>), from groups a generator named (<code>group(cap)</code>), and by combining regions: where both apply, where either does, the opposite of one, or one scaled by a strength (regions are weights, so these are not the <code>bool</code> operators; their spelling is open). <b>Every editing call takes an optional <code>where:</code></b>. At present only the sculpt package's brushes honor its masks; bend, twist, displace and smooth change the whole surface.</p>
+<pre>
+lathe(hornOutline, steps: 24).bend(70 deg, where: region(along: 0.5 ..= 1, fade: 0.2))
+</pre>
+      <h3 id="landmarks">Landmarks</h3>
+      <p>A <b>landmark</b> is a named point with a frame, defined in a generator's coordinates (<code>let tip = landmark(along: 1)</code>) or from other landmarks (<code>let crown = landmark(skull.top)</code>), and carried through every later call. A recipe uses landmarks to place pieces (<code>at: crown</code>), to make regions (<code>near(tip, 3 cm)</code>) and to aim tools (a bend's axis from one landmark to another).</p>
+
+      <h2 id="pieces">3. Pieces and the one join</h2>
+      <p>A shape made of several pieces has a normal form: <b>a tree that closes once</b>. Each piece is built and edited completely on its own branch; the branches meet in one join; and after the join come only calls that need the joined shape: work on the seam, calls whose region spans several pieces (a hole drilled through a table top and its leg together), and overall surface detail. A call after the join that touches only one piece belongs on that piece's branch. This keeps recipes simple: regions after the join never need to know which piece a point came from, pieces build in parallel, and a piece used in many shapes is built once and cached.</p>
+      <p>The join is the <code>join([...])</code> call every shape uses to gather its pieces (<a href="blocks.html#join">Blocks: joining shapes</a>), given a <code>how:</code> option, which names how the pieces meet: <code>blend(radius)</code> (soft), <code>fuse</code> (overlap and re-skin, as <code>sculpt</code>'s <code>voxelRemesh</code> does), <code>add</code> and <code>cut</code> (exact, as its booleans do), <code>bridge</code> (connect two openings), or <code>layer</code> (keep separate: eyes, teeth, clothes). It makes a <b>seam</b>, a region the calls after it can use.</p>
+<pre>
+let head = join([skull, leftHorn, rightHorn], how: blend(1.5 cm));
+head.smooth(0.5, where: near(seam, 2 cm))
+</pre>
+
+      <h2 id="levels">4. Levels of detail</h2>
+      <p>A call may be marked with a level: <code>level: secondary</code> or <code>level: tertiary</code>. A far copy is built from the unmarked (primary) calls only, a middle copy through the secondary ones, and a near copy from everything. That is detail by distance from the recipe itself, with nothing extra sent: the far horn is the lathed form with its curl; the near one has its ribs and wear.</p>
+<pre>
+lathe(hornOutline, steps: 24)
+  .bend(70 deg, where: region(along: 0.5 ..= 1, fade: 0.2))
+  .ripple(along, count: 9, depth: 3 mm, level: secondary)
+  .roughen(noise(seed), depth: 0.4 mm, level: tertiary)
+</pre>
+
+      <h2 id="amounts">5. Amounts the shape exposes</h2>
+      <p>Most numbers in a recipe are fixed. A shape may expose some as <b>amounts</b>: values a copy may set differently, or an animator may move. A face exposes its smile; a horn used by forty copies of a model exposes its curl. An exposed amount is named, and is part of what the recipe must reproduce: a recipe for a face that smiles builds the face for every value of the smile. Moving an amount reruns only the calls after it, as a spreadsheet recalculates only what depends on a changed cell (<a href="subscriptions.html">Subscriptions</a>); a call that only moves points (a smile) can run every frame on the GPU, as a blend shape does.</p>
+<pre>
+fn face(seed: count, smile: amount 0 ..= 1 = 0) shape {
+  headForm(seed)
+    .pull(toward: (cheekUp + outward) * 6 mm, where: near(mouthCorners, 2 cm), amount: smile)
+}
+part head: face(seed: 7, smile: smile), material: materials.skin {     // illustration
+  var smile: fraction = 0, within: 0 ..= 1;
+
+  on(hailed(by: v), start(transition(head.smile, to: 1, over: 0.33 s)));
+}
+</pre>
+
+      <h2 id="normal">6. The normal form</h2>
+      <p>A shipped recipe is the shortest specification of its shape over the tools it uses. Whatever produced it, a recipe in normal form has these properties:</p>
+      <ul>
+        <li><b>No dead calls:</b> nothing whose effect a later call removes or covers completely; one drag of a point, not two.</li>
+        <li><b>No mergeable calls:</b> two calls of the same kind on the same region are one call.</li>
+        <li><b>Pieces before the join:</b> as in section 3.</li>
+        <li><b>A fixed order</b> for calls that don't affect each other, so the same shape gives the same recipe and the same hash.</li>
+        <li><b>Nothing below visibility:</b> no call whose effect can't be seen at its level.</li>
+        <li><b>Numbers at the precision the result needs.</b></li>
+        <li><b>The highest-level tool that does the job:</b> one <code>ridge</code> call, not fifty strokes that make a ridge.</li>
+        <li><b>Every exposed amount kept:</b> the shape being reproduced includes its amounts.</li>
+      </ul>
+
+      <h2 id="evaluation">7. How the engine builds a recipe</h2>
+      <p>The recipe says what the shape is; the engine chooses how to compute it, and may choose differently by distance. There are two ways to make a form: <b>surfaces</b> built by calls (<code>sculpt</code>), which keep sharp edges and exact control, and <b>fields</b> combined by arithmetic on distances (<code>sdf</code>, meshed by <code>sdfmesh</code>), which blend softly and never tear. A soft join may be computed as a blended field near the seam and as surfaces elsewhere; a far rock as a coarse field meshed once. This needs one tool today's library lacks: turning a surface into a field. Built pieces are cached by the hash of their branch, so a horn shared by forty heads is built once, and a copy that comes closer adds its next level instead of rebuilding.</p>
+
+      <h2 id="examples">8. Examples</h2>
+      <h3 id="horn">A horn</h3>
+<pre>
+fn horn(seed: count, curl: amount 40 ..= 90 deg = 70 deg) shape {   // curl exposed: copies vary it
+  lathe(line(0.3 m).offset(fn(t) { 4 cm * (1 - 0.8 * t) }), steps: 24)
+    .bend(curl, where: region(along: 0.5 ..= 1, fade: 0.2))
+    .ripple(along, count: 9, depth: 3 mm, level: secondary)
+    .roughen(noise(seed), depth: 0.4 mm, level: tertiary)
+}
+</pre>
+      <h3 id="horned-head">A horned head</h3>
+<pre>
+fn head(seed: count) shape {
+  let skull = grow(skullSkeleton, blend: 2 cm);
+  let crown = landmark(skull.top);
+  let left  = horn(seed).placed(at: crown + (6 cm, 0, 0), tilt: -40 deg);
+  let joined = join([skull, left, left.mirrored(x)], how: blend(1.5 cm));
+  joined.smooth(0.5, where: near(seam, 2 cm))
+        .roughen(noise(seed), depth: 0.3 mm, level: tertiary)
+}
+</pre>
+      <h3 id="stool">A stool</h3>
+<pre>
+fn stool() shape {
+  let top = slab(0.4 m, 0.4 m, 3 cm).bevel(4 mm, where: convexEdges(sharperThan: 45 deg));
+  let leg = turnedLeg(height: 0.45 m);
+  let pieces = List[shape]() &lt;- top, each c in corners(top, inset: 4 cm) yield leg.placed(at: c, splay: 6 deg);
+  join(pieces, how: add)
+}
+</pre>
+      <p><code>grow</code>, <code>slab</code>, <code>turnedLeg</code>, <code>ripple</code>, <code>roughen</code>, <code>pull</code>, <code>placed</code>, <code>mirrored</code> and the region functions are names a tool set would supply; most are new, and today's equivalents are on <a href="sculpt.html">Sculpting</a> and in the <a href="shape-tools.html">Appendix: shape tools</a>. A shape is a function, <code>fn name(parameters) shape { block }</code>, as everywhere in the manual (<a href="construction.html">Construction</a>); an exposed amount is a parameter marked <code>amount</code>.</p>
+
+      <h2 id="tools">9. What recipes need from the tools</h2>
+      <p>Recipes only work if the tools they call keep a few promises. These are requirements on the tool set, wherever its tools come from:</p>
+      <ul>
+        <li>Every generator declares the coordinates and groups it leaves on its output.</li>
+        <li>Every editing tool accepts a region, and a shaping function receives each point's coordinates by name.</li>
+        <li>Every tool returns a new product and is deterministic: same inputs, same output, on every machine.</li>
+        <li>Every tool has a known cost, so whatever produces a recipe can choose the cheapest path that meets the quality wanted.</li>
+        <li>Landmarks and the seam of a join are carried through every tool.</li>
+      </ul>
+
+      <h2 id="outside">10. Outside the language: producing recipes</h2>
+      <p>Recipes are produced by tools: an editor that records an artist's work and reduces it to normal form, an AI asked for a shape, a program fitting a recipe to a photograph or a scan by building candidates and measuring them (the <code>shapefit</code> package measures). Editors offer undo, history, brushes and live feedback; none of that reaches the recipe. Which amounts a produced recipe exposes is part of what its producer is asked for.</p>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Uniform call:</b> may any tool whose first parameter is the surface be called as its method? A language question for Cone as much as ConeScript; otherwise a pipe operator returns as a question.</li>
+        <li><b>Coordinates:</b> what every generator must declare, and what coordinates a joined shape has.</li>
+        <li><b>Regions:</b> functions evaluated per point, stored weights, or both (functions in the recipe, weights as the engine's cache).</li>
+        <li><b>Levels:</b> three fixed levels or any number; who sets the distances.</li>
+        <li><b>Amounts:</b> the spelling of an exposed amount, and which calls may be moved every frame.</li>
+        <li><b>Evaluation:</b> how freely the engine may choose between surfaces and fields without a visible difference.</li>
+        <li><b>Normal form:</b> how close to "one shape, one recipe" it can get; which reorderings are safe.</li>
+        <li><b>Encoding:</b> since recipes are produced by tools, whether the main form is a compact binary one with a readable text twin.</li>
+      </ol>
+
+      <p><a href="construction.html">&larr; Construction pipelines</a> | <a href="index.html">Contents</a> | <a href="sculpt.html">Sculpting &rarr;</a></p>
+    </div>
+  </body>
+</html>

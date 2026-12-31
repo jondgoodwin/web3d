@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>The Looking-Glass - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: The Looking-Glass</div>
+    </div>
+    <div class="text">
+      <h2 id="what-the-looking-glass-is">What the looking-glass is</h2>
+      <p>On the outside of the cottage's back wall, towards the chimney end, hangs a mirror: a pane of glass 1 m wide and 1.7 m tall, its bottom edge 0.55 m above the ground and its top 2.25 m, in a dark timber frame of bars 7 cm wide standing 5 cm off the wall. It behaves as a mirror does: walk up to it and you see yourself head to foot, with the sky and the balloon in the backyard behind you. It returns about 92% of the light, very slightly cool, as silvered glass does. Each visitor sees their own reflection.</p>
+      <p>Stand still in front of it, between 0.6 m and 5.5 m away and no more than 2.5 m to either side, facing it, for 3 seconds. The glass opens. Without any jump in the picture, it stops being a mirror and becomes a window: what you see through it is a stone corridor 300 m below the island, the mouth of the labyrinth. Where your reflection stood, a figure stands in the corridor: your own person, left behind. It waits a second and a quarter, turns round, a little quicker than a person would, and walks off down the corridor to the antechamber's door, where it vanishes. The cottage's wall now has a slot behind the glass, so you can step up to it and through: a body whose eyes cross the glass comes out at the corridor's mouth, facing the same way. At the mouth a matching window looks back up at the cottage's lawn, and while the glass is open it is a way back. Once nobody has been near either end for 10 seconds (within 15 m of the glass above, or within 30 m of the antechamber's door below) and the figure has gone, the glass closes and is a mirror again.</p>
+
+      <h2 id="listing">The listing</h2>
+<pre>
+// ===== The glass, on the cottage's back wall =====
+part cottage,
+  at: (-16, land.height((-16, 0, 330)), 330)
+{
+  ...
+  part house: ...,                                      // the cottage's walls: one closed block
+    solid: {                                            // the house's own setting: the wall opens a slot while the glass is open
+      if open { difference([house.shape, notch(at: pane, wide: 1.1 m, deep: 1 m)]) } else { house.shape }
+    };
+  var open: bool = false, lives: both;
+  let link: offset = labyrinth.entrance.mouth.worldPlace - pane.worldPlace;   // from the pane to the corridor's mouth
+
+  part frame: mirrorFrame(pane: pane, bars: 7 cm, offWall: 5 cm, backing: 3 cm),
+    material: materials.darkTimber;
+  part pane: glassPane(width: 1.0 m, height: 1.7 m),
+    rotation: rotation(180 deg),                        // faces north, away from the house
+    at: (1.5 m, 1.4 m, -6.034 m),                       // its center: 1.5 m along the back wall, 1.4 m up, 3.4 cm outside it
+    look: screenMapped(picture, tint: (0.92, 0.94, 0.95))
+  {
+    // what the glass shows: a second camera drawn into an image the glass reads
+    calc picture: image = {
+      if open { render(camera: moved(viewingCamera, by: link, clip: pane), skip: [pane]) }
+      else    { render(camera: reflected(viewingCamera, about: pane), skip: [pane]) }
+    };
+  }
+  part wayIn: gate(across: pane, shift: link, when: open);
+
+  // opening: someone stands still before the glass, facing it, for 3 s
+  var echo: ?reflection = None;                         // the reflection, while it is there
+  each v in visitors {                                  // one watch for each visitor
+    on(held(onIsland(v) &amp;&amp; inFront(v, of: pane, from: 0.6 m, to: 5.5 m, across: 2.5 m)
+            &amp;&amp; facing(v, toward: pane, within: 45.57 deg) &amp;&amp; still(v),
+            for: 3 s), {
+      if !open {
+        set(open, true);
+        set(echo, Some(spawn(reflection(who: v.who), under: labyrinth.entrance,
+              at: reflect(v.place, in: pane) + link, rotation: reflect(v.rotation, in: pane))));
+      }
+    });
+  }
+
+  // closing: nobody near either end for 10 s
+  calc near: bool = any(visitors, v => (onIsland(v) &amp;&amp; distance(v, pane) &lt; 15 m)
+                                      || (occupied(underground, by: v) &amp;&amp; distance(v, labyrinth.entry) &lt; 30 m))
+                    || exists(echo);                    // the reflection is still walking
+  on(held(open &amp;&amp; !near, for: 10 s), set(open, false));
+}
+
+// ===== The puppet: the opener's reflection, left behind =====
+model reflection {                       // a model, copied only by spawn
+  let who: person;
+  let walking: behavior = npcbehave.arrive(labyrinth.entry, stopShort: 1.2 m,
+                                           delay: 1.25 s, turnRate: 3.05 rad/s);   // a figure's 1.05 rad/s turn and 2 more
+
+  part body: who,
+    drivenBy: walking;                                  // the behavior walks it; no visitor takes it over
+  on(ended(walking), remove(self));
+}
+
+// ===== The way back, 300 m below =====
+part labyrinth {
+  part entry, at: (...);                                // the antechamber's south door: a named place
+  part entrance {
+    part mouth: glassPane(width: 1.0 m, height: 1.7 m),
+      at: (0 m, 1.4 m, 291 m),                          // its center; faces +z, up the corridor
+      look: screenMapped(picture, tint: (0.92, 0.94, 0.95))
+    {
+      calc picture: image =
+        render(camera: moved(viewingCamera, by: -(cottage.link), clip: mouth), skip: [mouth]);
+    }
+    part wayBack: gate(across: mouth, shift: -(cottage.link), when: cottage.open);
+  }
+}
+</pre>
+
+      <h2 id="walking-through-it">Walking through it</h2>
+
+      <h3 id="one-value-drives-a-look-a">One value drives a look, a product and two gates</h3>
+      <p><code>open</code> is a <a href="fields.html"><code>var</code></a> of the cottage: a <code>bool</code>, false at first, with <code>lives: both</code>, on the server and every visitor's machine, because the visitor's own browser steps its walker through the gate ahead of the server and needs the value too (<a href="distribution.html">Distribution</a>). <code>link</code> is the one move from the glass to the corridor's mouth, worked out as the mouth's place less the glass's, both read in world coordinates with <code>worldPlace</code> (<a href="frames.html#world-place">Frames</a>): 14.5 m east, down from the cottage's ground to the labyrinth's floor at -300 m, and 32.966 m north. It is a <code>let</code>, fixed, because the two parts it measures do not move. Written once, the picture and the gate cannot disagree about it. The glass's picture and the wall's solid are formulas of <code>open</code>, each written on the part that owns it (<code>calc picture</code> in the pane's braces, <code>solid:</code> on the house's line), and the gate reads it with <code>when: open</code>. The pane faces <code>+z</code> of its own frame, as every pane does, so the cottage's, which hangs outside the back wall facing north, is turned half a turn; <code>at:</code> is its center (<a href="cameras.html#mirror">Cameras and views</a>).</p>
+
+      <h3 id="second-camera-drawn-into-an-image">The second camera, drawn into an image</h3>
+      <p>The pane is a drawn part whose look is a picture of the world. <code>picture</code> is a <code>calc</code> of type <code>image</code> (<a href="images.html">Images</a>), defined by a source, <code>render(camera:, skip:)</code>: the world drawn again from another camera, leaving out the listed parts, so the glass never shows itself inside itself. While shut, that camera is the viewer's own reflected in the glass's plane, which is what a mirror is; while open, it is the viewer's camera moved by <code>link</code>, cut at the exit's plane (<code>clip: pane</code> names the glass's plane moved by the link and facing back), so the picture is what the viewer would see standing at the mouth (<a href="cameras.html">Cameras and views</a>). <code>viewingCamera</code> is the camera drawing the picture being made, not the visitor's body: each visitor sees their own reflection, and a picture inside another picture is drawn from the outer picture's camera.</p>
+      <p><code>screenMapped(pane.picture, tint: ...)</code> is the look the glass's surface reads: each pixel of the glass shows the pixel of the picture at the same place on the screen, dimmed by the silvering's 92%. The picture is drawn only for the patch of the screen the glass covers, at that patch's own sharpness, and not at all when the glass is behind the viewer or off the screen; none of that is in the content (<a href="images.html">Images: keep the description until the last moment</a>). Because the open picture is the reflection's camera moved, and the figure is placed where the reflection stood, the picture changes in what it is made of, not in what it shows.</p>
+
+      <h3 id="gate-and-the-notched-wall">The gate and the notched wall</h3>
+      <p><code>wayIn</code> is a gate: a flat opening across the pane that moves any body whose eyes cross it by <code>link</code>, enforced by the engine in step on the server and in each visitor's own prediction (<a href="physics.html">Physics: gates</a>). Its edges are the pane's, its <code>when: open</code> is read at every step, and it works only while the glass is open. The house's solid, its product for physics, is the house's shape while shut and the shape with a slot 1.1 m wide and 1 m deep behind the glass cut out of it while open (<code>difference</code> and <code>notch</code>, booleans from <a href="shape-tools.html#booleans">Shape tools</a>; the slot is as high as the house's block): a product derived again while the world runs, on the server and in every browser that predicts its own walker (<a href="construction.html">Construction: one description, several products</a>).</p>
+
+      <h3 id="opening-held-for-3-s">Opening: held for 3 s</h3>
+      <p><code>held(c, for: d)</code> is a condition as a <a href="events.html">trigger</a>: it fires once <code>c</code> has been true for <code>3 s</code> without a break. The content does not write the waiting, the counting and the firing; the engine watches the condition only when its inputs change. The rule is written once for each visitor, <code>each v in visitors</code>. The condition is the visitor on the island, in front of the glass 0.6 to 5.5 m out and within 2.5 m of its middle, turned towards it within 45.57&deg;, and still (under 5 cm a second, on the ground, not walking): <code>inFront</code>, <code>facing</code> and <code>still</code> are defined on <a href="events.html#conditions-became-and-held">Events</a>. The acting block (<a href="blocks.html#acting">Blocks</a>) opens the glass and spawns the puppet: <code>spawn(reflection(...), under: ..., at: ...)</code> makes a copy of a model while the world runs (<a href="actions.html">Actions: spawn</a>; <a href="models.html#spawning-is-the-same-mechanism-later">Models: spawning</a>), its person the opener's own, placed where the opener's mirror image stood and facing as its image faces: <code>reflect(x, in: pane)</code> reflects a place, a direction or a rotation in the pane's plane, and the link then carries the place into the corridor (<a href="cameras.html#mirror">Cameras and views</a>). The opener's look is <code>v.who</code>, a figure of their height and colors; reading more of a visitor's look is open (<a href="avatars.html#open">Avatars</a>). The handle of the spawned copy is kept in <code>echo</code>, and <code>exists(echo)</code> is true while the copy has not been removed.</p>
+
+      <h3 id="puppet">The puppet</h3>
+      <p><code>reflection</code> is a model copied only by <code>spawn</code>. Its body is driven by a behavior (<code>drivenBy: walking</code>), so no visitor takes it over: a puppet (<a href="visitors.html">Visitors: bodies</a>). The behavior is <code>npcbehave.arrive</code> (<a href="behaviors.html">Behaviors</a>): wait 1.25 s, turn about at 3.05 rad/s (a figure's own turn, 1.05 rad/s, and 2 more), walk to the entry and stop 1.2 m short of it. The behavior is kept in a <code>let</code> so a second rule can wait for its end, as it can for an animator: <code>on(ended(walking), remove(self))</code>. A lifetime is an animator or a behavior and a handler on its end (<a href="actions.html">Actions: spawn and remove</a>).</p>
+
+      <h3 id="closing-held-absence">Closing: held absence</h3>
+      <p><code>near</code> is a <code>calc</code> over every visitor: anyone above ground within 15 m of the glass, anyone under it within 30 m of the entry, or a puppet still walking. "Near" here is a set of places 300 m apart plus a puppet. <code>held(open &amp;&amp; !near, for: 10 s)</code> closes the glass; it opens again the same way, and each opening makes a new puppet.</p>
+
+      <h3 id="way-back">The way back</h3>
+      <p>At the corridor's mouth a second pane faces the other way, always a window onto the cottage's lawn (its camera the viewer's moved back up by the link), with a gate that returns a body to the front of the glass only while the cottage's glass is open (<code>when: cottage.open</code>). It reads another part's <code>var</code>, <code>cottage.open</code>, directly (<a href="subscriptions.html">Subscriptions: open questions</a>).</p>
+
+      <h3 id="under-the-proposal-of-scenes-and">With scenes and portals</h3>
+      <p>The listing above puts the labyrinth in the same space as the cottage, 300 m below, and the glass as a pane and a gate that agree through one offset. With scenes and portals, the labyrinth is its own scene, with its own coordinate system, and the glass is one portal with a window and a passage, landing at an arrival the labyrinth publishes; the way back is a second portal at the corridor's mouth (<a href="worlds.html">Worlds, scenes and regions</a>; <a href="portals.html">Portals</a>). The opening, the puppet and the closing are unchanged.</p>
+
+      <p><a href="ex-riddle.html">&larr; The riddle of the two guards</a> | <a href="index.html">Contents</a> | <a href="ex-terrain.html">The land &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Layouts - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Layouts</div>
+    </div>
+    <div class="text">
+      <p>A <b>layout</b> is a description of 2-D content: boxes placed inside boxes, words, pictures, drawn shapes and controls a visitor can press. Handed to the <code>layout(...)</code> source (<a href="images.html">Images</a>), it becomes an image at the size it ends up: over the picture as a HUD, on a sign or a screen in the world, on a wrist, in a speech bubble above someone's head. This page is the 2-D vocabulary: what a world can say about boxes, text, images, shapes, controls and styles, and how a layout is placed over a point in the 3-D world.</p>
+
+      <p>The vocabulary is drawn from what the browser's packages already do: <code>uilayout</code> (boxes, layout, controls, themes, the pointer), <code>msdftext</code> (letters sharp at any size, outline and shadow), <code>richtext</code> (paragraphs with styled runs, lists, pictures in the text), <code>vector2d</code> (paths, fills, strokes, gradients) and <code>uipickers</code> (number, color and choice controls). Where those packages lack something, this page says so. The names of the vocabulary are provisional: what is fixed is what each element means.</p>
+
+      <p><b>Terms used on this page.</b> A <i>node</i> is one box of a layout: a panel, a line of text, a button. A <i>container</i> is a node that places its children by a rule (in a row, in a grid). <i>Padding</i> is space inside a box's edge, <i>margin</i> space outside it. A <i>style</i> is a named set of looks (colors, border, rounding) that many nodes share. A <i>glyph</i> is the drawn shape of one letter.</p>
+
+      <h2 id="units-and-coordinates">Units and coordinates</h2>
+      <ul>
+        <li><b>Across and down.</b> A layout's space runs x to the right and y <i>down</i>, with the origin at the top left, as on a page.</li>
+        <li><b>On the screen</b>, lengths are in logical pixels, written <code>px</code>: a <code>px</code> is drawn as as many real pixels as the display's scale says, 1.5 at 150 %. So a panel 172 px wide is the same size to the eye on any display.</li>
+        <li><b>On a surface in the world</b>, a layout is given a width in meters and its <code>px</code> are scaled to fit: a panel of so many pixels across is laid out over a rectangle so many meters wide. Text sizes may also be given in meters (<code>size: 6 cm</code>).</li>
+        <li><b>Fractions</b> place a box relative to its parent: <code>(0, 0)</code> is the parent's top left, <code>(1, 1)</code> its bottom right, <code>(0.5, 1)</code> the middle of its bottom edge.</li>
+        <li><b>Colors</b> are written <code>rgba(r, g, b, a)</code> with four numbers from 0 to 255 (<a href="values.html">Values</a> defines the color type).</li>
+      </ul>
+
+      <h2 id="boxes-and-layout">Boxes and layout</h2>
+
+      <h3 id="what-it-is">What it is</h3>
+      <p>Every element of a layout is a box. A parent box hands each child a smallest and largest width and height it may take; the child answers with the size it wants within them; the parent then places its children by its container's rule. This is the layout scheme of Flutter and WPF, with CSS flexbox's single-line rows and columns. A layout is laid out again only where something changed: a change marks its box and the boxes above it, and a box of fixed size stops the marking from spreading further.</p>
+
+      <h3 id="containers">Containers</h3>
+      <table>
+        <tr><th>Container</th><th>Places its children</th></tr>
+        <tr><td><code>column([...], ...)</code>, <code>row([...], ...)</code></td><td>one after another, down or across, as CSS flexbox's single line: each child may grow into spare room, shrink when room is short, and start from a basis size; the line is justified (start, center, end, space between, around or evenly) and children aligned across it (start, center, end, stretch), with a gap between</td></tr>
+        <tr><td><code>stack([...])</code></td><td>on top of each other, each aligned or filling</td></tr>
+        <tr><td><code>grid([...], columns: [...], rows: [...])</code></td><td>in cells of tracks that are fixed, a share of what is left, or as big as their content; a child may span several cells</td></tr>
+        <tr><td><code>anchored([...])</code></td><td>each child pinned to fractions of the parent, moved by offsets, about a pivot point of its own</td></tr>
+        <tr><td><code>absolute([...])</code></td><td>each child at a stated position</td></tr>
+        <tr><td><code>dock([...])</code></td><td>children against the edges in order, the last filling what remains</td></tr>
+        <tr><td><code>split([first, second], ratio:, vertical:)</code></td><td>two panes with a divider the visitor can drag</td></tr>
+        <tr><td><code>scroll([child], across:, down:)</code></td><td>a window onto a child larger than itself, with scrollbars</td></tr>
+      </table>
+      <p>Every container takes its children as one list, its first argument, and then its settings as named options. Any child of any container may be taken out of its parent's flow and placed by position instead.</p>
+
+      <h3 id="properties-of-every-box">Properties of every box</h3>
+      <p>These are properties of any node, not of particular kinds, so that anchors, grid cells and flex settings work the same on a panel, a label or a button:</p>
+      <table>
+        <tr><th>Property</th><th>Meaning</th></tr>
+        <tr><td><code>size: (w, h)</code>, <code>minSize</code>, <code>maxSize</code></td><td>the size wanted, and its limits; <code>auto</code> for "as the content needs"</td></tr>
+        <tr><td><code>padding:</code>, <code>margin:</code></td><td>one length all round, or four (left, top, right, bottom)</td></tr>
+        <tr><td><code>grow:</code>, <code>shrink:</code>, <code>basis:</code></td><td>how a child of a row or column shares spare room or gives it up</td></tr>
+        <tr><td><code>alignSelf:</code></td><td>this child's own alignment across its row or column</td></tr>
+        <tr><td><code>cell: (col, row)</code>, <code>span: (cols, rows)</code></td><td>its place in a grid</td></tr>
+        <tr><td><code>anchor:</code>, <code>offset:</code>, <code>pivot:</code></td><td>its place in an anchored parent: two fractions pin it to a point of the parent; four (left, top, right, bottom) stretch it between two points, so <code>anchor: (0, 0, 1, 1)</code> fills the parent, as a dialogue's darkened backdrop does</td></tr>
+        <tr><td><code>side:</code></td><td>its edge in a dock</td></tr>
+        <tr><td><code>visible:</code>, <code>enabled:</code></td><td>shown or not; answers the pointer or not (a disabled button is shown dimmed)</td></tr>
+        <tr><td><code>clip:</code></td><td>hides whatever of its children falls outside it</td></tr>
+        <tr><td><code>style:</code></td><td>the style it takes its looks from (below)</td></tr>
+        <tr><td><code>tooltip:</code></td><td>words shown when the pointer rests on it</td></tr>
+      </table>
+
+      <h3 id="how-you-write-it">How you write it</h3>
+      <p>Each container is a function: its children are its first argument, one list, and its settings are named options after it. A plain panel is <code>box([], fill: ...)</code>, or <code>box([child], style: ...)</code> with children. A status panel, its first two lines and its corner place, written this way (the clock text is <code>clockText</code>):</p>
+<pre>folder hud {
+  calc status: image = layout(
+    anchored([
+      column([
+          text(clockText(now(world), weather.state)),         // "12:00   fair"
+          text(if connected { "connected   " &lt;- rttText } else { "single player" })],
+        gap: 3 px, style: styles.hudGlass,                    // top left, 14 px in from each edge, 172 px wide
+        anchor: (0, 0), pivot: (0, 0), offset: (14 px, 14 px), size: (172 px, auto))]));
+}
+</pre>
+      <p>A layout may make many children from a list with <code>map(list, x =&gt; element)</code>, which gives the list of elements:</p>
+<pre>column(map(questions, q =&gt; button(questionText(q), does: ask(q, to: g))),   // a talk panel's buttons, one per question
+       gap: 8 px)
+</pre>
+
+      <h3 id="what-it-means">What it means</h3>
+      <p>A layout is a value: a pure description, recomputed by the engine whenever an input changes (here the clock and the weather), and laid out again only where it changed. It runs on the machine that draws it, each visitor's own. A layout may not act; what a control does when pressed is an action, performed by the visitor (below, "Controls").</p>
+      <p><b>Not yet supported.</b> The <code>uilayout</code> package has no flex wrap (a row that wraps onto a second line), no grid auto-placement and no animation of properties of its own. The last is not missing from the language: a layout's numbers can be fields that animators drive (<a href="animators.html">Animators</a>).</p>
+
+      <h2 id="text">Text</h2>
+
+      <h3 id="what-it-is-2">What it is</h3>
+      <p>Words in a layout are kept as a description (the words, the font, the size, the color) until they are drawn, so they are sharp at any size and angle. The msdftext package reads TrueType fonts, keeps each glyph as a multi-channel signed distance field (each texel holds distances to the glyph's edges, from which an edge one screen pixel wide is drawn at any size), lays words out with kerning, breaks lines at a width and aligns them left, center or right. The richtext package builds documents on it: paragraphs and headings whose words carry styles, lists, and pictures in the flow of the text.</p>
+
+      <h3 id="how-you-write-it-2">How you write it</h3>
+<pre>text("Lanterns lit at dusk", size: 6 cm, font: inter, color: rgba(60, 40, 20, 255),
+     align: center, wrap: 1 m, lineHeight: 1.2,
+     outline: outline(rgba(0, 0, 0, 255), width: 2 px),
+     shadow: shadow(rgba(0, 0, 0, 160), offset: (2 px, 2 px), softness: 3 px))   // illustration
+</pre>
+      <table>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+        <tr><td><code>size:</code></td><td>the em, the font's own size unit, in <code>px</code> or meters</td></tr>
+        <tr><td><code>font:</code></td><td>a font the world has (below)</td></tr>
+        <tr><td><code>color:</code></td><td>the fill, with transparency</td></tr>
+        <tr><td><code>align:</code></td><td><code>left</code>, <code>center</code>, <code>right</code>; in rich text also <code>justify</code> (lines widened to fill)</td></tr>
+        <tr><td><code>wrap:</code> (to be built)</td><td>the width at which lines break; none: only at line ends in the words. A label that wraps is (to be built) in <code>uilayout</code>; the dialogue on <a href="overlays.html#example-dialogue">Overlays</a> writes it</td></tr>
+        <tr><td><code>lineHeight:</code></td><td>times the font's own line spacing</td></tr>
+        <tr><td><code>kerning:</code></td><td>pair kerning (on by default)</td></tr>
+        <tr><td><code>outline:</code></td><td>a color and a width round each glyph</td></tr>
+        <tr><td><code>shadow:</code></td><td>a color, an offset and a soft edge's width, under each glyph</td></tr>
+      </table>
+      <p>Outline and shadow are read from the same distance field as the glyph, so they cost no extra pictures; they reach no further than half the field's range beyond the glyph.</p>
+
+      <h3 id="runs-and-rich-text">Runs and rich text</h3>
+      <p>A run is a stretch of words with one style. Rich text is a list of blocks (paragraphs, headings, list items), each a list of runs:</p>
+<pre>rich([
+  heading(1, "The labyrinth"),                                      // illustration
+  paragraph([run("One of us "), run("never", italic: true), run(" lies.")]),
+  bullet("Ask one question."),
+  bullet("Then choose a door.", depth: 0),
+  paragraph([picture(labyrinthPlan, float: right, size: (120 px, 120 px), alt: "the plan"),
+             run("The middle lies beyond the two doors.")], align: justify),
+  paragraph([run("Read the "), run("rules", underline: true, link: 1), run(".")])])
+</pre>
+      <p>A layout only describes; a pressed link is an event the world answers in a handler, like a pressed button (<code>on(linkPressed(notice, 1), ...)</code>, an illustration of the trigger's name).</p>
+      <ul>
+        <li><b>A run's style:</b> bold, italic, underline, size, color, and a link number the world gives meaning to.</li>
+        <li><b>Blocks:</b> paragraph, headings of three levels, bulleted and numbered list items with a depth for nesting; numbering is worked out from the blocks before.</li>
+        <li><b>Pictures in text</b> sit inline, as a large letter on the line, or float left or right with the words wrapping round them.</li>
+        <li><b>Line breaking</b> is greedy: a line is filled with words until the next does not fit, then broken at the last space, after a hyphen, or inside a word that alone is too wide.</li>
+        <li><b>The pointer in text:</b> the layout can say which link or which picture lies under a point, so a pressed link becomes an event.</li>
+      </ul>
+
+      <h3 id="fonts">Fonts</h3>
+      <p>A font is a TrueType file. Bold and italic are separate faces of a family, up to four (regular, bold, italic, bold italic); a missing face falls back to the regular one, and there is no slanted imitation of italic, because the glyph quads cannot slant. When a font cannot be read, text falls back to a system font, or is not drawn. Which fonts a world may use, and whether a world may bring its own file, is not settled; the license of any font a world embeds is an open question of the text package.</p>
+
+      <h3 id="what-it-means-and-what-is">What it means, and what is not yet supported</h3>
+      <ul>
+        <li>Text is laid out where it is drawn, at its final size; a sign's words are laid out again as the visitor approaches.</li>
+        <li><b>Not yet supported: shaping and right-to-left text.</b> Layout is one glyph per letter, left to right. Scripts whose letters change shape with their neighbors (Arabic, the Indic scripts, Thai's stacked marks) and mixed-direction text need text shaping, which is not built. CFF fonts (cubic outlines) are refused.</li>
+        <li><b>Not yet supported: wrapped labels (to be built).</b> A <code>uilayout</code> label is one line; richtext wraps but is not yet a <code>uilayout</code> element. A label that wraps, written <code>text(words, wrap: 364 px, lines: 4)</code> as the dialogue on <a href="overlays.html#example-dialogue">Overlays</a> writes it, is (to be built); until it is, wrapped words in a panel are broken by hand into fixed lines.</li>
+        <li><b>Not yet supported: text on a path and rotated text</b> in <code>vector2d</code>'s drawing.</li>
+      </ul>
+
+      <h2 id="images-in-a-layout">Images in a layout</h2>
+<pre>picture(image, size: (w, h), tint: color, region: (u0, v0, u1, v1))
+minimap(hud.map, size: 176 px, shape: rect, center: (u, v), zoom: 6,
+        markers: [marker((u, v), rgba(255, 255, 255, 255), 9 px)])
+</pre>
+      <p>Any image (<a href="images.html">Images</a>) may be placed in a layout, tinted and cut to a region. A minimap is a picture with a window that moves over it, a zoom, a rectangular or round frame, and markers placed on it in fractions of the picture; a press on it reports where, as fractions across and down.</p>
+
+      <h2 id="vector-shapes">Vector shapes</h2>
+
+      <h3 id="what-it-is-3">What it is</h3>
+      <p>Drawn shapes: lines, curves, rounded panels, icons. The vector2d package draws them anti-aliased (with smooth edges) on the graphics card, by cutting each shape into triangles whose edges fade over one pixel.</p>
+
+      <h3 id="how-you-write-it-3">How you write it</h3>
+<pre>shape(path([move(0, 0), line(40, 0), quad(60, 0, 60, 20), cubic(60, 40, 30, 50, 0, 40), close]),
+      fill: linear((0, 0), rgba(240, 180, 60, 255), (0, 50), rgba(160, 90, 20, 255)),
+      stroke: stroke(width: 2 px, cap: round, join: round, dash: [6 px, 3 px]))   // illustration
+shape(roundRect(0, 0, 200 px, 80 px, radius: 10 px), fill: solid(rgba(50, 100, 200, 255)))
+shape(circle(20 px, 20 px, 8 px), stroke: stroke(width: 1.5 px), arrows: none)
+turned(0.3, shape(...)), moved((10 px, 0), shape(...)), scaled(2, shape(...))
+</pre>
+      <table>
+        <tr><th>Part</th><th>What vector2d offers</th></tr>
+        <tr><td>Paths</td><td>move, line, quadratic and cubic curves, arcs, close; rectangles, rounded rectangles, ellipses, circles, polylines</td></tr>
+        <tr><td>Fill</td><td>a solid color or a linear gradient between two colors along a line</td></tr>
+        <tr><td>Stroke</td><td>width; caps butt, square, round; joins miter (with a limit), bevel, round; dashes with an offset</td></tr>
+        <tr><td>Arrowheads</td><td>triangle, open vee, diamond, circle, bar; solid or hollow</td></tr>
+        <tr><td>Transforms</td><td>translate, scale, rotate, with save and restore</td></tr>
+        <tr><td>Text</td><td>a line, a wrapped block, and text with a halo</td></tr>
+      </table>
+
+      <h3 id="rounded-panels">Rounded panels</h3>
+      <p>A panel's look needs no path: any box's style gives it a fill, a border color and width, a corner radius and a drop shadow. A HUD's panels are typically drawn this way: dark glass with a rounded corner and a thin border.</p>
+
+      <h3 id="not-yet-supported">Not yet supported</h3>
+      <ul>
+        <li><b>No holes, no clipping, no self-crossing fills.</b> Each outline is filled on its own; a ring is a thick stroked circle or two fills.</li>
+        <li><b>No radial gradient and no image fill</b>: paint is solid or linear only.</li>
+        <li><b>Text is drawn over all shapes</b> within one drawing; layers are separate drawings.</li>
+        <li><b>Shapes inside a <code>uilayout</code> layout.</b> <code>uilayout</code>'s own drawing list has rectangles, borders, rounded rectangles, images, lines, arcs, text and clips, but no paths, so an icon is drawn by hand as arcs and lines laid over its slot. Whether vector2d becomes <code>uilayout</code>'s renderer is undecided.</li>
+      </ul>
+
+      <h2 id="controls">Controls</h2>
+
+      <h3 id="what-it-is-4">What it is</h3>
+      <p>A control is a box the visitor can press, drag or type into. In a world, a control does not run code of its own: it is one more way for a visitor to perform an action, beside a key, a gamepad button or a voice command. The world never sees keys, only actions (<a href="visitors.html">Visitors and their actions</a>), and a control is bound to an action the same way.</p>
+
+      <h3 id="controls-the-packages-offer">The controls the packages offer</h3>
+      <table>
+        <tr><th>Control</th><th>What the visitor does</th><th>What it reports</th></tr>
+        <tr><td><code>button(label, does:)</code></td><td>presses it</td><td>a click</td></tr>
+        <tr><td><code>toggle(label, shows:, does:)</code>, radio groups</td><td>turns it on or off; one of a group</td><td>toggled</td></tr>
+        <tr><td><code>slider(range:, step:, shows:, does:)</code>, <code>knob(...)</code></td><td>drags a value within a range</td><td>changed, with the value</td></tr>
+        <tr><td><code>textField(shows:, placeholder:, does:)</code></td><td>types; caret, selection, word movement, clipboard</td><td>text changed; submitted with Enter</td></tr>
+        <tr><td><code>choices(items, shows:, does:)</code></td><td>picks a row from a list</td><td>selected; activated</td></tr>
+        <tr><td><code>tabs(...)</code></td><td>picks a page</td><td>tab chosen</td></tr>
+        <tr><td><code>window(title, movable:, resizable:, closable:)</code></td><td>moves, resizes, closes, raises it</td><td>moved, resized, closed</td></tr>
+        <tr><td><code>hotbar(slots)</code>, <code>slot(does:, key:, cooldown:)</code></td><td>uses a slot by a key or a press; a slot cools down after use</td><td>used; busy (with the time left)</td></tr>
+        <tr><td><code>inventory(container, columns:)</code>, bags</td><td>drags items between slots and bags</td><td>a drop done or refused</td></tr>
+        <tr><td><code>numberDrag</code>, <code>vectorField</code>, <code>colorPicker</code>, <code>dropdown</code></td><td>drags a number sideways, sets two to four numbers, picks a color, picks from a list that opens in place</td><td>a change with its value before and after</td></tr>
+        <tr><td><code>inspector(part)</code></td><td>edits a part's fields, each with the control its kind wants</td><td>a change per field</td></tr>
+      </table>
+      <p>(The package named <code>controls</code> is something else: it steers cameras from input, orbiting and flying; see <a href="cameras.html">Cameras</a>.)</p>
+
+      <h3 id="how-you-write-it-4">How you write it</h3>
+<pre>button("Which door leads to the middle?", does: ask(middle, to: g))
+button("Walk away", does: close(talk))         // the action's name is an illustration
+slider(range: 0 ..= 1, step: 0.05, shows: visitorSettings.volume,
+       does: setVolume)                                                 // illustration: the action carries the value
+hotbar([slot(does: paint, key: F1, cooldown: real(1.5 s), icon: icons.splat),
+        slot(does: zap,   key: F2, cooldown: real(1.5 s), icon: icons.bolt),
+        slot(does: jig,   key: F3, cooldown: real(1.5 s), icon: icons.dancer)])
+</pre>
+      <p>Written as a world's layout, the slot and the action are one thing: the slot names the action it performs, and cools down after use.</p>
+      <ul>
+        <li><code>does:</code> names the action the visitor performs when the control is used. A control that shows a value (<code>shows:</code>) reads it from a <code>var</code> or other value; it changes a <code>var</code> only by performing its action, which the world's rules answer like any other action (<a href="events.html">Events</a>, <a href="actions.html">Actions</a>).</li>
+        <li><code>key:</code> on a slot is a <i>suggestion</i>. Keys belong to the person: a world suggests, the person's own binding wins every collision, and the reserved keys are the browser's (<a href="visitors.html">Visitors</a>).</li>
+        <li>A control whose action is not offered at the moment is shown disabled, since an action's availability is known (<a href="visitors.html">Visitors</a>).</li>
+      </ul>
+
+      <h3 id="what-it-means-2">What it means</h3>
+      <ul>
+        <li><b>Events travel as in a web page.</b> A press finds the box under the pointer, then travels from the root down to it (capture), at it (target), and back up (bubble); listeners on the way may stop it. A modal box, while set, is the only place presses are found; a press that hits no box goes on to the world. <a href="overlays.html">Overlays</a> takes this further, into the 3-D world.</li>
+        <li><b>Focus and Tab.</b> One box has the keyboard's focus; Tab moves it by an explicit order first, then the tree's order.</li>
+        <li><b>A control's presses are the visitor's acts</b>, checked by the server like any action: a world cannot make a button do what its action is not allowed to.</li>
+      </ul>
+
+      <h2 id="styles">Styles</h2>
+
+      <h3 id="what-it-is-5">What it is</h3>
+      <p>A style is a named set of looks that a world sets once and many boxes share: the parchment of a medieval village's notices, the green-on-black of a ship's terminal, the dark glass of a HUD. Styles inherit from a parent style, and vary with a box's state: hovered, pressed, disabled, focused, checked, selected, a drop accepted or refused.</p>
+
+      <h3 id="how-you-write-it-5">How you write it</h3>
+<pre>folder styles {
+  let hudGlass: style = style(like: panel,
+    background: rgba(9, 13, 20, 170), border: rgba(150, 162, 184, 130), borderWidth: 1 px,
+    radius: 8 px, padding: 10 px, spacing: 3 px);
+  let hotbar: style = style(like: hotbarSlot,
+    background: rgba(9, 13, 20, 170), border: rgba(150, 162, 184, 150), borderWidth: 1.5 px,
+    radius: 6 px, size: 46 px,
+    hover: style(background: rgba(30, 36, 48, 190)));
+  let question: style = style(like: button,
+    background: rgba(52, 70, 104, 255), border: rgba(130, 146, 178, 255),
+    hover: style(background: rgba(70, 94, 140, 255)),
+    pressed: style(background: rgba(40, 54, 82, 255)),
+    disabled: style(background: rgba(36, 40, 50, 255)));
+  let parchment: style = style(like: panel,                   // illustration
+    background: rgba(236, 222, 186, 255), border: rgba(120, 90, 50, 255), borderWidth: 2 px,
+    radius: 4 px, textColor: rgba(60, 40, 20, 255), font: serifBook);
+  let terminal: style = style(like: panel,                    // illustration
+    background: rgba(0, 10, 0, 230), textColor: rgba(80, 255, 120, 255), font: mono, radius: 0 px);
+}
+
+// at the top of the world's text (the root), not inside a part:
+let theme: theme = theme(panel: styles.hudGlass, hotbarSlot: styles.hotbar);    // illustration
+</pre>
+      <table>
+        <tr><th>Look</th><th>Varies with state?</th></tr>
+        <tr><td><code>background</code>, <code>textColor</code>, <code>border</code>, <code>accent</code> (a fill showing a value: a slider's, a selection), <code>track</code> (the groove behind it), <code>shadow</code></td><td>yes</td></tr>
+        <tr><td><code>borderWidth</code>, <code>radius</code></td><td>yes</td></tr>
+        <tr><td><code>font</code>, <code>fontSize</code>, <code>padding</code>, <code>spacing</code>, <code>size</code></td><td>no: these change a box's size, and are read with no state, so hovering never moves anything</td></tr>
+      </table>
+
+      <h3 id="what-it-means-3">What it means</h3>
+      <ul>
+        <li><b>Which value wins</b>, after CSS's cascade: of all the values for a look in the style and its parents whose state applies, the one for the most specific state wins; a tie goes to the style nearest the box, then to the value set last. So a "danger" button that sets only its own color still gets the ordinary button's hover color.</li>
+        <li><b>A world's theme</b> maps the vocabulary's own element kinds (panel, label, button, slider, hotbar slot, minimap...) to the world's styles, so a world restyles every box of a kind at once; a box may still name a style of its own.</li>
+        <li><b>The browser's own controls keep the browser's style.</b> A world's theme reaches only the world's layouts (<a href="overlays.html">Overlays</a>).</li>
+        <li>Styles are data and may change while the world runs: a terminal whose glass cracks takes a new style, and every box using it follows.</li>
+      </ul>
+
+      <h2 id="placing-a-layout-over-a-3">Placing a layout over a 3-D anchor</h2>
+
+      <h3 id="what-it-is-6">What it is</h3>
+      <p>A bubble above a speaker, a name above a head, a marker over a quest-giver: a 2-D layout whose place on the screen follows a point in the 3-D world, drawn in each visitor's picture where that point falls in it.</p>
+
+      <h3 id="how-you-write-it-6">How you write it</h3>
+<pre>overlay(plate(nameOf(b)),                  // a name plate
+  above: b, by: b.height + 0.45 m,         // the point 0.45 m over the head
+  pivot: (0.5, 1),                         // the plate's bottom middle sits on that point
+  within: 80 m,                            // how far from the eye it is still drawn
+  whenBlocked: fade(real(0.17 s)),         // with no clear line from the eye to the point
+  keepOnScreen: false)                     // hide a plate off the screen's edge
+</pre>
+      <table>
+        <tr><th>Setting</th><th>Meaning</th></tr>
+        <tr><td><code>above:</code>, <code>by:</code></td><td>the part and the height over its place where the anchor point is</td></tr>
+        <tr><td><code>pivot:</code></td><td>which point of the layout sits on the anchor</td></tr>
+        <tr><td><code>within:</code></td><td>how far from the eye it is still drawn</td></tr>
+        <tr><td><code>whenBlocked:</code></td><td>what happens when something stands between the eye and the anchor</td></tr>
+        <tr><td><code>keepOnScreen:</code></td><td>held inside the screen's edge when the anchor is off it, pointing toward it; with <code>false</code> a plate is drawn only when its point is in front of the eye and inside the screen</td></tr>
+        <tr><td>depth</td><td>hidden pixel by pixel by what stands in front: half a bubble behind a pillar's edge (not yet supported for overlays)</td></tr>
+      </table>
+      <p>An overlay is drawn over the picture, the same size on the screen however far away its anchor is. The other way to put words at a point is to place them <i>in</i> the world: msdftext can place text in the world fixed, or turned to face the camera (a billboard, either fully or only about the upright axis), lit and hidden by depth like any surface, and growing smaller with distance. The two are the spatial and the non-diegetic interface of <a href="overlays.html">Overlays</a>. Text in the world that keeps a constant size on the screen is later work of the text package.</p>
+
+      <h2 id="layout-on-a-surface">A layout on a surface</h2>
+<pre>part noticeBoard, at: (...) {                             // illustration
+  part board {
+    calc picture: image =
+      layout(column([text("Lanterns lit at dusk", size: 6 cm),
+                     text(clockText(lanterns.nextLighting), size: 4 cm)],
+                    style: styles.parchment, padding: 4 cm), width: 1.2 m);
+  }
+}
+</pre>
+      <p>The same layout that could sit over the picture is drawn into the board's image, at the resolution the board takes up on the screen (<a href="images.html">Images</a>). Its controls are pressed by the ray from the eye: the ray is turned into the pixel it hits on the board's image, so hover, press and drag work as on the screen.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="images.html">Images</a>: the <code>layout(...)</code> source; compositing.</li>
+        <li><a href="overlays.html">Overlays, HUDs and speech</a>: HUDs and dialogues written as layouts; who owns which overlay; the pointer.</li>
+        <li><a href="visitors.html">Visitors and their actions</a>: what a control's <code>does:</code> performs; keys as suggestions.</li>
+        <li><a href="subscriptions.html">Subscriptions</a>: a layout's words and numbers follow the world.</li>
+        <li><a href="text.html">Text and structured text</a>: strings, formatting, dialogue lines.</li>
+        <li><a href="animators.html">Animators</a>: moving and fading a layout's numbers.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>A layout over a list.</b> A layout writes <code>map(list, x =&gt; element)</code>, a function giving the list of elements; Cone's own collection form, <code>List[element]() &lt;- each x in list yield ...</code>, builds the same list. A layout is a value, so it needs a form that gives a value; whether both stay is open (<a href="ex-boss.html">A boss and its army</a>; <a href="control-flow.html#open">Control flow</a>).</li>
+        <li><b>The vocabulary is to be shaped.</b> The element names on this page are placeholders; which elements the browser's vocabulary offers, and how they are qualified, is open (the namespacing question of <a href="packages.html">Packages</a>).</li>
+        <li><b>Text and layout meet at a closure.</b> Whether the text package also answers caret and selection measures, and the height of a wrapped label for a given width.</li>
+        <li><b>One renderer for 2-D.</b> Whether vector2d becomes the renderer of <code>uilayout</code>'s drawing list.</li>
+        <li><b>Fonts.</b> Which fonts a world may name, and the license of any font a world embeds.</li>
+        <li><b>Accessibility.</b> The layout tree has roles by kind, but nothing passes it to a screen reader; from the start, or later.</li>
+        <li><b>Two inventories.</b> <code>uilayout</code>'s inventory and <code>worldinteract</code>'s inventory are two; one should own and the other show.</li>
+      </ol>
+
+      <p><a href="images.html">&larr; Images</a> | <a href="index.html">Contents</a> | <a href="overlays.html">Overlays, HUDs and speech &rarr;</a></p>
+    </div>
+  </body>
+</html>

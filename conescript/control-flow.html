@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Control Flow - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Control Flow</div>
+    </div>
+    <div class="text">
+      <p>Control flow decides which statements of a block run, and how many times: <code>if</code> chooses by conditions, <code>match</code> chooses by the shape of a value, <code>while</code> and <code>each</code> repeat. These are Cone's statements (<code>refflow.html</code>), unchanged. They work the same in value blocks and acting blocks; in an acting block, the branches may hold acts.</p>
+
+      <p>What a world adds is a limit: <b>bounded running</b>. Every block runs within a budget, and long work yields and resumes, so that one world's runaway loop cannot stall a server shared by everyone in it.</p>
+
+      <p>One distinction to keep clear from the start. The loops on this page run <i>inside a block</i>, to completion, within one moment of the world. "While the visitor is in the water, do this" is a different thing, a condition over the world's time; it is written with events (an entry and an exit), not with a loop (<a href="#while">below</a>).</p>
+
+      <h2 id="if">if, else if, else</h2>
+<pre>
+if x &lt; 0 {
+  -x
+} else if x == 0 {
+  0
+} else {
+  x
+}
+</pre>
+      <p>The first condition that is true chooses its block; <code>else</code> takes the rest and may be left out (<code>refif.html</code>). A condition must be a <code>bool</code>. As an expression, an <code>if</code> gives the value of the branch taken, which is that branch's last line written without a semicolon, and then needs its <code>else</code>:</p>
+<pre>
+let target = if near &amp;&amp; lampLevel &gt; 0 { 1.45 } else { 1 };
+</pre>
+      <p><b>In an acting block,</b> an <code>if</code> guards acts. Exactly one branch runs, even when an act in the first changes what a later condition would test. Separate guards, one per case, would be an order-sensitive chain that could fire two branches; <code>else if</code> and <code>else</code> remove that:</p>
+<pre>
+on(action(ask, q, to: g, by: v), {
+  if !within(v, g, 4 m) {
+    // too far: the question is not heard
+  } else if asked[v] {
+    say(g, "You have had your question.", to: v);
+  } else {
+    set(asked[v], true);
+    say(g, answer(g, q), to: v);
+  }
+});
+</pre>
+
+      <h2 id="match">match</h2>
+      <p><code>match</code> compares one value against patterns in order, and runs the block of the first that fits (<code>refmatch.html</code>). As an expression its value is that block's value: the block's last line, written without a semicolon.</p>
+<pre>
+match q {
+  case middle { ... }
+  case fellow { ... }
+  case truth  { ... }
+  case mine   { ... }       // every question named: no else needed
+}
+</pre>
+      <p>The patterns are Cone's:</p>
+      <table>
+        <tr><th>Pattern</th><th>Matches</th><th>Example</th></tr>
+        <tr><td>a value</td><td>an equal value</td><td><code>case 0</code>, <code>case "box"</code></td></tr>
+        <tr><td>a comparison</td><td>values the comparison is true of</td><td><code>case &lt;0</code>, <code>case &gt;=10</code></td></tr>
+        <tr><td>a range</td><td>values in the range</td><td><code>case 0 ..&lt; 3</code>, <code>case 'a' ..= 'z'</code></td></tr>
+        <tr><td>several, with <code>|</code></td><td>any of them</td><td><code>case 2 | 3 | 5</code></td></tr>
+        <tr><td>an enum case</td><td>that case; a binding gives what it holds</td><td><code>case middle</code>, <code>case let Some(h)</code></td></tr>
+        <tr><td>a guard</td><td>the pattern, if the condition also holds</td><td><code>case let Some(x) if x &gt; 0</code></td></tr>
+        <tr><td><code>else</code></td><td>anything left</td><td><code>else { ... }</code></td></tr>
+      </table>
+      <p><b>Covering every value.</b> A match must cover every value it can be given, or end in <code>else</code>. A match on an enum is covered when every case is named; on a <code>bool</code>, by <code>true</code> and <code>false</code>. Numbers, text and guarded cases are never counted, so a match on them ends in <code>else</code>. A match that misses a case is an error naming what is missing, and a case that can never run is an error too (<code>refmatch.html</code>, "Covering every value"). For a world this is the check that every question has an answer, every mode of a creature a behavior, every weather a look.</p>
+      <p><b>Several values at once:</b> <code>match mode, event { case calm, struck { ... } ... }</code>, one pattern per value, <code>_</code> for any (<code>refmatch.html</code>, "Several values").</p>
+
+      <h2 id="while">while, break, continue</h2>
+      <p><code>while</code> repeats its block as long as its condition is true (<code>refwhile.html</code>):</p>
+<pre>
+fn fact(var n: number) number {
+  var result = 1;
+  while n &gt; 1 {
+    result *= n;
+    n -= 1;
+  }
+  result
+}
+</pre>
+      <ul>
+        <li><code>break</code> leaves the innermost loop; <code>continue</code> goes back to its condition. Both may end with a condition: <code>continue if n % 2 == 0;</code>.</li>
+        <li>A <code>while</code> with no condition runs until a <code>break</code>; each <code>break</code> may give the loop a value, so the loop is an expression: <code>let found = while { if matches(i) { break i; } ++i; };</code>.</li>
+        <li>A <code>while</code> with a condition may have an <code>else</code>, the value it gives when the condition fails without a <code>break</code>.</li>
+        <li>A label lets <code>break</code> or <code>continue</code> reach an outer loop.</li>
+      </ul>
+
+      <p><b>Not a trigger.</b> The world has no <code>while</code> condition: "while X, do Y" is written as an entry and an exit, <code>on(became(c), ...)</code> and <code>on(became(!c), ...)</code>, or as a calc when Y is a value, as a lantern's nearness gain is. The engine watches conditions in the tick, only when their inputs change, and acts fire only when a condition changes, never every tick. A <code>while</code> that expands to that pair may be added once it is clear how far the pair goes; swimming while deep enough, or a control usable while inside a circle of influence, are the cases that call for it. See <a href="events.html">Events</a>.</p>
+
+      <h2 id="each">each</h2>
+      <p><code>each</code> walks a sequence: a range of numbers, a list, or anything that hands out values one at a time (<code>refeach.html</code>).</p>
+<pre>
+each i in 0 ..&lt; 20 {            // 0 to 19
+  ...
+}
+each i in 0 ..= 5 { let x = 10 - 2 * i; }    // x is 10, 8, 6, 4, 2, 0
+each row in rows if row.count &gt; 3 { }       // a filter: other items are skipped (rows is a list of lists)
+each key, value in table { }    // two variables unpack a pair
+</pre>
+      <ul>
+        <li><code>a ..= b</code> includes <code>b</code>; <code>a ..&lt; b</code> stops before it; a bare <code>a .. b</code> is refused, so every range says which. The end is read once, before the first pass; a count that runs down is a loop over the up-counting range with the value worked out from it.</li>
+        <li>The loop's variables are fixed within each pass; a loop that steers its own count is a <code>while</code>.</li>
+        <li>An <code>else</code> gives the loop a value when it runs out of items without a <code>break</code>: <code>let first = each x in xs { if x &gt; limit { break x; } } else { -1 };</code>.</li>
+        <li>A list may be built from a loop: <code>List[number]() &lt;- each i in 1 ..= 5 yield i * i</code> (<code>refeach.html</code>, "Building a collection").</li>
+      </ul>
+
+      <p><b>In an acting block,</b> <code>each</code> may act once per item. A boss's army (illustration) spawns twenty trolls in a ring when its health falls below half:</p>
+<pre>
+part boss {                                           // illustration
+  part army;                                         // empty at load; filled at run time
+  on(became(health &lt; 0.5), {
+    each i in 0 ..&lt; 20 {
+      spawn(troll(stance: oneOf([guard, charge, flank], seed: i)),
+            under: army, at: ring(self, 6 m, i / 20));      // army.troll[0] ... troll[19]
+    }
+  });
+}
+</pre>
+      <p><b>Over bodies.</b> Ranging over the bodies in the world, <code>each v in visitors</code>, and conditions over every body in turn (<code>any(visitors, v =&gt; ...)</code>, a <code>became</code> for each body) are needed by the riddle's thread and the creatures, and are <a href="#open">open</a>.</p>
+
+      <h2 id="generators">Generators</h2>
+      <p>Cone has generators: a function declared <code>yields T</code> hands its caller values one at a time, pausing at each <code>yield</code> and going on from there when asked for the next; <code>each</code> walks one like any sequence (<code>refcorout.html</code>):</p>
+<pre>
+fn count(n: number) yields number {
+  var i = 0;
+  while i &lt; n {
+    yield i;
+    i += 1;
+  }
+}
+each x in count(4) { ... }      // 0 1 2 3
+</pre>
+      <p>Generators would suit construction, a scatter that hands out places one at a time to a tool. Whether ConeScript takes them is <a href="#open">open</a>.</p>
+
+      <h2 id="bounded">Bounded running</h2>
+      <p><b>What it is.</b> Every block runs within a budget. Long work yields and resumes later, so a runaway loop in one world cannot stall a server shared by everyone in it.</p>
+      <p><b>What it means for an author.</b> Loops and recursion are allowed, and may be long, but they do not get the machine to themselves. The content never states the budget or how work is divided; those are resource decisions made below. A world whose logic is too heavy for any budget is doing work that belongs in a package: the ceiling on world logic is high for logic and low only for heavy computation, such as building meshes or stepping physics.</p>
+      <p><b>Why.</b> A program trusts itself; a world's content comes from strangers and runs on machines shared with other people. Budgets, with purity, are what keep a shared world alive and predictable.</p>
+      <h2 id="exceptions">Exceptions</h2>
+      <p>Cone has <code>throw</code> and results for failures (<code>refresult.html</code>). Whether ConeScript has them is open; see <a href="values.html#results">Values: results</a>.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><code>if</code> and <code>match</code> as values: <a href="expressions.html">Expressions</a>.</li>
+        <li>Branching and looping in handlers: <a href="blocks.html#acting">Blocks: acting blocks</a>, <a href="events.html">Events</a>.</li>
+        <li>State machines (a creature's modes): <a href="events.html">Events</a>, <a href="animators.html">Animators</a> (<code>one_of</code>).</li>
+        <li>Loops that make parts: <a href="generators.html">Generators and scattering</a>.</li>
+        <li>Bounded running on a shared server: <a href="distribution.html">Distribution</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>A <code>while</code> condition over time</b> that expands to an entry and an exit: whether to add it, once the pair has been tried on more cases.</li>
+        <li><b>Iteration over bodies</b> and conditions per body.</li>
+        <li><b>State machines cost bookkeeping:</b> one entry line per mode. A form tying a field to a group of behaviors would remove it.</li>
+        <li><b>Generators:</b> whether ConeScript takes Cone's <code>yields</code>.</li>
+        <li><b>The budget's unit:</b> steps or time; per block or per cascade of events; and what a world sees when a block runs out.</li>
+      </ul>
+
+      <p><a href="functions.html">&larr; Functions</a> | <a href="index.html">Contents</a> | <a href="text.html">Text and structured text &rarr;</a></p>
+    </div>
+  </body>
+</html>

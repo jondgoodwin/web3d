@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Sounds - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Sounds</div>
+    </div>
+    <div class="text">
+      <p>A sound in a world is described, not recorded: a <b>recipe</b> of a few numbers (wind at this strength, water this fast, a footstep on stone) that each machine's mixer turns into sound. What makes a sound belong to the world is what it is <b>bound to</b>: a field asked at the listener's place (the wind), a part and its place (the brook), events a behavior raises (footsteps), an event from a rule (a cry), or state (the burner's roar). A long-lived sound is a <code>sound</code>, written like any other named thing; a sound that starts once and ends by itself is an act, <code>play</code>. Sounds are heard only: a server has none, and nothing about a sound crosses the network beyond the events and state it is bound to. A world that sounds rich downloads no audio at all.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Voice</dt><dd>One sound playing in the mixer.</dd>
+        <dt>The ear</dt><dd>The listener in a view: a place and a facing. Typically the player's head turned the way the camera faces; the content never says whose.</dd>
+        <dt>Gain</dt><dd>Loudness as a multiplier, 0 silent, 1 as recorded.</dd>
+        <dt>Attenuation</dt><dd>How a sound fades with distance from the ear.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="bound-to-a-field-asked-at">Bound to a field, asked at the ear: the wind</h3>
+<pre>
+part windSound, lives: client {                           // everywhere: not placed
+  sound breeze: audiomixer.wind(intensity: 0.25, seed: 1, glide: 0.3 s),
+                gain: cos(mix * 90 deg) * (0.55 + 0.45 * mix) * (1 - shelter);
+  sound gale   : audiomixer.wind(intensity: 0.9, seed: 2, glide: 0.3 s),
+                gain: sin(mix * 90 deg) * (0.55 + 0.45 * mix) * (1 - shelter);
+  calc mix: fraction = clamp(clamp(0.12 + 0.30 * weather.cloudLow + 0.45 * weather.rain - 0.10 * weather.snow, within: 0 ..= 1)
+                    + 0.3 * clamp((ear.y - land.height(ear) - 3 m) / 120 m, within: 0 ..= 1), within: 0 ..= 1),   // 0 all breeze, 1 all gale
+    within: 0 ..= 1;
+}
+var shelter: fraction = 0, within: 0 ..= 1, lives: client;   // 0 in the open, 1 underground
+on(created, {
+  start(chase(shelter, toward: if occupied(underground, by: ear) { 1 } else { 0 },
+              settle: rate(63%, per: 0.8 s)));
+});
+sound roomTone: audiomixer.wind(intensity: 0.02, seed: 3, glide: 0.2 s), lives: client,
+  gain: 0.35 * shelter;
+</pre>
+      <p>Two versions of the wind recipe, a gentle breeze and a gale, blended by the wind's strength where the listener is, the cosine and sine split keeping the total loudness even. Underground the wind and brook fade and a low hush rises, easing so that 63% of the change happens in 0.8 s. The wind's strength is not a value of the world's wind: the sound makes it from the weather's numbers, as the line above does: 0.12, plus 0.30 of the low cloud's cover, plus 0.45 of the rain, less 0.10 of the snow, held within 0 and 1 (0.13 in clear weather, 0.25 fair, 0.34 cloudy, 0.42 overcast, 0.87 in rain, 0.32 in snow), and then up to 0.3 more as the listener's height above the ground rises from 3 m to 123 m. Each ground effect states its own wind in the same way (<a href="sky-and-weather.html#the-wind">Sky and weather: the wind</a>). <code>audiomixer.wind</code> is the mixer's wind recipe (<code>wind(rate, seed, intensity)</code>).</p>
+
+      <h3 id="bound-to-a-part-and-its">Bound to a part and its place: the brook</h3>
+<pre>
+part brookSound, lives: client {
+  calc along: meters = if let Some((_, a)) = land.brook.nearest(ear, within: 2000 m) { a } else { 0 m };   // how far along the course the ear's nearest point is
+  calc rushShare: fraction = clamp(remap(land.brook.waterSpeedAt(along), from: 0.4 m/s ..= 2 m/s, to: 0 ..= 1), within: 0 ..= 1),
+    within: 0 ..= 1;
+  let bedStones: List[rock] = filter(rocks, r => land.brook.nearest(r.place, within: 1.4 m) != None);
+  fn waterSpot(a: meters) place {                             // the water's surface a meters along the course
+    let q = land.brook.spotAt(a);
+    (q.x, land.brook.waterLevelAt(a), q.z)
+  }
+  sound trickle: audiomixer.water(intensity: 0.2, heardTo: 70 m, seed: 11, rolloff: 1.4), at: waterSpot(along),
+                 gain: 0.9 * cos(rushShare * 90 deg) * (1 - shelter);
+  sound rush   : audiomixer.water(intensity: 0.8, heardTo: 70 m, seed: 12, rolloff: 1.4), at: waterSpot(along),
+                 gain: 0.9 * sin(rushShare * 90 deg) * (1 - shelter);
+  each k in 0 ..&lt; bedStones.count {
+    let r = bedStones[k];
+    let a = if let Some((_, a)) = land.brook.nearest(r.place, within: 1.4 m) { a } else { 0 m };
+    sound stone[k]: audiomixer.water(intensity: 0.85, heardTo: 16 m, seed: 41 + k, refDistance: 1.5 m,
+                                    attack: 0.2 s, release: 0.5 s),
+                   at: waterSpot(a) + (0, 0.2 m, 0),            // a stone rushes 0.2 m over the water beside it
+                   gain: 0.9 * (1 - shelter);
+  }
+  sound arch    : audiomixer.water(intensity: 0.55, heardTo: 35 m, seed: 21, refDistance: 2.5 m), at: bridge.archSpot,
+                 gain: 0.6 * (1 - shelter);
+  sound cascade: audiomixer.water(intensity: 1.0,  heardTo: 90 m, seed: 22, refDistance: 3 m, rolloff: 1.0),
+                at: waterSpot(land.brook.alongAt(22)),     // where control point 22 begins (the first is 0): the cascade's middle
+                gain: 0.8 * (1 - shelter);
+}
+</pre>
+      <p>The brook's water is heard from the point of its course nearest the listener, at the water's level: walk along the bank and the sound walks with you. <code>brook.nearest(ear, within: 2000 m)</code> answers the distance and the distance along the course (<a href="shape-tools.html#what-a-spine-answers">Shape tools</a>), and the brook answers <code>waterLevelAt(along)</code> and <code>waterSpeedAt(along)</code> (<a href="terrain.html#features-the-terrain-owns">Terrain</a>). It is a trickle where the water is slow (0.4 m/s) and a rush where it is fast (2 m/s and over); the ramp between is a straight line, <code>clamp(remap(...))</code>. A bed stone is a rock within 1.4 m of the course, found by <code>filter</code>; each rushes loudly to 16 m, 0.2 m over the water beside it, and the mixer plays only the three nearest. The arch under the bridge is 0.3 m over the water at the bridge's middle, a spot field of the bridge (<code>bridge.archSpot</code>: its middle, at that height), and the cascade is the course where control point 22 begins (<code>alongAt(22)</code>), at the water's level. Their gains are 0.6 and 0.8. <code>at: waterSpot(along)</code> is a placement that is different in every view.</p>
+
+      <h3 id="one-shot-play">A one-shot: <code>play</code></h3>
+<pre>
+enum surface { grass, wood, stone, bridge }
+fn underfoot(here: place, b: body) surface {               // what the heel lands on
+  if b.onPlatform { wood }
+  else if occupied(underground, by: b) { stone }
+  else if abs(here.x - bridge.place.x) &lt;= 1.2 m &amp;&amp; abs(here.z - bridge.place.z) &lt;= 3.9 m { bridge }   // the road: 2.4 m wide, 7.8 m long
+  else if planDistance(here, cottage.place) &lt; 8 m &amp;&amp; here.y - land.height(here) > 0.15 m { wood }  // the porch and its steps
+  else if any(rocks, r => planDistance(here, r.place) &lt; r.radius * 0.8 + 0.1 m) { stone }              // a rock or an edging stone
+  else { grass }
+}
+part footSounds, lives: client {                          // its rules run on each visitor's machine, and only there
+  on(walkgait.footDown(foot, of: b), {
+    let surface = underfoot(foot.heel, b);
+    let material = if surface == wood { wood } else if surface == grass { grass } else { stone };
+    let gain = if surface == wood { 1.6 } else if surface == grass { 1.4 } else { 1.1 };
+    play(audiomixer.step(material: material, weight: clamp(0.25 + 0.15 * b.speed, within: 0.2 ..= 1)),
+         at: foot.heel, heardTo: 32 m, gain: gain, priority: 1, refDistance: 1.5 m, rolloff: 1.5);
+    if surface == bridge {                                // the arch answers under the stone: a wood knock, gain 0.7
+      play(audiomixer.step(material: wood, weight: 1), at: foot.heel, heardTo: 32 m,
+           gain: 0.7, priority: 1, refDistance: 1.5 m, rolloff: 1.5);
+    }
+  });
+  on(zapLanded(on: b), {
+    let pitch = if b.height &lt; 1.7 m { 200 Hz } else { 120 Hz };
+    play(audiomixer.voice(pitch: pitch), at: b.chest, heardTo: 40 m, gain: 1.2, priority: 2, refDistance: 2 m, rolloff: 1.2);
+  });
+  on(bullBeat(beat: k, at: p), {                          // the Minotaur's six beats, from a world message
+    play(audiomixer.voice(pitch: beatPitch(k)), at: p, heardTo: 40 m, gain: 1.2, priority: 2, refDistance: 2 m, rolloff: 1.2);
+  });
+}
+enum beat { windup, charge, hit, pullup, shove, stand }
+fn beatPitch(k: beat) frequency {
+  match k {
+    case windup { 52 Hz }
+    case charge { 44 Hz }
+    case hit    { 38 Hz }
+    case pullup { 58 Hz }
+    case shove  { 46 Hz }
+    case stand  { 60 Hz }
+  }
+}
+</pre>
+      <p>A step sound at the heel of the kind the surface gives (grass a soft hiss and crunch, stone a short ringing tick, wood a hollow knock), heavier the faster the body moves. <code>underfoot</code> answers a surface, and each surface has its own gain: grass 1.4, stone and bridge 1.1, wood 1.6. The bridge is stone, and under it a hollow note: a second, wooden knock at gain 0.7, written as a second <code>play</code>. Each test in <code>underfoot</code> is the island's: the bridge's road is 1.2 m either side of its middle and 3.9 m along it, the cottage's porch is within 8 m of the cottage on the plan with the heel more than 0.15 m over the ground, and a rock or an edging stone is under the heel when the heel is nearer its middle, on the plan, than its radius times 0.8 plus 0.1 m. A zapped body cries out at its chest, 0.7 of its height up (<code>zapLanded</code> is a message the server sends, <a href="events.html#triggers">Events</a>: a message is its own trigger). The Minotaur's beats are a world message too, <code>bullBeat</code>, sent where the Minotaur is (1.9 m up, 1.6 m for the hit) and sounded in a deep voice, 38 to 60 Hz; the island also squeaks at 640 Hz when the Worm rises, which a world message would carry in the same way, and the Worm's lines and the guards' notes come free from <code>spoke</code> and <code>voice:</code>. The step handler needs no test of distance: <code>heardTo: 32 m</code> already stops a voice beyond it. <code>play</code> is an act: it may appear in an <code>on(...)</code>, never in a <code>calc</code>.</p>
+      <p><code>footDown(foot, of: b)</code> is raised once for each foot that comes down, and only for a body that is walking (not limp, seated or getting up) and on the ground; a body just set down, whose gait has only begun, raises none. <code>foot.heel</code> is a place, the heel's contact point. A one-shot played without a <code>seed:</code> takes the next number in a count, so no two steps are alike; give a <code>seed:</code> to make one exactly again.</p>
+
+      <h3 id="bound-to-state-the-burners-roar">Bound to state: the burner's roar</h3>
+<pre>
+part burner {
+  part flame: effect(...), at: nozzle;
+  sound roar : audiomixer.fire(crackle: 0.4, roar: 1, heardTo: 140 m, seed: 31, bus: effects, refDistance: 3 m, rolloff: 1.0,
+                              priority: 3, attack: 0.1 s, release: 0.5 s), at: nozzle,
+                              gain: if flame.firing { 1.5 } else { 0 };
+}
+</pre>
+      <p>The roar is at gain 1.5 while the flame burns and 0 when it does not, with a short attack and a longer release, so a burst swells and dies away (the fire recipe has crackle 0.4, roar 1, and is heard to 140 m). A sound has two settings, <code>gain</code> and <code>playing</code>. <code>gain</code> is its loudness, a multiplier written as a formula on the sound's own line, and it starts at the option's value (1 if none). <code>playing</code> is a switch: a sound that is not playing makes no sound and holds no voice. A roar that should be louder or quieter gives <code>gain</code> a formula; <code>playing</code> is for a sound that is simply on or off.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="parts-and-one-shots">Sounds and one-shots</h3>
+      <p>A sound that lives as long as the world (the wind, the brook) is a <code>sound</code>, placed (if it has a place) and carried like a light, with a gain a formula may define. A footstep or a cry is played and forgotten: no named sound, no state. Both are needed, for different lifetimes. Whether long-lived sounds are things in the tree, or bindings the content states on other parts ("the burner roars while it fires") that each view realizes, is open.</p>
+
+      <h3 id="heard-not-shared">Heard, not shared</h3>
+      <p>Every sound runs in each view, on what that view already knows: the weather, the brook's course, the bodies' movement, the flame's bursts. So nothing is sent for it. A sound in the server's world (a guard who hears footsteps) would need the server to know a step happened without playing it.</p>
+
+      <h3 id="ear">The ear</h3>
+      <p>Content never names a player, yet the wind and the brook are defined by where the listener is. <code>ear</code> names "this view's listener": a place and a facing. It is a place, so it goes where a place does (<code>ear.y</code>, <code>land.height(ear)</code>, <code>brook.nearest(ear, ...)</code>), and <code>occupied(underground, by: ear)</code> asks whether that place is in the area. Whether it is the character's head or the camera is the browser's choice; the usual third-person convention hears from the player's head, turned the way the camera faces (<code>setListener</code>).</p>
+
+      <h3 id="what-content-states-and-what-it">What content states and what it does not</h3>
+      <p id="sound-options"><b>The options of a sound.</b> A <code>sound</code> and a <code>play</code> take, beside the recipe's own numbers, <code>heardTo:</code> (the range) and these named options. Left out, each takes the value in the right-hand column, the island's most common one; the code states every sound's own, and the island's sounds are in the listings above.</p>
+      <table>
+        <tr><th>Option</th><th>Meaning</th><th>Left out</th></tr>
+        <tr><td><code>gain:</code></td><td>loudness, a multiplier</td><td>1</td></tr>
+        <tr><td><code>seed:</code></td><td>which voice of the recipe: a different seed is a different wind, brook or step</td><td>1 for a sound; a one-shot takes the next number in a count</td></tr>
+        <tr><td><code>bus:</code></td><td><code>ambience</code> or <code>effects</code>: the group a sound belongs to (the browser's mute works on the master and the groups)</td><td><code>ambience</code> for a sound, <code>effects</code> for a <code>play</code></td></tr>
+        <tr><td><code>priority:</code></td><td>when voices run out, the lowest is stolen first (1 a step, 2 most sounds, 3 the burner)</td><td>2</td></tr>
+        <tr><td><code>refDistance:</code></td><td>the distance inside which the sound is at full loudness</td><td>2 m</td></tr>
+        <tr><td><code>rolloff:</code></td><td>how steeply it falls beyond that (1 the usual)</td><td>1.2</td></tr>
+        <tr><td><code>attack:</code>, <code>release:</code></td><td>seconds to swell when a voice starts and to die away when it stops</td><td>0.3 s, 0.6 s</td></tr>
+        <tr><td><code>glide:</code></td><td>the gain ramp: a changed gain is reached over this long, not at once (the wind 0.3 s, the room tone 0.2 s)</td><td>0.12 s</td></tr>
+      </table>
+      <ul>
+        <li><b>How far a sound carries</b> (<code>heardTo</code>) is a fact about the world: the brook 70 m, a bed stone 16 m, a footstep 32 m, a cry 40 m. How it fades on the way is the product of two curves. The <b>taper</b> is 1 up to 60% of <code>heardTo</code>, then a smoothstep down to 0 at <code>heardTo</code>, and the voice is stopped beyond it. The <b>inverse curve</b> is <code>refDistance / (refDistance + rolloff * (d - refDistance))</code>, with the distance <code>d</code> held between <code>refDistance</code> and <code>heardTo</code>. A sound's loudness at a distance is its gain times both. When a voice is freed is the mixer's.</li>
+        <li><b>Mute and the buses are the browser's.</b> The N key silences the master bus over 80 ms; the person's volume for each bus is theirs. Content names a bus only on a sound (<code>bus:</code>), to say which group it belongs to.</li>
+        <li><b>Loudness</b> is a requirement; the threshold for sending a gain change (2%, a hundredth for the wind) is a mechanism below the content.</li>
+        <li><b>Every bed stone has a voice;</b> that only the three nearest play is the mixer's resource choice, as is the ceiling of 32 voices.</li>
+        <li><b>A sound with a value</b> (the wind at this strength) may be made inside the recipe or by blending two copies; the mixer's recipes fix their numbers when they start, so a world blends. Content says only "the wind sound at this strength".</li>
+      </ul>
+
+      <h3 id="shelter">Shelter</h3>
+      <p>Hushing the weather underground is one value every outdoor sound's formula reads. In the design (to be built), sound's shelter reads the same answer as falling weather blocked like a shadow (<code>blockedByRoofs</code>, <a href="sky-and-weather.html#falling-weather-is-blocked-like-a">Sky and weather</a>), so a porch roof would quiet the rain's patter.</p>
+
+      <h3 id="surfaces">Surfaces</h3>
+      <p>What a foot lands on is worked out after the fact from where things happen to be. It would be more naturally stated by each part (the porch is wood, a rock is stone), and the same answer would serve footprints, dust and grip. A surface may be a mixture (the bridge: stone over a hollow).</p>
+
+      <h2 id="package-audiomixer">The package: audiomixer</h2>
+      <p>Sound for a 3-D world, with no device and no C: a real-time mixer, positional audio and procedural synthesis. Output is the same for the same commands: seeded recipes, no clocks.</p>
+      <table>
+        <tr><th>Recipe</th><th>Numbers</th><th>Kind</th></tr>
+        <tr><td><code>wind(rate, seed, intensity)</code></td><td>intensity 0 (a breath) to 1 (a gale)</td><td>continuous</td></tr>
+        <tr><td><code>water(rate, seed, intensity)</code></td><td>0 (a trickle) to 1 (a rushing stream)</td><td>continuous</td></tr>
+        <tr><td><code>fire(rate, seed, crackle, roar)</code></td><td>a balloon burner is roar 1; a campfire roar 0.1</td><td>continuous</td></tr>
+        <tr><td><code>step(material: grass | wood | stone, weight:, seed:)</code></td><td>the material; weight 0 (light) to 1 (heavy); a different seed is a different step</td><td>one-shot</td></tr>
+        <tr><td><code>bird(rate, seed, pitch)</code></td><td>a pitch</td><td>one-shot</td></tr>
+        <tr><td><code>voice(rate, seed, pitch)</code></td><td>a startled "ah", a man 110, a woman 200, 0.35 s</td><td>one-shot</td></tr>
+      </table>
+      <p>Control: <code>playSynth</code> (not placed) and <code>playSynthAt</code> (placed, with a velocity and an attenuation); <code>setGain(id, gain, seconds)</code>, a linear ramp; <code>setPosition</code>; <code>setOcclusion(id, amount)</code>, 0 clear to 1 blocked; <code>setListener</code>; bus gains for master, music, effects and ambience. Attenuation curves are OpenAL 1.1's: inverse, linear, exponent, custom, none. When voices run out, the lowest priority, then the quietest, then the oldest is stolen. Recorded sound: WAV files decode (<code>decodeWav</code>); Ogg Vorbis and Opus are not decoded, and sounds are kept whole in memory. Not done: head-related filtering for direction, pitch and Doppler for recipes (a synth runs at its own fixed pitch). <code>audiodevice</code> carries the mixer to the speakers.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="effects.html">Effects</a>: the same bindings; the roar follows the flame.</li>
+        <li><a href="actions.html">Actions</a>: <code>play</code>.</li>
+        <li><a href="behaviors.html">Package behaviors</a>: events in a behavior's contract (a foot down).</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: the wind, shelter.</li>
+        <li><a href="terrain.html">Terrain</a>: the brook's course and water speed.</li>
+        <li><a href="overlays.html">Overlays</a>: speech shown and voiced.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Sounds: things in the tree, or the view's bindings?</b> A <code>sound</code> in the tree; bindings stated on other parts; or the browser's own, outside the content.</li>
+        <li><b>One-shot sounds:</b> <code>play(sound, at:, heardTo:)</code> as an action.</li>
+        <li><b>Where an event is handled: closed.</b> A rule inside a part with <code>lives: client</code> runs on each visitor's machine and only there (<a href="events.html#where-it-runs">Events</a>).</li>
+        <li><b>Which clock</b> the shelter's chase counts: simulation or real time, since it is about the person's hearing.</li>
+        <li><b>Events in a library's contract:</b> a gait should list the events it raises.</li>
+        <li><b>A voice for a person:</b> pitch from height stands in for a property of the person.</li>
+        <li><b>Shelter by region or by shape:</b> stated once, read by every engine.</li>
+        <li><b>Recorded sound:</b> whether a world may carry an audio file, and in which formats.</li>
+      </ol>
+
+      <p><a href="effects.html">&larr; Effects</a> | <a href="index.html">Contents</a> | <a href="cameras.html">Cameras and views &rarr;</a></p>
+    </div>
+  </body>
+</html>

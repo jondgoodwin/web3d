@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Distribution - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Distribution</div>
+    </div>
+    <div class="text">
+      <p>A program assumes one memory. A world runs on a <b>server</b> and on the machine of <b>every visitor</b> at once, and those machines must not all see everything: a puzzle's answer must stay on the server; a visitor's own view of the rain belongs to that visitor's camera. So distribution is in the language. This page says where values live, how secrets are kept, how values exist per visitor and per camera, what crosses the network, and how a shared server stays alive when strangers' content runs on it.</p>
+
+      <p>The author writes meaning, never machines. Most placement follows from what each piece of logic reads; the content states only what cannot be inferred, and never states network cost.</p>
+
+      <h2 id="where-a-value-lives-client-server">Where a value lives: client, server or both</h2>
+      <p><b>How you write it.</b> A <code>let</code>, <code>var</code> or <code>calc</code> may say where it lives, in its <code>lives:</code> option after its default:</p>
+<pre>
+let liar    : guard = draw([westGuard, eastGuard], per: run), lives: server;   // only on the server; never sent
+var asked   : Table[body, bool] = false, lives: both;                          // on the server and every visitor's machine
+var launched: moment = never, lives: server;
+</pre>
+      <table>
+        <tr><th>Home</th><th>Meaning</th><th>Example</th></tr>
+        <tr><td><code>server</code></td><td>kept only on the server, which runs the world's logic; never sent to a visitor's machine</td><td>which guard lies</td></tr>
+        <tr><td><code>both</code></td><td>kept on the server and on every visitor's machine, the same for all</td><td>whether a body has had its question, since every visitor can see a guard refuse a second one</td></tr>
+        <tr><td><code>client</code></td><td>kept on each visitor's machine, its own</td><td>a value only one view needs</td></tr>
+      </table>
+      <p>A secret is simply a value that lives on the <code>server</code>.</p>
+
+      <p><b>What it means.</b> Where a field lives <b>mostly follows from where the rules that read and write it run</b>. If the server runs combat, the server's rules decide which fields change and what the protocol sends. The label is kept, partly to keep the protocol minimal, and is written only when it matters. A field says nothing about the network's cost; names follow meaning only.</p>
+
+      <h2 id="secrets">Secrets</h2>
+      <p>A server-only field is never sent. That is what keeps a per-run secret, such as the riddle's liar, out of a public description that anyone can download. A puzzle, a hidden treasure or a card game needs a value kept by the server, used by its rules, and shown to no one.</p>
+      <p>A secret also needs the right kind of randomness. A seed's draws are the same on every machine and every run, which is right for where the trees stand; a puzzle drawn from the seed would have the same answer every run, and anyone who read the content would know it. So the liar is drawn afresh each time the world starts running: <code>draw(choices, per: run)</code>. A test must still be able to fix the draw.</p>
+
+      <h2 id="where-logic-runs">Where logic runs</h2>
+      <p><b>A block runs where its data is.</b> Nothing in the riddle says where <code>answer</code> runs; it reads <code>liar</code>, which lives only on the server, so it runs on the server (<a href="functions.html#where">Functions</a>). A subscription whose inputs every machine has can be recomputed on every machine; one that reads a server field is computed on the server.</p>
+      <p><b>World rules run on the client and on the server.</b> The server is not purely the browser's built-in executable: the content's rules run there too. The language provides addressable state, rule systems that run where the author says, and propagation of cause and effect; the engine detects changes, orders them deterministically, and ends cascades safely.</p>
+      <p><b>For now, the server runs animators</b> and sends their results. Later, if wanted, the engine may infer which animators every browser can run from inputs it already has, and a linter may tell the author what costs updates. The cost depends on whether the inputs are on every machine, not on whether an animator is stateful.</p>
+
+      <h2 id="acts">Only acts cross the network</h2>
+      <p><b>What it means.</b> What crosses the network is what happened, not what it looks like: a guard said this line, to that body; the weather began changing to rain at this moment. Each visitor's machine manifests the act its own way. For speech, the world's rule <code>on(spoke(speaker, text, to: v), ...)</code> decides on each machine whether the words become a bubble, a subtitle, a voice or nothing out of earshot, and the visitor's preferences (captions, translation) may apply on top (<a href="text.html#speech">Text: saying</a>).</p>
+      <p>The cost of each of the three mechanisms for change:</p>
+      <table>
+        <tr><th>Mechanism</th><th>What crosses the network</th></tr>
+        <tr><td>Subscription</td><td>nothing, if every machine has the inputs</td></tr>
+        <tr><td>Event</td><td>the event, once</td></tr>
+        <tr><td>Animator</td><td>a pure animator: its parameters and start moment, once. A stateful one: stepped on every machine from the same inputs, or streamed</td></tr>
+      </table>
+      <p><b>Example, the weather.</b> The server holds not the fifteen weather numbers but the change in progress (the blend it began from, the state it goes to, when it began and how long it takes), sends that when it changes and to a late joiner as they join, and every browser works out the numbers for any moment from the formula. Only the start of the change crosses the network. A guard's speech is the same: one act to every view.</p>
+
+      <h2 id="visitors">Many visitors: values per visitor</h2>
+      <p>Some values exist once for each visitor, with a lifetime: whether this body has had its question, kept while it is below ground. They are written as tables keyed by body, <code>var asked: Table[body, bool]</code> (<a href="values.html#tables">Values: tables keyed by body</a>), and like any <code>let</code>, <code>var</code> or <code>calc</code> they live on the client, the server or both.</p>
+      <ul>
+        <li><b>Content never names a player.</b> It names bodies: parts in the world that a person or the world drives. A body is an id the content may compare, use as a key and measure distance to.</li>
+        <li><b>Outside the content</b> are players, identity, avatars fetched for a person, authentication, payment and messaging; also possession and the session, the registration of "this is my avatar", and the person's own settings: input mappings and their policy on what a world may do to their avatar. Where each belongs is on <a href="outside.html">Outside the content</a>.</li>
+        <li><b>Lifetimes</b> are stated by relation to the world: while the body is below, until it crosses the exit.</li>
+        <li><b>Who holds which state is the author's policy:</b> faction standing on the player, or a memory in each villager. How sophisticated the rules are, and who enforces them, are the author's choices too. The language provides the mechanisms; the author supplies the policy. Attributes are inputs to rules rather than intrinsic facts: a shirt shows green only under light that contains green.</li>
+        <li><b>A visitor cannot act for another.</b> The server turns a request's connection into the body that asked, so a browser cannot ask on another's behalf.</li>
+      </ul>
+
+      <h2 id="cameras">Many cameras: values per camera</h2>
+      <p>Some things exist once per camera: the rain round each eye, a speech bubble in each visitor's picture. <b>"The viewer" is the camera drawing the picture, not the player</b>: looking through a far-seeing stone, the rain is round the projected eye and is that land's rain. So these parts exist per camera, and what they show is looked up where the camera is.</p>
+<pre>
+part rain: falling(kind: rain, radius: 9 m, above: 6 m, fall: 8 m/s), at: around(camera, rotation: world),   // one per camera drawing
+  strength: weather.rain;                                               // the weather's rain, the same for every camera
+</pre>
+      <p>A per-camera part is never sent and never stored on the server; each machine makes it for each camera it draws, from values it already has. Frame kinds, and which systems each registers with, are on <a href="frames.html">Frames</a> and <a href="cameras.html">Cameras</a>.</p>
+
+      <h2 id="late-arrival">Late arrival</h2>
+      <p>A world is never "starting from nothing" for the person who walks in. What a late-arriving visitor sees follows from each value's declaration: a value that is a formula of a stored moment is worked out from that moment; an animator that began in the past is sampled at its time since start (<a href="loading.html">Loading</a>). Each client that joins is told what has been sent so far, from a replay log.</p>
+      <p><b>A joiner gets the state, never the one-shot acts.</b> The state is the fields and the stored moments; the acts are the sounds and effects an event started once. A visitor who joins in the middle of a spell sees its pose from the right point, because the pose is a formula of a stored moment, and never hears the cry for a spell that began before they came. A message already delivered is not delivered again.</p>
+
+      <h2 id="products-per-machine">Products per machine</h2>
+      <p>Each machine should build only the products it needs: the server the solids, each visitor's machine the meshes and textures (and solids for prediction). See <a href="loading.html">Loading</a>.</p>
+
+      <h2 id="bounded">Bounded running on a shared server</h2>
+      <p>One server runs the logic of a world for everyone in it, and content comes from strangers. So each block runs within a budget, and long work yields and resumes: a runaway loop in one world's logic must not stall the server (<a href="control-flow.html#bounded">Control flow</a>). Machines trust neither each other nor the content: a visitor's machine is not trusted with secrets, and content is not trusted with the server's time without limit.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li>Field declarations: <a href="fields.html">Fields</a>.</li>
+        <li>Placement of logic: <a href="functions.html#where">Functions</a>, <a href="blocks.html">Blocks</a>.</li>
+        <li>Acts: <a href="actions.html">Actions</a>; speech: <a href="text.html#speech">Text</a>, <a href="overlays.html">Overlays</a>.</li>
+        <li>Bodies and their actions: <a href="visitors.html">Visitors</a>; what is not content: <a href="outside.html">Outside the content</a>.</li>
+        <li>A visitor's machine holding one scene while the server may hold more: <a href="worlds.html">Worlds, scenes and regions</a>.</li>
+        <li>Per-camera parts: <a href="frames.html">Frames</a>, <a href="cameras.html">Cameras</a>, <a href="sky-and-weather.html">Sky and weather</a>.</li>
+        <li>What a world may reach at all: <a href="packages.html">Packages</a>.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Where rules run:</b> server, client, or the same rule on both, the server deciding and the client predicting, as movement does today. Separate sections of a world, or each rule labeled?</li>
+        <li><b>Where an event's handler runs: closed.</b> A rule inside a part with <code>lives: client</code> runs on each visitor's machine, and only there (<a href="events.html#where-it-runs">Events</a>).</li>
+        <li><b>A rule that a server field may be read only by logic that runs on the server,</b> stated precisely.</li>
+        <li><b>Per-view relevance:</b> "drawn only for faces within 40 m of the body this browser drives" is neither client, server nor both.</li>
+        <li><b>Things round each viewer's eye</b> as parts with a camera frame, rather than outside the tree.</li>
+        <li><b>Persistence:</b> which server state survives a restart (the zone a visitor was in, their bags) and which resets (a lantern's glow). Bags belong to the visitor, who is outside the content.</li>
+        <li><b>A sleeping region on the server</b>: a region may keep running in full on the server while visitors' machines hold only its distant form; what that costs a shared server, and who decides (<a href="worlds.html#sleeping">Worlds: a sleeping region</a>).</li>
+        <li><b>Multiplayer configuration</b> (group size, raids, targeting): deferred.</li>
+      </ul>
+
+      <p><a href="packages.html">&larr; The vocabulary and packages</a> | <a href="index.html">Contents</a> | <a href="outside.html">Outside the content &rarr;</a></p>
+    </div>
+  </body>
+</html>

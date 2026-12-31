@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Chess 2: The board - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Chess 2: The board</div>
+    </div>
+    <div class="text">
+      <p>The last page turned and cut one rook. This page sets out a whole chess set on a lacquered board in a garden: thirty-two pieces and sixty-four squares. Written out one by one, that would be nearly a hundred parts. It is written instead as six <b>models</b>, one for each kind of piece, and a few <b>loops</b>. And you can play: click a piece to pick it up, click a square, and the piece glides there.</p>
+
+      <figure>
+        <img src="chess-2.png" width="640" alt="A garden chess set on a lacquered maple and walnut board on a lawn: the pale boxwood pieces in front, the black ebony pieces at the far end, all in their starting places">
+      </figure>
+
+      <h2 id="the-script">The world, in outline</h2>
+<pre>
+world board {                                           // garden chess on a lacquered board
+  folder materials {
+    material lawn: pbr(color: srgb(86, 120, 62), roughness: 0.9);
+    material maple: [pbr(color: srgb(226, 198, 150), roughness: 0.4), clearCoat(amount: 1, roughness: 0.06)];
+    material walnut: [pbr(color: srgb(92, 60, 40), roughness: 0.4), clearCoat(amount: 1, roughness: 0.06)];
+    material frame: [pbr(color: srgb(60, 38, 26), roughness: 0.35), clearCoat(amount: 1, roughness: 0.05)];
+    material boxwood: [pbr(color: srgb(238, 212, 168), roughness: 0.5), clearCoat(amount: 1, roughness: 0.05)];
+    material ebony: [pbr(color: srgb(30, 24, 22), roughness: 0.45), clearCoat(amount: 1, roughness: 0.04)];
+  }
+
+  folder chess {                         // the chess library: six models, none of them placed
+    model pawn {                                        // 49 cm: a turned foot and column, a collar, a ball
+      let wood: material = materials.boxwood;
+      var at = (0, 0, 0);                               // a rule may move a piece; each copy's line sets where it starts
+      fn form() shape {
+        lathe(profile: [(0, 0), (0.135, 0), (0.135, 0.016), ... (0.023, 0.490), (0, 0.493)], steps: 96)
+      }
+      part body: form(), material: wood;
+    }
+    model rook ...;                                     // as on the last page, each with var at as the pawn has
+    model knight ...;
+    model bishop ...;
+    model queen ...;
+    model king ...;
+  }
+
+  part ground: box(width: 24, height: 0.1, depth: 24),
+    material: materials.lawn,
+    at: (0, -0.1, 0);
+  part plinth: box(width: 4.4, height: 0.078, depth: 4.4), material: materials.frame;
+
+  part squares, at: (-1.75, 0, 1.75) {                 // 64 squares of 50 cm; a1, dark, at the near left
+    each file in 0 ..< 8 {
+      each rank in 0 ..< 8 {
+        part sq[8 * rank + file]: box(width: 0.5, height: 0.08, depth: 0.5), at: (0.5 * file, 0, -0.5 * rank),
+                                  material: if (file + rank) % 2 == 0 { materials.walnut } else { materials.maple };
+      }
+    }
+  }
+
+  part pieces, at: (-1.75, 0.08, 1.75) {               // on a1's centre: files run along x, ranks away along -z
+    part whiteRook1: chess.rook, at: (0, 0, 0);
+    part whiteKnight1: chess.knight,
+      at: (0.5, 0, 0),
+      rotation: rotation(90 deg);       // looking up the board
+    part whiteBishop1: chess.bishop, at: (1, 0, 0);
+    part whiteQueen: chess.queen, at: (1.5, 0, 0);
+    part whiteKing: chess.king, at: (2, 0, 0);
+    ...
+    part blackRook1: chess.rook(wood: materials.ebony), at: (0, 0, -3.5);
+    ...
+    each file in 0 ..< 8 {
+      part whitePawn[file]: chess.pawn, at: (0.5 * file, 0, -0.5);
+      part blackPawn[file]: chess.pawn(wood: materials.ebony), at: (0.5 * file, 0, -3);
+    }
+  }
+
+  var held: part = None;                                // the piece picked up, if any
+  each p in pieces.parts {                              // click a piece to pick it up
+    on(clicked(p), set(held, p));
+  }
+  each s in squares.parts {                             // then a square: the piece glides there
+    on(clicked(s), [start(transition(held.at, to: s.at, over: 0.6 s)), set(held, None)]);
+  }
+
+  light sun: sunLight(direction: (-0.4, 0.8, 0.45), color: color(1, 0.95, 0.88), lux: 70000 lux, castsShadow: true);
+  folder arrivals {                                       // standing at white's end, looking down the board
+    arrival start,
+      at: (0, 0, 5.6),
+      facing: (0, -0.62, -1),
+      eye: 3.2 m,
+      camera: camera(lens: 35 mm);
+  }
+}
+</pre>
+      <p>The dots stand for what is written out in full in the world itself: the other five models, and the other eleven back-rank pieces, placed the same way.</p>
+
+      <h2 id="models">A model: a thing written once and copied</h2>
+      <p>The <code>chess</code> folder holds six models, one for each kind of piece. None of them says where it stands, because none of them is in the world itself: the word <code>model</code> in front of each one says so. Each is a <b>model</b>: a thing written once so that it can be <b>copied</b> wherever it is wanted. The <code>chess</code> folder has no place of its own; it only arranges.</p>
+<pre>
+model pawn {
+  let wood: material = materials.boxwood;
+  fn form() shape { lathe(...) }
+  part body: form(), material: wood;
+}
+</pre>
+      <p>A pawn is a turned shape, <code>form()</code>, made into a part, <code>body</code>, in some wood. Which wood is a <code>let</code> of the pawn's: a fixed value the model holds of its own, here a material, <code>boxwood</code> unless a copy says otherwise. Where the model says <code>material: wood</code>, each copy puts in its own wood.</p>
+<pre>
+part whiteRook1: chess.rook, at: (0, 0, 0);
+part blackRook1: chess.rook(wood: materials.ebony), at: (0, 0, -3.5);
+</pre>
+      <p>A part whose kind is a model is a copy of it. <code>chess.rook</code> is the path to the model, found the way every path is found, looking outward from where it is written. A copy takes everything the model holds: its <code>let</code>, its function, its body. Then it gives its own place, and, if it wants, its own values for the model's <code>let</code>s, written the way a function's arguments are. The white rook keeps the boxwood; the black rook says <code>wood: materials.ebony</code>. Change the model, and every copy of it changes with it.</p>
+
+      <h2 id="loops">A loop: the same lines, once for each number</h2>
+<pre>
+each file in 0 ..< 8 {
+  part whitePawn[file]: chess.pawn, at: (0.5 * file, 0, -0.5);
+  part blackPawn[file]: chess.pawn(wood: materials.ebony), at: (0.5 * file, 0, -3);
+}
+</pre>
+      <p><code>each file in 0 ..< 8</code> writes the lines inside it eight times, with <code>file</code> standing for 0, then 1, and so on up to 7. <code>0 ..< 8</code> reads "from 0 up to, but not including, 8". So these four lines are sixteen pawns, one on each file of the second and seventh ranks, 50 cm apart. A part made in a loop needs a name of its own each time, so it is numbered: <code>whitePawn[file]</code> is <code>whitePawn[0]</code> to <code>whitePawn[7]</code>.</p>
+      <p>Arithmetic works out where each one goes. <code>0.5 * file</code> is the file's distance from the a-file, in meters. A loop can hold another loop: the squares are a loop over the files with a loop over the ranks inside it, sixty-four squares in all.</p>
+<pre>
+material: if (file + rank) % 2 == 0 { materials.walnut } else { materials.maple }
+</pre>
+      <p>The squares alternate dark and light, like this: <code>%</code> is what is left over after dividing, so <code>(file + rank) % 2</code> is 0 on every other square, and <code>==</code> asks whether two things are equal. Where it is, the square is walnut; where not, maple. a1, at the near left, is dark, as it should be.</p>
+
+      <h2 id="playing">Picking up a piece, and putting it down</h2>
+<pre>
+var held: part = None;
+</pre>
+      <p>The board has a <code>var</code> of its own, <code>held</code>: the piece in your hand, if any. A <code>var</code> can hold a part, and <code>None</code> means it holds none. A <code>var</code> is a value that rules may change as the world runs; a <code>let</code>, like the pawn's wood, never changes.</p>
+<pre>
+each p in pieces.parts {
+  on(clicked(p), set(held, p));
+}
+</pre>
+      <p>A loop can go through the parts another part holds: <code>pieces.parts</code> is the thirty-two pieces, and <code>p</code> stands for each in turn. So this writes one <b>rule</b> for each piece: when it is clicked, <code>set</code> the board's <code>held</code> to that piece. A click on any part inside a piece counts as a click on the piece.</p>
+<pre>
+each s in squares.parts {
+  on(clicked(s), [start(transition(held.at, to: s.at, over: 0.6 s)), set(held, None)]);
+}
+</pre>
+      <p>And one rule for each square, which does two things in turn. First it starts a <b>transition</b>: the held piece's <code>at</code>, which each piece's model declares <code>var</code> so that a rule may change it, moves smoothly over 0.6 s to the square's own <code>at</code>, easing in and out. Then <code>held</code> is set back to <code>None</code>, so the next click on a square does nothing until you pick up another piece. If nothing is held, the transition does nothing.</p>
+      <p>That is all the game knows for now. It does not know the rules of chess: any piece can go to any square, and a piece cannot yet take another, since a click on a square with a piece on it picks that piece up.</p>
+
+      <h2 id="knight">The knight</h2>
+      <p>The knight is the one piece that cannot be turned on a lathe. Its model here is the work in progress of fitting a program to a carved knight: a turned base, one sweep of shaped slices from the collar to the muzzle, two ears, and two eyes. The sweep is written out as its slices, which makes it the longest model by far, a few thousand numbers. It is not yet as crisp as the carving it was fitted to. As the fitting improves, this model is replaced, and every knight on the board changes with it.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Change <code>boxwood</code> in the pawn's <code>let</code>, and every white pawn changes, and only the pawns.</li>
+        <li>Swap <code>walnut</code> and <code>maple</code> in the squares' <code>if</code>.</li>
+        <li>Make the transition <code>over: 2 s</code> and watch a piece drift.</li>
+        <li>Give the queen's model a wood of its own, <code>let wood: material = materials.walnut</code>, and both queens' defaults change, unless their copy names one.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>Four more ideas. A model is a thing written once and copied, each copy with its own place and its own values for the model's <code>let</code>s. A loop writes lines once for each number in a range, or for each part another part holds, with arithmetic to work out what varies. A field can hold a part. A rule can do several things in turn when something is clicked, among them setting a field and starting a transition.</p>
+
+      <h2 id="open">Still open</h2>
+      <ul>
+        <li>The chess library is written inside this world. It is meant to be someone else's file, found by its full address on the web and loaded with whatever it needs; how that is written is not yet settled.</li>
+        <li>Taking a piece, whose turn it is, and the rules of chess.</li>
+      </ul>
+
+      <p><a href="chess-1.html">&larr; Chess 1: A still life</a> | <a href="index.html">Contents</a></p>
+    </div>
+  </body>
+</html>

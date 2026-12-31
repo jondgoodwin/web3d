@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Open Questions - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: Open Questions</div>
+    </div>
+    <div class="text">
+      <p>Every page of this manual ends with the questions its subject leaves open. This page gathers them in one place, grouped by the part of the manual where each is first raised. A question raised on several pages appears once, under the first, with a link to every page that raises it; each link goes to that page's Open questions section. The last group lists what writing the worked examples found, linking to each example's account of it. Each entry is a summary: the page has the question in full. Where the manual now answers a question, the entry says so and links the answer.</p>
+
+      <h2 id="intro">Introduction</h2>
+      <ul>
+        <li><b>The encoding.</b> Whether ConeScript is finally written as a layer of Cone or as a notation of its own, decided once the requirements are settled. (<a href="intro.html#open">What ConeScript is</a>)</li>
+        <li><b>Shorthand.</b> The language starts with plain functions and named options only. Which forms earn a shorter spelling, once use shows where it helps: the most frequent are a part's material and place, a field's range and options, and joining a shape's pieces built in a loop. (<a href="intro.html#minimal-first">Introduction: minimal forms first</a>)</li>
+        <li><b>Language or vocabulary.</b> Which of the ten differences from a program are rules of the language (distribution, purity) and which could be library (clocks and frames as types). (<a href="intro.html#open">What ConeScript is</a>)</li>
+        <li><b>The ceiling on world logic.</b> How far a world's own models may go before a capability belongs in a package; a rule, or at least a test, for which side of the line a function falls; a hand-written follower and per-point gullies as cases. (<a href="intro.html#open">What ConeScript is</a>, <a href="behaviors.html#open">Package behaviors</a>, <a href="open-functions.html#open">Open functions</a>, <a href="packages.html#open">Packages</a>)</li>
+      </ul>
+
+      <h2 id="part1">Part 1. The common start</h2>
+
+      <h3 id="part1-fundamentals">Fundamentals</h3>
+      <ul>
+        <li><b>Integers.</b> A counting type apart from <code>number</code>, or integer-ness as a property of a range. The type <code>count</code> answers this (<a href="values.html#count">Values: counts</a>). (<a href="values.html#open">Values</a>)</li>
+        <li><b>Out of range.</b> What happens when a value written to a field falls outside its stated range: refused, clamped or reported. (<a href="values.html#open">Values</a>)</li>
+        <li><b>Moments and their clock.</b> Whether a moment carries the clock it was read on, so mixing clocks is refused; whether <code>never</code> is a moment or an empty option. (<a href="values.html#open">Values</a>)</li>
+        <li><b>Which clock a view's own smoothing counts.</b> The sound's shelter chase is about the person's hearing, which argues for real time. (<a href="values.html#open">Values</a>, <a href="animators.html#open">Animators</a>, <a href="sounds.html#open">Sounds</a>)</li>
+        <li><b>Steps as time.</b> "Four steps" of the simulation had to become <code>0.067 s</code>. (<a href="values.html#open">Values</a>, <a href="animators.html#open">Animators</a>)</li>
+        <li><b>A clock running backward.</b> What an animator that has ended does when the clock runs back past its end. (<a href="values.html#open">Values</a>)</li>
+        <li><b>Types used but not defined.</b> Place, point and direction as one type under several names or separate types (an <code>offset</code> is defined: a place difference); the type of a region; a set of bodies; moments, enums and keyed tables as field types. (<a href="values.html#open">Values</a>, <a href="fields.html#open">Fields</a>)</li>
+        <li><b>Colors in other spaces.</b> <code>srgb</code> 0 to 255, <code>srgbFraction</code> 0 to 1 and linear <code>color</code> are the spellings, with <code>mix(..., in: srgb)</code>; whether a temperature or a wider gamut need spellings. (<a href="values.html#open">Values</a>)</li>
+        <li><b>What a body handle is.</b> A reference to "a body in the world" that can be stored, compared, keyed and measured; what happens to its rows when the body goes away; its own type with tests such as "driven by a visitor", bodies under a root content may query, or relations only; and how to say "a body a person drives" without saying which person. (<a href="values.html#open">Values</a>, <a href="visitors.html#open">Visitors</a>)</li>
+        <li><b>Lifetimes of keyed values.</b> Whether a keyed field can declare its lifetime ("while below", "until the exit") instead of a handler clearing it. (<a href="values.html#open">Values</a>, <a href="fields.html#open">Fields</a>)</li>
+        <li><b>Keys other than bodies.</b> Tables keyed by a part or a camera. (<a href="values.html#open">Values</a>)</li>
+        <li><b>Results and <code>throw</code>.</b> Whether world logic needs Cone's results, and the clash of <code>throw</code> as an error return with <code>throw</code> as a world action that sets a ball rolling. (<a href="values.html#open">Values</a>, <a href="actions.html#open">Actions</a>)</li>
+        <li><b>Constructor arguments.</b> Positional or named. Answered: a model's fields without a default may be given by position or by name, those with one by name (<a href="expressions.html#first-argument">Expressions: the argument rule</a>). (<a href="expressions.html#calls-and-named-arguments">Expressions</a>, <a href="construction.html#open">Construction</a>)</li>
+        <li><b>Operands in order.</b> The maths functions and color makers take two or three values in order (<code>min(a, b)</code>, <code>mix(a, b, t)</code>, <code>srgb(r, g, b)</code>), as do <code>set</code>, <code>say</code> and <code>keys</code>. Answered: required parameters may be given by position, in declared order; only parameters with a default must be named (<a href="expressions.html#first-argument">Expressions: the argument rule</a>). (<a href="expressions.html#calls-and-named-arguments">Expressions</a>)</li>
+        <li><b>Hyphens in names.</b> Names now follow Cone's rules, in camelCase; whether names should allow hyphens (as CSS and Lisp do, with spaces round a minus) stays open: readability against Cone compatibility. (<a href="expressions.html#open">Expressions</a>)</li>
+        <li><b><code>%</code> as remainder and as share.</b> <code>rate(99%, per: 0.35 s)</code> against Cone's remainder; separated by context, untested. (<a href="expressions.html#open">Expressions</a>, <a href="animators.html#open">Animators</a>)</li>
+        <li><b>Namespacing.</b> Whether qualifiers are package names (<code>npcbehave.patrol</code>) or the vocabulary's own (shape tools are written bare, <code>lathe</code>); the 2-D element names are placeholders under the same question. A clash with a world's own name is settled: a local name hides a tool, and the tool is still reached through its package (<code>sculpt.face</code>). (<a href="construction.html#open">Construction</a>, <a href="layouts.html#open">Layouts</a>, <a href="packages.html#open">Packages</a>)</li>
+        <li><b>Derivation.</b> Answered: a formula is written on its owner, as a <code>calc</code> or as a setting; there is no <code>derive</code>. (<a href="expressions.html#open">Expressions</a>, <a href="subscriptions.html#open">Subscriptions</a>)</li>
+        <li><b>Which observations a value block may make.</b> A debug log, yes; a counter or a timing a later rule could read is no longer an observation. (<a href="blocks.html#open">Blocks</a>, <a href="subscriptions.html#open">Subscriptions</a>)</li>
+        <li><b>The hiding rule's precise form.</b> A local may not reuse a name its own right-hand side, or a later line of the block, reads from outside. (<a href="blocks.html#open">Blocks</a>)</li>
+        <li><b>The bracket-free list form of <code>on</code>.</b> Whether <code>on(trigger, action, action)</code> is kept, or every handler with more than one action is a braced block; and whether a handler may stop early with <code>return</code>. (<a href="blocks.html#open">Blocks</a>, <a href="events.html#open">Events</a>)</li>
+        <li><b>Functions that act.</b> Allowed and callable only from acting blocks, or never, with acts only in <code>on(...)</code>. (<a href="functions.html#open">Functions</a>)</li>
+        <li><b>What a closure captures</b> without borrowing, and whether it may hold changing state. (<a href="functions.html#open">Functions</a>)</li>
+        <li><b>Defaults from fields.</b> Whether a parameter's default may read the part's fields. (<a href="functions.html#open">Functions</a>)</li>
+        <li><b>Where logic that spans parts lives, and what it may read.</b> The riddle puts it on the common parent; whether a part's function may read its children's, its siblings' or a server-only field; the rule that a server field may be read only by logic that runs on the server, stated precisely. (<a href="functions.html#open">Functions</a>, <a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>World-defined pipeline steps.</b> Whether a world may define its own steps, math only, that interoperate with the vocabulary's tools and are compiled and loaded with the world. (<a href="functions.html#open">Functions</a>, <a href="construction.html#open">Construction</a>, <a href="open-functions.html#open">Open functions</a>, <a href="packages.html#open">Packages</a>)</li>
+        <li><b><code>while</code> over time.</b> A "while X, do Y" that expands to an entry and an exit, once the pair has been tried on more cases; and the clash with Cone's <code>while</code> loop, a different thing under the same word. (<a href="control-flow.html#open">Control flow</a>, <a href="events.html#open">Events</a>)</li>
+        <li><b>Ranging over bodies: closed.</b> A condition over bodies is written <code>each v in visitors</code> around the rule, Cone's loop (<a href="events.html#conditions-became-and-held">Events</a>). (<a href="control-flow.html#open">Control flow</a>, <a href="visitors.html#open">Visitors</a>)</li>
+        <li><b>State machines cost bookkeeping.</b> One entry line per mode; a form tying a field to a group of behaviors would remove it. (<a href="control-flow.html#open">Control flow</a>, <a href="events.html#open">Events</a>)</li>
+        <li><b>Generators.</b> Whether ConeScript takes Cone's <code>yields</code>. (<a href="control-flow.html#open">Control flow</a>)</li>
+        <li><b>The budget's unit.</b> Steps or time; per block or per cascade of events; what a world sees when a block runs out. (<a href="control-flow.html#open">Control flow</a>)</li>
+        <li><b>The spelling of dialogue</b> (<code>dialogue</code>, <code>line</code>, <code>choice(..., then:)</code> are an illustration) and which act presents a dialogue to a visitor. (<a href="text.html#open">Text</a>)</li>
+        <li><b>The boundary of presentation.</b> May the content say "four buttons", or only "a choice of four"; and when a guard offers an action, does the browser draw the choices its own way or the world its own layout, and which wins. (<a href="text.html#open">Text</a>, <a href="visitors.html#open">Visitors</a>, <a href="overlays.html#open">Overlays</a>)</li>
+        <li><b>Formatting.</b> Numbers, moments and quantities into text; placeholders. (<a href="text.html#open">Text</a>)</li>
+        <li><b>Text keyframes.</b> An animator whose values are lines of speech. (<a href="text.html#open">Text</a>, <a href="animators.html#open">Animators</a>)</li>
+      </ul>
+
+      <h3 id="part1-parts">Parts and the world tree</h3>
+      <ul>
+        <li><b>Places as names.</b> A villager's round names places that are not parts; is a named place a part with no shape, or something else (the kinds decision gives it no word of its own yet). (<a href="parts.html#open">Parts</a>)</li>
+        <li><b>Persistence.</b> Which server state survives a restart (the zone a visitor was in, their bags) and which resets (a lantern's glow). (<a href="parts.html#open">Parts</a>, <a href="fields.html#open">Fields</a>, <a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>Whether <code>mutable</code> should be inferred.</b> Answered: the word is written, as <code>let</code> or <code>var</code>. (<a href="fields.html#open">Fields</a>)</li>
+        <li><b>A field shown only to its own visitor.</b> A quest log: a fourth place beside client, server and both, a server field told by private reply, or <code>both</code>. (<a href="fields.html#open">Fields</a>)</li>
+        <li><b>Relevance to each view.</b> "Only for faces within 40 m of the eye" is neither client, server nor both; a behavior that matters only near the viewer. (<a href="fields.html#open">Fields</a>, <a href="subscriptions.html#open">Subscriptions</a>, <a href="behaviors.html#open">Package behaviors</a>, <a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>A model holding its own copies.</b> If <code>like</code> copies everything but the frame, a model's copies among its members are copied too; skip them, or keep copies in a separate holder. (<a href="models.html#open">Models</a>)</li>
+        <li><b>A copy cannot take anything away.</b> Whether a copy may ever remove what its model holds. (<a href="models.html#open">Models</a>)</li>
+        <li><b>Names of spawned copies.</b> A second fall below half health would spawn twenty more trolls under the same names; does <code>spawn</code> number its copies itself. (<a href="models.html#open">Models</a>)</li>
+        <li><b>Which differences are "the same" for sharing.</b> The engine must know which fields a shape reads, so construction must be checked against the fields it names. (<a href="models.html#open">Models</a>)</li>
+        <li><b>Who may change a model while the world runs.</b> The point of a common field; a rebuild of every copy for a construction field. (<a href="models.html#open">Models</a>)</li>
+        <li><b>Naming every copy from elsewhere.</b> How a rule outside a model says "every copy of X". Answered by <code>copiesOf(model)</code> and <code>holder.parts</code> (<a href="models.html#finding-every-copy">Models: finding every copy</a>).</li>
+        <li><b>Frames round the viewer.</b> The spelling of frame kinds (<code>at: around(camera, ...)</code>, <code>around: eye</code>; by direction is the <code>direction:</code> argument); things round each viewer's eye as parts with a camera frame, outside client, server and both. (<a href="frames.html#open">Frames</a>, <a href="sky-and-weather.html#open">Sky and weather</a>, <a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>Generated-list entries and bones as kinds of frame.</b> (<a href="frames.html#open">Frames</a>)</li>
+        <li><b>Two writers of one place.</b> An animator on a part's place while physics also writes it. For a physical body the animator takes the body out of physics until it ends (<a href="physics.html#bodies-who-owns-the-place">Physics: bodies</a>); a driven body's place, which its driver's actions move, stays open. (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>A view of blocked rain from the sky:</b> <code>blockedByRoofs: true</code> on <code>falling</code>, to be built; today rain falls through roofs. (<a href="frames.html#open">Frames</a>)</li>
+        <li><b>Ground everywhere, and edges.</b> Whether there is ground everywhere is the designer's choice; a bounded land states its edge as the option <code>edge:</code>, and only <code>sea(wade:)</code> is built; the rest of the vocabulary of edges (wall, wrap, fall) is open. (<a href="frames.html#open">Frames</a>, <a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>Weather placed in the world (to be built).</b> A storm as a placed part moving with the wind, the near drops asking the storms with <code>rainAt</code> how hard it rains at each point; today the rain is the weather's, the same everywhere. (<a href="frames.html#open">Frames</a>)</li>
+        <li><b>The cache's key.</b> The description's own hash plus the vocabulary's version; which vocabulary changes invalidate which products. (<a href="loading.html#open">Loading</a>, <a href="construction.html#open">Construction</a>)</li>
+        <li><b>Start before everything is built.</b> Whether a start act may read built products before all of a large world has arrived. (<a href="loading.html#open">Loading</a>)</li>
+        <li><b>Products not yet named.</b> Solids, picking triangles, the navigation mesh: the content does not say which consumer needs which, so the engine cannot decide per machine. (<a href="loading.html#open">Loading</a>, <a href="construction.html#open">Construction</a>)</li>
+        <li><b>A start act that depends on time since load</b> would make warm and cold starts differ. (<a href="loading.html#open">Loading</a>)</li>
+        <li><b>Nothing signals creation today:</b> <code>created</code> is not yet provided by the browser. (<a href="loading.html#open">Loading</a>)</li>
+        <li><b>A loop of dependencies: read, then write.</b> A feature's level reads the land's height, and the land is carved by the feature; broken only by build order; a stage, or a rule for which land a feature reads. Terrain built in stages that read what came before is a design question. (<a href="loading.html#open">Loading</a>, <a href="subscriptions.html#open">Subscriptions</a>, <a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>Scenes and regions: spelling.</b> A <code>scene</code> line now declares a scene (the kinds decision, left out when a world has only one); how a region is declared, and whether a region needs a word at all. (<a href="worlds.html#open">Worlds, scenes and regions</a>)</li>
+        <li><b>A scene's own clock and sky.</b> Whether each scene has its own day, sun and weather, or shares the world's; the pages speak of "scene time" for the world's one clock. (<a href="worlds.html#open">Worlds, scenes and regions</a>, <a href="sky-and-weather.html#open">Sky and weather</a>)</li>
+        <li><b>"Region", one word with several meanings:</b> a partition of a scene, a region of a shape, a named region of a product, and on older pages the labyrinth as a place with its own settings. (<a href="worlds.html#open">Worlds, scenes and regions</a>, <a href="fitted.html#open">Fitted and grown</a>, <a href="sky-and-weather.html#open">Sky and weather</a>, <a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>Logic that reaches into a sleeping region or another scene:</b> runs only on the server, is refused, or goes through world state shared at the top. (<a href="worlds.html#open">Worlds, scenes and regions</a>)</li>
+        <li><b>A sleeping region's summary</b>: what it is, how a region states it, and what state a region wakes in for a visitor arriving late; its cost on a shared server. (<a href="worlds.html#open">Worlds, scenes and regions</a>, <a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>Is waking a creation?</b> Whether a region's parts' <code>on(created, ...)</code> runs when it wakes or a visitor enters a scene, once per machine, or only when the world first makes them. (<a href="loading.html#open">Loading</a>)</li>
+        <li><b>What a visitor carries:</b> between scenes, as world state keyed by body; between worlds, as the person's, outside the content. (<a href="worlds.html#open">Worlds, scenes and regions</a>, <a href="outside.html#open">Outside the content</a>)</li>
+        <li><b>Portals: spelling and naming</b>: a portal as a thing a part is, its mouth, its arrival by path; how another world is named, and what a portal shows when that world cannot be reached. (<a href="portals.html#open">Portals</a>)</li>
+        <li><b>Two-way portals:</b> two declarations, or one making both mouths; one way stated or by absence. (<a href="portals.html#open">Portals</a>, <a href="physics.html#open">Physics</a>)</li>
+        <li><b>Who and what may pass</b>: how the rule is written, what a refused visitor meets, what happens to what stays behind, how a destination states what it accepts and a giver marks a thing as carryable. (<a href="portals.html#open">Portals</a>)</li>
+        <li><b>A window into another world:</b> drawing a stranger's world live inside this one means loading it; whether that is allowed, and within what limits. (<a href="portals.html#open">Portals</a>)</li>
+        <li><b>Readiness details:</b> how likely a portal is to be used, whether a window implies readiness, and two visitors arriving at one arrival at once. (<a href="portals.html#open">Portals</a>)</li>
+        <li><b>Gates without portals:</b> whether every gate (the corridor that will not end) becomes a portal within one scene. (<a href="portals.html#open">Portals</a>)</li>
+        <li><b>The word for each kind: settled.</b> From the kinds decision of 14 Dec 2026: <code>world</code>, <code>folder</code>, <code>part</code>, <code>model</code>, <code>camera</code> and <code>arrival</code> are decided; <code>model</code> replaces "design" and <code>inWorld: false</code>, and a folder called <code>designs</code> becomes <code>models</code>. (<a href="parts.html#kinds">Parts: the kinds of named thing</a>, <a href="models.html">Models</a>)</li>
+        <li><b>The word for each kind: leaning, not decided.</b> <code>light</code> and <code>sound</code> as words of their own; <code>scene</code> (left out when a world has only one); the rule for folder against part on a line with nothing after its name; "a folder has no place"; and the refusal of a word that does not match what makes the thing. (<a href="parts.html#kinds">Parts: the kinds of named thing</a>)</li>
+        <li><b>The word for each kind: still open.</b> Whether a portal keeps the word <code>part</code> (it does for now, until the design session on portals); whether the relation between a thing and what holds it is "holder" or "owner" (part of the naming review); the stand-in spellings <code>image(...)</code> and <code>water(...)</code>, to be renamed later; and what to call a named place that has no shape (the first question of this part). (<a href="portals.html#open">Portals</a>)</li>
+      </ul>
+
+      <h2 id="part2">Part 2. How a world looks</h2>
+
+      <h3 id="part2-construction">Construction</h3>
+      <ul>
+        <li><b>Where a mapping's scale lives:</b> a tile's size is written in the shape's projection and again in the material's bake, as a tiling <code>painted</code> image's is. (<a href="textures.html#open">Textures</a>)</li>
+        <li><b>Pattern vocabulary:</b> which pattern records and presets are vocabulary names, and how a world's own texel function is admitted beside them. (<a href="textures.html#open">Textures</a>)</li>
+        <li><b>A pipe operator?</b> When the tools are plain functions rather than methods, a chain cannot be written and nesting reads inside-out; a pipe (as F#'s <code>|&gt;</code>) would read left to right. It is a convenience, left out until it earns its place. (<a href="construction.html#open">Construction</a>)</li>
+        <li><b>Lengthening one zone</b> (a column taller without a larger capital). (<a href="construction.html#open">Construction</a>)</li>
+        <li><b>Cost as a requirement.</b> "Detail down to about 3 mm" rather than 1024 texels; whether content may state a live image's resolution or only a quality. (<a href="open-functions.html#open">Open functions</a>, <a href="images.html#open">Images</a>, <a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>Method or shape.</b> When two tools make the same shape (a swept horn, a distance-field horn), does content name the tool or describe the shape; likewise per-point gullies against an erosion package. (<a href="construction.html#open">Construction</a>, <a href="sculpt.html#open">Sculpting</a>, <a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>How a sculpted surface travels:</b> strokes, a baked displacement over a procedural base, or not as content at all. (<a href="sculpt.html#open">Sculpting</a>)</li>
+        <li><b>A recipe's version.</b> A recipe's meaning depends on its tool's version: the same fields make a different person when the package changes, which matters most for an avatar carried between worlds. (<a href="sculpt.html#open">Sculpting</a>, <a href="fitted.html#open">Fitted and grown</a>, <a href="avatars.html#open">Avatars</a>)</li>
+        <li><b>One kind of randomness, and seeds.</b> Sequential streams or hashes per place; randomness from the world's seed plus a name, so editing one rule or function never moves another's noise; seeds for placed individuals. (<a href="generators.html#open">Generators</a>, <a href="open-functions.html#open">Open functions</a>, <a href="fitted.html#open">Fitted and grown</a>)</li>
+        <li><b>Ordered rules as a relation:</b> "keep clear of earlier" needs rooms and an order; the model has pipelines, not populations whose steps depend on each other. (<a href="generators.html#open">Generators</a>)</li>
+        <li><b>Facts asked twice:</b> a part's room is now its <code>clearance:</code>; the crown's reach is a fact the products should answer. (<a href="open-functions.html#open">Open functions</a>)</li>
+        <li><b>A population's parent:</b> a group part, the part it stands in, or the content's choice. (<a href="generators.html#open">Generators</a>)</li>
+        <li><b>Requirements and caps mixed:</b> a cap is a requirement; whether a world may also state a cap that is only a resource limit. (<a href="generators.html#open">Generators</a>)</li>
+        <li><b>Stable numbers for a layout's parts:</b> parts numbered by list position change number when a rule is edited. (<a href="generators.html#open">Generators</a>)</li>
+        <li><b>A function as a parameter:</b> what a tool's contract for a function parameter says. (<a href="open-functions.html#open">Open functions</a>)</li>
+        <li><b>Whole-field questions and neighbors.</b> "The highest point of the raw hill" needs every point first (a lattice, <code>highest(f, every: d)</code>); a slope should be the field's answer, not a difference of samples. (<a href="open-functions.html#open">Open functions</a>)</li>
+        <li><b>Exactness per product.</b> Bit-identical (the land) or only close (a fresco, a texture, an effect); content has client, server and both for fields and nothing for products. (<a href="open-functions.html#open">Open functions</a>, <a href="textures.html#open">Textures</a>, <a href="effects.html#open">Effects</a>, <a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>Regions, landmarks and bones of a product.</b> How content names them, which products offer which, whose bone names, and whether a bone is a part, a named frame inside a product, or only a relation. (<a href="fitted.html#open">Fitted and grown</a>)</li>
+        <li><b>Rigid and skinned:</b> two words, or one, and a word for following a surface's morphs. (<a href="fitted.html#open">Fitted and grown</a>)</li>
+        <li><b>Layer order of clothes,</b> and covering (a helmet over hair). (<a href="fitted.html#open">Fitted and grown</a>)</li>
+        <li><b>Parts that exist because of a field</b> (the outfit). (<a href="fitted.html#open">Fitted and grown</a>)</li>
+        <li><b>Identity against presentation:</b> which of a person's fields a world may change, which decides whether a world can dress a visitor's avatar. Avatars answer this in part (<a href="avatars.html">Avatars</a>). (<a href="fitted.html#open">Fitted and grown</a>, <a href="avatars.html#open">Avatars</a>)</li>
+        <li><b>Distant forms</b>: how a distant form is written, how a designer marks what must survive, how many forms a part may have, which live values one may carry, and whether a hand-made form is allowed beside a built one. (<a href="construction.html#open">Construction</a>)</li>
+        <li><b>A field that reads a part:</b> the pad depends on the cottage's place, and the cottage stands on the land; a root field both read (<code>cottageSpot</code>) answers this case, the general question stays open. (<a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>Changing the land while running</b> (digging, flooding). (<a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>Questions the land's type does not list:</b> a land's own questions beyond height, gradient, normal, curvature, the distances to its features and a flat area's <code>contains</code>, such as how thick the forest grows. (<a href="terrain.html#open">Terrain</a>)</li>
+        <li><b>A ground look from where you are:</b> color chosen from height, facing, masks, the distance to the eye, the size of a pixel on the ground and the time, not from texture coordinates. A design question. (<a href="terrain.html#open">Terrain</a>, <a href="materials.html#open">Materials</a>)</li>
+        <li><b>Features in packages:</b> spline-carved paths, rivers and roads are not in terraingen. (<a href="terrain.html#open">Terrain</a>)</li>
+      </ul>
+
+      <h3 id="part2-appearance">Appearance</h3>
+      <ul>
+        <li><b>Renderer concerns in content.</b> Shadow casting, light layers, shadow-only parts: declarations, never, or requirements ("the frame is lit from within") the engine meets. Layers and shadow switches are written as declarations (<a href="lights.html#light-layers">Lights: light layers</a>, <a href="lights.html#shadows">shadows</a>); shadow-only parts, and requirements in their place, remain open. (<a href="materials.html#open">Materials</a>, <a href="lights.html#open">Lights</a>)</li>
+        <li><b>Physical or perceived color,</b> for surfaces and for lights. (<a href="materials.html#open">Materials</a>, <a href="lights.html#open">Lights</a>)</li>
+        <li><b>Emission on the material or the part;</b> and a light as a <code>light</code> line of its own (the word is a lean, not yet a decision), an aspect of the glowing part, or derived from a glowing material. (<a href="materials.html#open">Materials</a>, <a href="lights.html#open">Lights</a>)</li>
+        <li><b>One glass or two:</b> the lanterns' see-through amber and the windows' refracting glass. (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>One material a part,</b> or several over regions of a shape. (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>Which formula for gloss.</b> (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>Override beyond tint.</b> (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>Local or world-wide materials,</b> and how their names resolve. (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>Who may write a formula for a material</b> that reaches several objects. (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>Changing a definition while running</b> (autumn leaves). (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>Arrival order</b> of definitions. (<a href="materials.html#open">Materials</a>)</li>
+        <li><b>May a world carry an image, or recorded sound?</b> Never; yes, as data, for what no recipe makes; within a size; in which formats. (<a href="textures.html#open">Textures</a>, <a href="sounds.html#open">Sounds</a>)</li>
+        <li><b>Weathering:</b> whether wetness and seasons change a texture's inputs while the world runs. (<a href="textures.html#open">Textures</a>)</li>
+        <li><b>A light bound to an effect</b> (a brazier's light following its flame), and a heat haze. (<a href="lights.html#open">Lights</a>, <a href="effects.html#open">Effects</a>)</li>
+        <li><b>Several suns:</b> the model allows them; the renderer has one directional light. (<a href="lights.html#open">Lights</a>)</li>
+        <li><b>Value types with presets:</b> how a record like the weather state and its named values are declared. (<a href="sky-and-weather.html#open">Sky and weather</a>)</li>
+        <li><b>One fact, two statements:</b> dawn and dusk follow from date and latitude; which settings are derived. Answered for dusk and dawn, which the sky gives (<a href="sky-and-weather.html#dusk-and-dawn">Sky and weather: dusk and dawn</a>); other derived settings remain open. (<a href="sky-and-weather.html#open">Sky and weather</a>)</li>
+        <li><b>Where a change of weather comes from:</b> a schedule, a draw per run, a handler. (<a href="sky-and-weather.html#open">Sky and weather</a>)</li>
+        <li><b>Blocking and shelter.</b> Rain and wind blocked by shape as a shadow (<code>blockedByRoofs</code>, to be built; today rain falls through roofs), plus designer-marked areas, stated once and read by every engine; speech heard through walls today. (<a href="sky-and-weather.html#open">Sky and weather</a>, <a href="sounds.html#open">Sounds</a>, <a href="overlays.html#open">Overlays</a>)</li>
+        <li><b>A wind field:</b> fixed today, a field; whether it may change, and whether the ground effects' own pushes and the sound's strength should follow its speeds, which the clouds alone read. (<a href="sky-and-weather.html#open">Sky and weather</a>)</li>
+        <li><b>Who may change the clock's rate</b> in a shared world. (<a href="sky-and-weather.html#open">Sky and weather</a>)</li>
+        <li><b>Settings by region:</b> a region's overrides stated once and read by every engine; which region's settings a picture of another place uses. Under the hypothesis of scenes, settings belong to a scene and a picture uses the scene it shows (<a href="worlds.html#scenes">Worlds</a>); a zone's settings are described in (<a href="events.html#zones">Events: zones</a>). (<a href="sky-and-weather.html#open">Sky and weather</a>, <a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>Effects as code or data;</b> fire as a word the browser realizes as particles or a glowing shape. (<a href="effects.html#open">Effects</a>)</li>
+        <li><b>Sounds: parts, or the view's bindings,</b> or the browser's own; a voice as a property of the person. (<a href="sounds.html#open">Sounds</a>)</li>
+      </ul>
+
+      <h3 id="part2-2d">The 2D half</h3>
+      <ul>
+        <li><b>Per camera or per visitor.</b> A mirror's picture is made per camera, a speech plate per visitor, rain per camera; the language needs a way to say which. (<a href="images.html#open">Images</a>, <a href="overlays.html#open">Overlays</a>, <a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>Which channels</b> an image carries beyond color, transparency and depth (normals, part ids for the pointer). (<a href="images.html#open">Images</a>)</li>
+        <li><b>Depth in overlays:</b> one depth for a whole image or one per pixel. (<a href="images.html#open">Images</a>)</li>
+        <li><b>Text and layout at a closure:</b> caret, selection and wrapped-label heights from the text package. (<a href="layouts.html#open">Layouts</a>)</li>
+        <li><b>One renderer for 2-D:</b> vector2d as uilayout's renderer. (<a href="layouts.html#open">Layouts</a>)</li>
+        <li><b>Fonts:</b> which a world may name, and the license of any it embeds. (<a href="layouts.html#open">Layouts</a>)</li>
+        <li><b>Accessibility:</b> names and roles for screen readers, from the start or later. (<a href="layouts.html#open">Layouts</a>, <a href="overlays.html#open">Overlays</a>)</li>
+        <li><b>Two inventories:</b> uilayout's and worldinteract's. (<a href="layouts.html#open">Layouts</a>)</li>
+        <li><b>Where overlays sit in the pointer's order.</b> (<a href="overlays.html#open">Overlays</a>)</li>
+      </ul>
+
+      <h2 id="part3">Part 3. How a world comes alive</h2>
+
+      <h3 id="part3-behavior">Behavior</h3>
+      <ul>
+        <li><b>What a zone senses:</b> zones across regions; who left. What a zone senses and who left are answered (<a href="events.html#zones">Events: zones</a>); zones across regions remain open. <code>held</code> over several bodies is closed: it is per body, inside <code>each v in visitors</code>. (<a href="events.html#open">Events</a>, <a href="physics.html#open">Physics</a>, <a href="worlds.html#open">Worlds</a>)</li>
+        <li><b>Time since a value changed</b> ("at least 1.1 s in this mode") cannot be said with <code>held</code> alone. (<a href="events.html#open">Events</a>)</li>
+        <li><b>A collision trigger,</b> and which collisions are messages. The first is answered by <code>struck</code> and <code>cameToRest</code> (<a href="physics.html#body-events">Physics: a body's events</a>); contacts between bodies already awake stay open. (<a href="events.html#open">Events</a>, <a href="physics.html#open">Physics</a>)</li>
+        <li><b>Where a handler runs: closed.</b> A rule inside a part with <code>lives: client</code> runs on each visitor's machine, and only there. (<a href="events.html#where-it-runs">Events</a>, <a href="sounds.html#open">Sounds</a>, <a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>Message delivery.</b> Bubbling to the parent, timing and order, replies, and who sees a message. (<a href="events.html#open">Events</a>)</li>
+        <li><b>One-shot sounds.</b> An action <code>play(sound, at:, heardTo:)</code>, a self-removing sound, or both. (<a href="actions.html#open">Actions</a>, <a href="sounds.html#open">Sounds</a>)</li>
+        <li><b>Requests to engines.</b> A general request such as a contact test, as a kind of action; <code>throw</code>, <code>sleep</code> and <code>wake</code> are actions of their own (<a href="actions.html#bodies">Actions: throw, sleep and wake</a>). (<a href="actions.html#open">Actions</a>, <a href="physics.html#open">Physics</a>)</li>
+        <li><b>A lifetime on <code>spawn</code></b> (<code>lasts: 3 s</code>), for parts and spawned effects. (<a href="actions.html#open">Actions</a>, <a href="effects.html#open">Effects</a>)</li>
+        <li><b>A timed step.</b> Whether a plainer form than <code>keys(..., steps(1))</code> is wanted. (<a href="actions.html#open">Actions</a>)</li>
+        <li><b>May world logic make a person's body perform an action?</b> Recommended no; the consent question on <a href="control.html#open">Who is in control</a> is the same one. (<a href="actions.html#open">Actions</a>, <a href="visitors.html#open">Visitors</a>)</li>
+        <li><b>A built action in a <code>let</code>:</b> whether <code>let a = say(...)</code> sends or builds. (<a href="actions.html#open">Actions</a>)</li>
+        <li><b>Live effect numbers.</b> May an effect's numbers change once it has started. (<a href="actions.html#open">Actions</a>, <a href="effects.html#open">Effects</a>)</li>
+        <li><b>Doing something to each of a set found at run time:</b> the props' reset glides every moved prop home. Answered by <code>each p in copiesOf(ninepin)</code>, one transition started per prop (<a href="physics.html#acting-on-physics">Physics: bowling on the lawn</a>).</li>
+        <li><b>"Newest takes over" against "ignore a second press".</b> A default overridden by a guard in the handler, or an alternative stated on the animator. (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>Animators before or after physics,</b> or per animator. (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>The first library:</b> the six kinds only, or named presets (an entrance, an emphasis, an exit). (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>Easing.</b> <code>steps(n)</code> is in the syntax and is to be built in tweenstack. (<code>smoothstep</code> is now among the easings: <a href="animators.html#easing">Animators: easing</a>.) (<a href="animators.html#open">Animators</a>)</li>
+        <li><b><code>hold</code> after the end:</b> the syntax allows "nothing"; the package always leaves the end value. (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>Names and handles:</b> an animator named with <code>let</code>, or its handle kept in a field. (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>A seventh kind, <code>trail</code>,</b> for Ariadne's thread, stateful like a chase. (<a href="animators.html#open">Animators</a>)</li>
+        <li><b>Behaviors as animators.</b> Minds, the gait and the face rig fit "one motion per value" only if a driven body's actions, pose and face count as values; what happens to a replaced driver's state. (<a href="animators.html#open">Animators</a>, <a href="behaviors.html#open">Package behaviors</a>)</li>
+        <li><b>A library's events.</b> A library's contract must list the events it raises (footsteps). (<a href="behaviors.html#open">Package behaviors</a>, <a href="sounds.html#open">Sounds</a>)</li>
+        <li><b>An unknown name.</b> What a browser does with a vocabulary name, or a library's kind name (patrol, graze), it does not know; the minimum browser level answers it for the core vocabulary only. (<a href="behaviors.html#open">Package behaviors</a>, <a href="packages.html#open">Packages</a>)</li>
+        <li><b>Agreement between products.</b> The walkable map's agent and the body's capsule must agree; nothing says they are the same fact. (<a href="behaviors.html#open">Package behaviors</a>)</li>
+        <li><b>Locomotion and gravity as choices.</b> The capsule, gravity and step height are built in; a world with no ground, or gravity per surface, must name its locomotion and each body's down. (<a href="behaviors.html#open">Package behaviors</a>, <a href="physics.html#open">Physics</a>)</li>
+        <li><b>A shared flock</b> needs exact stepping on every machine or the birds sent; where a value lives does not say what it costs per kind of behavior. (<a href="behaviors.html#open">Package behaviors</a>)</li>
+        <li><b>State stepped each tick:</b> answered (working hypothesis, 20 Oct) by <code>stepAnimator</code>, an animator the world writes as a step function (<a href="animators.html#your-own">Animators: your own</a>); bending the birds' wings to their beat joins posing a body from code (<a href="behaviors.html#open">Package behaviors</a>).</li>
+        <li><b>Who declares actions:</b> the world, with the browser choosing an input; the world with a suggested input; or a fixed vocabulary worlds only adopt; and an action a browser has no input for. (<a href="visitors.html#open">Visitors</a>)</li>
+        <li><b>One key for two actions</b> whose availability never overlaps (sit and stand). (<a href="visitors.html#open">Visitors</a>)</li>
+        <li><b>How far a world may narrow targeting.</b> (<a href="visitors.html#open">Visitors</a>)</li>
+        <li><b>Multiplayer configuration and world-defined input</b> (group size, raids, key and gesture mappings): deferred. (<a href="visitors.html#open">Visitors</a>, <a href="distribution.html#open">Distribution</a>, <a href="outside.html#open">Outside the content</a>)</li>
+        <li><b>The bodies a world supports</b>: by skeleton, by package, by sizes; what "fits" means for a body that is not a person. (<a href="avatars.html#open">Avatars</a>)</li>
+        <li><b>What content may read of a visitor's avatar.</b> The looking-glass copies the opener's person into a puppet; under the avatars page the world is given that description only to present. (<a href="avatars.html#open">Avatars</a>, <a href="ex-looking-glass.html">The looking-glass</a>)</li>
+        <li><b>A person's policy against a world's statement</b>: how they meet before entry, and what the browser shows when they conflict. (<a href="avatars.html#open">Avatars</a>)</li>
+        <li><b>Gear granted to carry</b>: how a world marks a gift as the visitor's to keep, and where a kept gift lives once the visitor has left. (<a href="avatars.html#open">Avatars</a>, <a href="outside.html#open">Outside the content</a>)</li>
+      </ul>
+
+      <h3 id="part3-engines">What the engines take</h3>
+      <ul>
+        <li><b>A form for what a part is:</b> vocabulary functions naming the part (<code>body(self, ...)</code>, <code>seat(frame, ...)</code>), or declarations inside the part's braces, as a zone now is (<code>zone name: shape</code>). (<a href="physics.html#open">Physics</a>)</li>
+        <li><b>Solid or not by default,</b> and whether content names its solid at all. (<a href="physics.html#open">Physics</a>)</li>
+        <li><b>Two zones on one part:</b> answered: a part holds several zones, each with its own name, written <code>zone name: shape</code> (<a href="events.html#zones">Events: zones</a>)</li>
+        <li><b>"At rest":</b> the engine's notion or the world's. Answered: both, the engine's as <code>cameToRest</code>, the world's written from <code>p.speed</code> and <code>p.spin</code> (<a href="physics.html#acting-on-physics">Physics: bowling on the lawn</a>).</li>
+        <li><b>Determinism:</b> predicted props need the same physics bit for bit on every machine. (<a href="physics.html#open">Physics</a>)</li>
+        <li><b>A portal as one thing:</b> a pane and a gate that must agree, written as two; one way stated or by absence. Portals answer this (<a href="portals.html">Portals</a>). (<a href="physics.html#open">Physics</a>, <a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>Zones with settings</b>: sheltered, underwater (swimming), a sound zone, read by every engine. (<a href="events.html#open">Events</a>)</li>
+        <li><b>Seat rules:</b> reach, reservation, a bench for two. (<a href="physics.html#open">Physics</a>)</li>
+        <li><b>A part's kind changed by state:</b> mirror to window as a field of one type or a change of type. (<a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>A turned or scaled window.</b> How the picture through a portal that turns or scales is drawn. (<a href="cameras.html#open">Cameras</a>)</li>
+        <li><b>Waking by eye:</b> whether a portal's window or a far-seeing stone counts as an eye that wakes the region it shows. (<a href="cameras.html#open">Cameras</a>, <a href="worlds.html#waking">Worlds</a>)</li>
+        <li><b>Cameras a world controls,</b> and how they meet possession. (<a href="cameras.html#open">Cameras</a>)</li>
+      </ul>
+
+      <h2 id="part4">Part 4. The browser and the network</h2>
+      <ul>
+        <li><b>Versions with extensions.</b> Extensions join at browser releases, or a world names an extension and its minimum version. (<a href="packages.html#open">Packages</a>)</li>
+        <li><b>Extensions' permissions:</b> which may be declared, who approves them, and what a world using a revoked extension shows. (<a href="packages.html#open">Packages</a>)</li>
+        <li><b>Where rules run:</b> server, client, or the same rule on both, the server deciding and the client predicting; separate sections of a world, or each rule labeled. (<a href="distribution.html#open">Distribution</a>)</li>
+        <li><b>Where a person's avatar description is kept,</b> and who may fetch it. (<a href="outside.html#open">Outside the content</a>)</li>
+      </ul>
+
+      <h2 id="examples">Found by the worked examples</h2>
+      <p>Writing the examples whole, in the reference pages' spellings, found these; each example's last section has the detail, and where a reference page now carries the question, its Open questions section is linked first.</p>
+      <ul>
+        <li><b>An enum case used as a number</b> in a generated name (<code>lantern[2 * p + side]</code>). (<a href="values.html#open">Values</a>, <a href="ex-lantern.html">The lanterns</a>)</li>
+        <li><b>Inline enums</b> against declared enums. Answered: enums are declared (<code>enum sexKind { male, female }</code>), as in Cone (<a href="intro.html#minimal-first">Introduction: minimal forms first</a>). (<a href="values.html#open">Values</a>, <a href="ex-person.html">A villager</a>)</li>
+        <li><b><code>each</code> as a layout function and as a statement.</b> Answered: the function is <code>map(list, x =&gt; element)</code>, and <code>each</code> is only the loop (<a href="layouts.html">Layouts</a>). (<a href="control-flow.html#open">Control flow</a>, <a href="layouts.html#open">Layouts</a>, <a href="ex-boss.html">A boss and its army</a>)</li>
+        <li><b>Deep relative names.</b> A bare name is found in the current named thing and outward (<a href="parts.html#lookup">Parts</a>), never below it, so a grandchild (<code>envelope.basket.cap</code>) must be written in full; whether short names for nested parts (a guard under its plinth) are wanted. (<a href="parts.html#open">Parts</a>, <a href="ex-balloon.html">The balloon</a>, <a href="ex-riddle.html">The riddle</a>)</li>
+        <li><b>A turn and a scale in a frame</b> are the part options <code>rotation:</code> and <code>scale:</code> (<a href="parts.html#part-options">Parts: part options</a>); whether a scale may differ by axis, and whether a turn may be a facing. (<a href="frames.html#open">Frames</a>, <a href="ex-balloon.html">The balloon</a>)</li>
+        <li><b>The ride and <code>riding</code></b> as two sources of truth. (<a href="ex-balloon.html">The balloon</a>)</li>
+        <li><b>The walking, jumping, landing and ragdoll numbers</b> are the engine's; whether a world may change them. (<a href="physics.html#open">Physics</a>)</li>
+        <li><b>Which body a visitor arrives in:</b> answered (working hypothesis, 20 Oct): the world's avatar, with the person's profile (dimensions, look, key mapping) applied within the world's ranges; bringing one's own avatar is a later option a world may grant. (<a href="avatars.html#presentation">Avatars</a>)</li>
+        <li><b>A model as a parameter's type</b> (<code>fn honest(g: guard)</code>). (<a href="ex-riddle.html">The riddle</a>)</li>
+        <li><b>What every speaker must have:</b> a world rule over all speech reads fields (title, voice, height) no contract guarantees. (<a href="visitors.html#open">Visitors</a>, <a href="ex-riddle.html">The riddle</a>)</li>
+        <li><b>Joining text in a value.</b> Whether <code>&lt;-</code> may join text inside a value expression (a layout's words) as well as into a mutable local. (<a href="ex-riddle.html">The riddle</a>)</li>
+        <li><b>Option handles:</b> <code>ended</code> on an optional handle has no spelling. (<a href="ex-riddle.html">The riddle</a>, <a href="ex-looking-glass.html">The looking-glass</a>)</li>
+        <li><b>Negating a field:</b> whether a prefix minus binds looser than the dot, so that <code>-cottage.link</code> means <code>-(cottage.link)</code>. (<a href="ex-looking-glass.html">The looking-glass</a>)</li>
+        <li><b>A part's look against its material</b> (<code>pane.look</code> derived, no <code>material:</code>). (<a href="ex-looking-glass.html">The looking-glass</a>)</li>
+        <li><b>Behaviors that drive a body</b> beyond <code>npcbehave.arrive(..., delay:, turnRate:)</code> have no reference page; the looking-glass's reflection is driven by <code>arrive</code>, and the behavior ends like an animator (<a href="behaviors.html">Behaviors</a>, <a href="ex-looking-glass.html">The looking-glass</a>)</li>
+        <li><b>Copying what the content does not own</b> (a visitor's person). (<a href="ex-looking-glass.html">The looking-glass</a>)</li>
+        <li><b>A look built from the land's methods</b> (a ground look from where you are is a design question); distances "up to" a reach. (<a href="ex-terrain.html">The island's land</a>)</li>
+        <li><b>What value a behavior writes:</b> the walk "writes the pose" and the pose is also derived; a behavior's contract should name the values it writes. (<a href="behaviors.html#open">Package behaviors</a>, <a href="ex-person.html">A villager</a>)</li>
+        <li><b>Rules on every body,</b> a visitor's included (the hail). (<a href="ex-person.html">A villager</a>)</li>
+        <li><b>A copy whose model is a field's value</b> (<code>part body: who</code>), and a behavior partly applied. (<a href="ex-person.html">A villager</a>)</li>
+        <li><b>Seeds from a loop index;</b> a trigger that fires once in a part's life; <code>you</code> outside a layout; where the visitor's composite is declared. (<a href="ex-boss.html">A boss and its army</a>)</li>
+        <li>Presenting a dialogue (<code>present(...)</code>), spreading a list into a list (now Cone's <code>List[T]() &lt;- a, each xs</code>), a dialogue's fields, a unit a world declares (<code>coins</code>). (<a href="text.html#open">Text</a>, <a href="ex-dialogue.html">A shopkeeper's dialogue</a>)</li>
+      </ul>
+
+      <p><a href="ex-dialogue.html">&larr; A shopkeeper's dialogue</a> | <a href="index.html">Contents</a></p>
+    </div>
+  </body>
+</html>

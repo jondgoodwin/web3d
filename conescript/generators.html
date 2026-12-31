@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Generators and Scattering - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Generators and Scattering</div>
+    </div>
+    <div class="text">
+      <p>A <b>generator</b> makes many parts from rules and a seed instead of one line per part: twelve lanterns along a walkway, ninety trees in a forest, three hundred ferns round them, a meadow of grass that is never held as parts at all. This page covers the three kinds (a counted loop, an ordered scatter of rules, and a package that places a population from a parameter record), the seeds and random streams they draw from, and what the parts they make are called. Runtime copies (<code>spawn</code>) are the same mechanism at a different moment and are covered on <a href="models.html">Models, copies and spawning</a>; here they appear only where they meet generation.</p>
+
+      <h2 id="three-kinds-of-generator">Three kinds of generator</h2>
+      <table>
+        <tr><th>Kind</th><th>What the world writes</th><th>Example</th></tr>
+        <tr><td><b>A counted loop</b></td><td>an <code>each</code> over a range or a fixed list, placing a copy of a model at each turn</td><td>the twelve path lanterns; the ten bowling pins in a rack of four rows</td></tr>
+        <tr><td><b>An ordered scatter</b></td><td>a list of rules taken in turn, each trying candidate spots, keeping some, and keeping clear of what earlier rules placed</td><td>the vegetation round the cottage: maples, conifers, rocks, hostas, flowers, ferns, edging stones, the brook's stones, groves</td></tr>
+        <tr><td><b>A parameter record</b></td><td>one call to a package naming kinds and the maps they read; the package places</td><td>the groundcover's twelve kinds of grass, flowers, moss and litter, placed every frame on the graphics card</td></tr>
+      </table>
+      <p>These are three levels of one idea: open logic (the loop and the scatter as written above), rules as data a package runs (the groundcover), and in between, rule records a package could run for the scatter too.</p>
+
+      <h2 id="counted-loop">A counted loop</h2>
+      <p>The simplest generator is an <code>each</code> in a part's declarations. Each turn declares a copy of a model, with its own number, place and differences. The loop is bounded: its count is written in it or its list is fixed in the content. A part's body may hold <code>part</code> declarations inside the braces of an <code>each</code> or an <code>if</code>, beside Cone statements such as <code>let</code> (<a href="blocks.html#parts-in-blocks">Blocks: parts inside each and if</a>).</p>
+<pre>
+part island {
+  each pair in 0 ..&lt; 6 {
+    each (k, side) in [(0, -1), (1, 1)] {                // left, then right
+      let way  = land.walkway;
+      let spot = way.spotAt(way.fromEnd(1.8 m + pair * 2.8 m), across: side * 1.5 m);
+      part lantern[2 * pair + k]: pathLantern, at: spot;          // a point on the ground
+    }
+  }
+}
+</pre>
+      <p>Twelve lanterns in six pairs, the first pair 1.8 m back from the walkway's end at the porch steps, the next every 2.8 m, each 1.5 m to its side of the center line, standing on the land. <code>spotAt</code> and <code>fromEnd</code> are questions the walkway answers, as any spine does (<a href="sculpt.html#what-a-spine-answers">Sculpting: what a spine answers</a>); the walkway is laid on the ground, so its spot is a point on the ground and the lantern stands there. A part declared in a loop is one of a numbered family: <code>lantern[...]</code> numbers each copy from the loop's values, the family is read as <code>lantern</code> and one of them as <code>lantern[12]</code>.</p>
+      <p>A loop's copies need a parent. Here it is the island; it could be a group part of the generator's own (<code>part pathLanterns</code>), so that hiding the group hides all twelve. Which is a content choice.</p>
+<pre>
+folder bowlingPins {                                         // a folder, no place: the pins' places are the world's
+  each k in 0 ..&lt; 10 {
+    part pin[k]: ninepin,
+      at: pinSpot(k),
+      scale: 0.6;         // the rack's k-th spot, on the ground
+  }
+}
+</pre>
+      <p><code>pinSpot(k)</code>, a function of the holder's, walks from the apex along the lane by the pin's row and across it by its place in the row, 0.72 m each, and stands the point on the land (<a href="physics.html#acting-on-physics">Physics: bowling on the lawn</a>). Each pin's spot is also its home, where a reset brings it back after physics has moved it (<a href="frames.html#home">Frames: a part's home</a>).</p>
+
+      <h2 id="ordered-scatter">An ordered scatter</h2>
+      <p>Every tree, rock, hosta, fern and flower round the cottage comes from one seed and a list of rules taken in order. Each later rule keeps clear of what earlier ones placed; how thick the forest grows is read from the land; the rules draw random numbers in turn from one stream. The scatter is the first place in a world where steps depend on each other's results, so it cannot be written as independent loops.</p>
+<pre>
+part island.vegetation {                                   // a generated population
+  let layout: List[placed] = scatter(over: land, keepClearOf: brookDiscs, rules: [
+      anchors, forest, rocks, hostas, flowers, ferns, edging, brookStones, ringExtras, groves]);
+  let brookDiscs =discsAlongSpine(land.brook, every: 3 m,      // 145 discs, two radii
+      radius: fn(along: meters) meters { if land.brook.indexAt(along) >= 18 { 3.2 m } else { 2.6 m } });
+  let main  =randomStream(seed: 20260520, salt: 1);      // drawn in turn by eight rules
+  let grove =randomStream(seed: 20260520, salt: 7);      // the groves' own
+  let forest = rule(draws: main,
+      candidates: jitteredGrid(cell: 6 m, x: -230 m ..&lt; 210 m, z: 300 m ..&lt; 520 m),
+      keep: land.height(here) > 2.6 m &amp;&amp; dressed(here) &amp;&amp; land.slope(here) &lt; 0.42
+            &amp;&amp; land.pathDistance(here) > 4.5 m &amp;&amp; land.pathDistance(here) &lt; 70 m
+            &amp;&amp; forestDensity(here) > 0.18,
+      order: land.pathDistance(here) + uniform(0 m, 10 m), // nearest the walkway first, roughly
+      spacing: 7 m + 6 m * (1 - forestDensity(here)),
+      test: spacing / 2, room: spacing / 2 - 0.4 m,
+      place: if uniform(0, 1) &lt; 0.66 { conifer(variant: below(6), size: 0.75 + 0.55 * uniform(0, 1)) }
+             else { forestMaple(variant: below(3), size: 0.8 + 0.5 * uniform(0, 1)) },
+      atMost: 90);
+  let ferns = rule(draws: main,
+      candidates: ringsAround(trees(placedEarlier), count: 3 ..= 4, distance: 1.4 m ..= 4.8 m),
+      keep: land.height(here) > 2.6 m &amp;&amp; dressed(here) &amp;&amp; land.pathDistance(here) > 1.4 m
+            &amp;&amp; land.slope(here) &lt; 0.45,
+      test: 0.5 m, room: 0.75 m, cottageMargin: 0.2 m, capGroup: ferns, atMost: 220);
+  ...
+}
+</pre>
+      <p>The names <code>scatter</code>, <code>rule</code> and <code>randomStream</code> are illustrations of a plain function and its named options; there is no scatter package. <code>jitteredGrid</code>, <code>ringsAround</code>, <code>discsAlongSpine</code>, <code>uniform</code> and <code>below</code> are defined below. A <code>let</code> that holds a rule or a stream is a fixed named value: nothing changes it while the world runs. <code>turn:</code> is left out of the places above, so each tree takes the default, a turn drawn uniformly over a whole turn.</p>
+      <p><b>The land's questions the rules ask</b> are methods of the land (<a href="terrain.html#features-the-terrain-owns">Terrain</a>): <code>land.pathDistance(here)</code> and <code>land.brookDistance(here)</code>, <code>forestDensity(here)</code> and <code>groveDensity(here)</code> (each a fraction), and <code>dressed(here)</code>, true inside the dressed area. On the island <code>pathDistance</code> is kept only to 16 m, so the forest's test below 70 m (and the rocks' below 60 m) is always true there; the rule is written as the author meant it, and a land that answered farther would make it bite.</p>
+
+      <h3 id="parts-of-a-rule">The parts of a rule</h3>
+      <dl>
+        <dt>candidates</dt><dd>where the rule may try, a list of spots made by one of the candidate makers below, or a list written out (next entry but one).</dd>
+        <dt>keep</dt><dd>which tries survive: a condition over the land, the walkway, the brook and density fields, asked at each spot. It may draw from the stream: <code>keep: uniform(0, 1) &lt; 0.06 + 2.2 * (land.slope(here) - 0.1)</code> is how the island's rocks favor steep ground.</dd>
+        <dt>order</dt><dd>in what order the kept tries are placed. Because two trees may want the same room, the order decides which wins, so it is part of the meaning.</dd>
+        <dt>spacing, test, room</dt><dd>a circle that must be clear for a thing to go in (the test), and the smaller circle it then claims for later rules to keep out of (the room). Both may be expressions of a field, so thickness follows where the author painted it. <code>test: none</code> skips the test altogether (the island's foundation hostas and flower beds, which stand where the author wrote them).</dd>
+        <dt>size</dt><dd>a size drawn <i>before</i> the test is made once, and the test, the room and the place may all read it: <code>size: 0.5 + 1.6 * uniform(0, 1) * uniform(0, 1), test: 0.5 * size, room: 0.55 * size</code>. A rule that sets no size before the test draws it in <code>place</code>.</dd>
+        <dt>place</dt><dd>what goes there: <code>kind(variant:, turn:, size:, sink:, height:)</code>. <code>kind</code> is the model placed. <code>variant:</code> is any expression that gives a variant number (<code>below(6)</code>, <code>k % 2 * 3</code>, a species plus an age). <code>turn:</code> is an angle, uniformly drawn over a full turn when left out. <code>size:</code> is the scale. <code>sink:</code> is how far it is pressed into the ground, as a share of its size (rocks 0.2, edging stones 0.025). <code>height:</code> is where its foot stands, the land's height there when left out; a stone in the brook gives the water's.</dd>
+        <dt>atMost</dt><dd>a cap on how many this rule places. A cap shared by several rules is <code>capGroup: name</code>: every rule naming the group counts the things of the group, wherever placed, and stops when the count reaches its own <code>atMost</code>. The group is named once, <code>capGroup(ferns, atMost: 220)</code>, and a rule that may go beyond it says so (the brook's ferns, <code>capGroup: ferns, atMost: 290</code>).</dd>
+        <dt>blocks</dt><dd><code>blocks: false</code> on a rule: what it places keeps clear of the things already placed, but later rules ignore it. The island's edging stones are so: they keep clear of the others, and the others stand over them.</dd>
+        <dt>cottageMargin</dt><dd>the room a rule keeps from the cottage's footprint; see "What a scatter means". The default is the cottage's own <code>clearance</code>.</dd>
+        <dt>draws</dt><dd>which random stream the rule takes its numbers from, or none.</dd>
+      </dl>
+
+      <h3 id="candidate-makers">Candidate makers</h3>
+      <p>Each is a plain function that returns a list of spots; all draw from the rule's stream, in the order the table gives, before any test is made.</p>
+      <table>
+        <tr><th>Call</th><th>The spots</th></tr>
+        <tr><td><code>jitteredGrid(cell: meters, x: range, z: range)</code></td><td>one spot in each square of the grid: the square's corner moved by a draw of <code>cell</code> in <code>x</code>, then in <code>z</code>. The squares are taken a row of <code>x</code> at a time, from the smallest <code>z</code>, and every square draws, whether or not its spot is kept</td></tr>
+        <tr><td><code>ringsAround(things, count: range, distance: range)</code></td><td>for each of the things, <code>count</code> spots (a draw), each at a drawn angle and a drawn distance from it. They are single random spots in a ring, not a ring of spots. A rule that has reached its cap draws nothing for the next thing. The things are those placed when the call began; spots made now are not rings' centers</td></tr>
+        <tr><td><code>randomPointsIn(outline, tries: count)</code></td><td>up to <code>tries</code> spots, each a draw in <code>x</code> then in <code>z</code> inside the outline's box, taken one at a time until the rule's cap is reached or the tries are spent (the island's rocks: 400 tries about where you land, 3000 over the forest)</td></tr>
+        <tr><td><code>spotsAlongSpine(spine, step:, sides:, across:)</code></td><td>spots at distances along the spine, each <code>step</code> after the last (a fixed length, or an expression that draws: <code>0.7 m + 0.4 m * uniform(0, 1)</code>), standing <code>across</code> from the spine on the side the rule says: <code>bothSides</code> (one on each side at every step), <code>alternatingSides</code> (the side changes at every step) or <code>randomSide</code> (a draw at every step). The island's edging stones, the path rocks, path hostas, flowers and lane ferns are made so</td></tr>
+        <tr><td><code>discsAlongSpine(spine, every: meters, radius: meters or fn(along))</code></td><td>not spots but fixed discs, one every <code>every</code> meters along the spine, each of the radius (or of the radius the function answers for its distance): what a scatter keeps clear of. The brook's: every 3 m, 2.6 m wide, 3.2 m in the dingle</td></tr>
+      </table>
+      <p>A spine answers <code>headingAt(along)</code>, the direction it runs at that distance, so a rule can read how sharply the path bends. It accepts distances below 0 and past its end: it extends its two ends straight (<a href="shape-tools.html#what-a-spine-answers">Shape tools: what a spine answers</a>).</p>
+      <p><b>A rule over a written list</b> takes a list of spots as its candidates. The rule's function gets the number of the spot, <code>k</code>, and may move each spot by a draw: <code>candidates: foundationSpots.map(fn(k, p) { p + (0.3 m * uniform(-1, 1), 0 m, 0.3 m * uniform(-1, 1)) })</code>, a jitter of 0.3 m either way. The ring extras, the specimens and the foundation hostas are so.</p>
+
+      <h3 id="what-a-scatter-means">What a scatter means</h3>
+      <ul>
+        <li><b>Rules run in order, each clear of the earlier.</b> A thing placed by a later rule may not overlap anything placed by an earlier one (unless that rule has <code>blocks: false</code>), nor the room any part states it needs. Putting hand-placed anchors first is how an author says "these matter most". The groundcover package has the same relation between its own kinds (<code>givesWayTo</code>), which suggests it belongs in the language.</li>
+        <li><b>A part states the room it needs: the part option <code>clearance:</code></b> (<a href="parts.html#part-options">Parts: options</a>). A scatter keeps clear of the clearance of every part, so the author states it once, on the part, and not in every rule. The island's: the amphora 1.2 m, the horn-flower 1.6 m, the ball 1 m, the launch spot 1.5 m, the balloon 12 m, each lantern 0.7 m, each end of the bridge 2.2 m, each of the six points of the lawn route 1.5 m. A part with a place is kept clear of by a disc of that radius round it.</li>
+        <li><b>The cottage's footprint is its outlines grown by its <code>clearance:</code>.</b> The cottage names the outlines it stands on, on the plan (<code>footprint</code>, a list of rectangles: the main block with the chimney, the wing, the porch deck and the steps), and states <code>clearance: 1.2 m</code>. A thing of radius <code>r</code> is clear of it when it lies outside every rectangle grown by <code>r</code> plus the margin on all four sides (a square grow, not a round one). A rule may pass its own margin in place of the part's: <code>cottageMargin: 0.2 m</code>. The island's rules use 0.15 m (the foundation hostas), 0.2 m (the path hostas, the ferns), 0.1 m (the flowers) and 0.6 m (the brook's lip stones); the rest take 1.2 m. The edging stones also ask for 0.6 m but keep clear of the default as well, so their margin is in effect 1.2 m.</li>
+        <li><b>The product is a list.</b> <code>layout</code> is a <code>List[placed]</code>, each entry holding its kind, variant, place, turn, size and the room it claims. Parts are made from it with <code>each (i, thing) in layout { part tree[i]: thing.kind, ... }</code>, numbered in the list's order. The numbers are stable only while the rules and the seed are: one more rock tried changes every number after it, and so which tree is <code>tree[40]</code>. Nothing should keep a number across an edit of the rules.</li>
+        <li><b>Candidates may be the results of earlier rules.</b> "Ferns under the trees" is a relation between two kinds in the population, not to anything fixed.</li>
+        <li><b>Density is read from a field.</b> The author paints where the forest is thick once (<a href="terrain.html">Terrain</a>), and the rule turns it into trees.</li>
+        <li><b>The scatter is derivation.</b> It reads the walkway, the cottage, the lanterns and the brook; if any moves, the scatter runs again. Everything that needs the vegetation (drawing, collision solids, the groundcover's shade, the navigation mesh, the minimap, the brook's sound) reads the one list.</li>
+        <li><b>It runs at build,</b> once, after the land, on the server and in every browser alike; the list is never sent, only the seed.</li>
+        <li><b>A cap is a requirement, not a resource limit.</b> "A forest of about ninety trees" is the author's; "no more than ninety because of a slow graphics chip" is the engine's. Content should be able to state the first without the second.</li>
+      </ul>
+
+      <h2 id="seeds-and-random-streams">Seeds and random streams</h2>
+      <p>Randomness in construction comes only from seeds, so every machine makes the same world from the same description. Two kinds of randomness are in use, and they behave differently under editing:</p>
+      <table>
+        <tr><th></th><th>A sequential stream</th><th>A hash per place</th></tr>
+        <tr><td>How</td><td>a state advanced by a fixed step and hashed, started from the seed mixed with a salt; each <code>uniform(...)</code> takes the next number</td><td>the number for a spot is a hash of the spot's cell and the kind's seed</td></tr>
+        <tr><td>Example</td><td>the scatter (salt 1 for eight rules, salt 7 for the groves)</td><td>the groundcover; noise with a seed in open functions</td></tr>
+        <tr><td>One more rock tried</td><td>moves every number every later rule draws, and so the whole layout after it</td><td>moves nothing else</td></tr>
+        <tr><td>Order of asking</td><td>matters</td><td>does not: points may be asked in any order, on any core</td></tr>
+      </table>
+      <p>Stable editing is a requirement: an author changing the rocks should not find the ferns rearranged. A stream per rule, seeded by the world's seed and the rule's name, meets it; one stream shared by eight rules, as in the example above, does not.</p>
+      <h3 id="the-stream-exactly">The stream, exactly</h3>
+      <p>A <code>randomStream(seed:, salt:)</code> is defined to the bit, so every machine and every version draws the same numbers. All arithmetic is on 32-bit whole numbers that wrap round (a result past 4 294 967 295 starts again from 0).</p>
+<pre>
+pcg(v)  = { let s = v * 747796405 + 2891336453;
+            let w = ((s >> ((s >> 28) + 4)) ^ s) * 277803737;
+            (w >> 22) ^ w }
+start   = pcg(seed ^ (salt * 0x85ebca6b))        // the stream's state
+next()  : state = state + 0x9E3779B9; pcg(state)  // the whole number drawn
+uniform(0, 1)   = (next() >> 8) * 2^-24           // from 0 up to, not including, 1; the top 24 bits
+uniform(a, b)   = a + (b - a) * uniform(0, 1)
+below(n)        = next() % n                      // a whole number from 0 up to n - 1
+</pre>
+      <p>The island's seed is 20260520. A call to <code>uniform</code> or <code>below</code> in the rule's expressions takes the next number from the rule's stream (<code>draws:</code>), reading arguments left to right. The <b>order of draws within a rule</b> is part of the layout, and is this:</p>
+      <ol>
+        <li>the candidates, all of them, cell by cell, before any is tested;</li>
+        <li>for each candidate in turn, the draws in <code>keep</code> and in <code>order</code>, only when the tests before them in the expression pass (an expression stops at its first false test);</li>
+        <li>a size drawn before the test, when the rule has one;</li>
+        <li>then, for each candidate in the placing order that passes its test: the kind (when the rule picks one by a draw), the variant, the turn, the size. A candidate that fails the test draws nothing here, so a later candidate's numbers shift when an earlier one fails.</li>
+      </ol>
+      <p>The same layout then comes from the same seed on every machine. A rule with <code>draws</code> left out takes no numbers, so nothing else moves when it changes (the ring extras).</p>
+      <p>A part placed by hand may carry a seed of its own: <code>rocks(seed: 12, width: 1.4)</code> (illustration). A loop's copies take one from the loop (<code>random(seed, i)</code>). The packages' generators each take a seed in their parameter record: <code>noiserock</code>'s <code>RockParams.seed</code> (a rock is a pure function of its params and seed, so one <code>RockParams</code> and a few seeds make a family), <code>leafrosette</code>'s hosta, fern and flower records, and <code>weberpenn</code>'s species presets, which take a seed and a height.</p>
+
+      <h2 id="variants-a-few-grown-many-placed">The variants: a few grown, many placed</h2>
+      <p>A scatter does not grow each tree it places. Each kind is grown into a few variants at build, and every placed item is a copy of one: specimen maples two, forest maples three, conifers six, rocks six, edging stones four, hostas and ferns two each, flowers six. The growing is the packages' (<code>weberpenn</code>, <code>noiserock</code>, <code>leafrosette</code>); the placing is the scatter's. A copy differs from its variant only by its frame (a turn and a size), so it shares the variant's mesh: sharing nobody can see, which is the browser's resource choice, not meaning (<a href="materials.html">Materials</a>).</p>
+<pre>
+model islandSpruce {
+  let height: meters, within: 5 ..= 15;
+  let seed: seed;
+  let age: fraction;
+  part tree: weberpenn.spruceTree(seed, height, bare: 0.04),
+    bark: (maxLevel: 1, subdivide: 1, fatSides: 7, midSides: 4),
+    tint: weberpenn.ageTint(age, vary: 1, seed: seed)
+  {
+    foliage(self, weberpenn.spruceFoliage(seed, cardScale: cardSize(height)), material: materials.needles);
+  }
+}
+
+model forestMaple {                                       // illustration: a maple without third-level limbs
+  let seed: seed;
+  let params =override(weberpenn.redMaple(seed, height: 8.6 m), path: levelParams[2].branches, value: 0);
+  part tree: params, bark: (maxLevel: 2, subdivide: 1, fatSides: 7, midSides: 4) {
+    foliage(self, weberpenn.mapleFoliage(seed, leafSize: 0.34, detail: 5, sway: true), material: materials.mapleLeaf);
+  }
+}
+</pre>
+      <p>The tree package (<code>weberpenn</code>) grows a skeleton of stems and makes the bark and the foliage as two meshes. Its calls, as it names them:</p>
+      <table>
+        <tr><th>Call</th><th>What it makes</th></tr>
+        <tr><td><code>redMaple(seed, height)</code></td><td>a four-level maple of the given height</td></tr>
+        <tr><td><code>mapleFoliage(seed, leafSize:, detail:, sway:)</code></td><td>maple leaves as cards; <code>leafSize</code> in meters (0.2 on the specimens, 0.34 on the forest maples); <code>detail</code> the points round a leaf's outline (7 and 5); <code>sway: true</code> makes each leaf carry the pivot its material's <code>fluttering</code> turns it about</td></tr>
+        <tr><td><code>spruceTree(seed, height, bare)</code>, <code>firTree(seed, height, bare)</code></td><td>conifers; <code>bare</code> is the fraction of the trunk bare of limbs (0.04 to 0.3)</td></tr>
+        <tr><td><code>spruceFoliage(seed, cardScale)</code>, <code>firFoliage(seed, cardScale)</code></td><td>needle branchlets as cards; the island uses <code>cardScale</code> = (height / 20 m) to the 0.45, between 0.35 and 1</td></tr>
+        <tr><td><code>ageTint(age, vary, seed)</code></td><td>a color factor for needles: from about (2.7, 3.0, 1.0) at age 0 to (0.78, 0.86, 0.92) at age 1, each channel moved by up to 18% of <code>vary</code> by the tree's seed. Its components pass 1 (<a href="values.html#colors">Values: colors</a>)</td></tr>
+      </table>
+      <p><b>A nested override</b> changes one field deep in a record without writing the rest: <code>override(params, path: levelParams[2].branches, value: 9)</code> is <code>params</code> with the branch count of its third level of limbs set to 9. The path names the fields down to the one changed. <code>bark:</code> is an option of a tree part: the tube settings for the bark, <code>maxLevel</code> (how many levels of limbs are drawn as tubes), <code>subdivide</code>, <code>fatSides</code> and <code>midSides</code> (the sides of the thick and the middle limbs; the thin have 3), with <code>tileMeters</code>, <code>subRadius</code>, <code>fatRadius</code>, <code>midRadius</code> and <code>sink</code> beside them. <code>foliage(self, foliageRecord, material: m)</code> names the material the leaves are drawn in; two trees that name the same material share it. <code>tint:</code> on the tree is the part's tint (<a href="materials.html#one-part-different-the-tint">Materials: tint</a>). <code>cardSize</code> is a world's own function (<a href="open-functions.html">Open functions</a>).</p>
+
+      <h2 id="two-ways-to-make-many-things">Two ways to make many things</h2>
+      <p>The designer chooses, per population:</p>
+      <ul>
+        <li><b>Named parts from a loop.</b> A loop that writes <code>part</code> lines makes real parts, each named from the loop's values (<code>lantern[2 * pair + side]</code>, or a tree named by the cell it stands in). Each can carry its own <code>var</code>s, so a felled tree stays felled; regions keep a large population cheap, waking the detail only near the visitor (<a href="worlds.html">Worlds, scenes and regions</a>). The names are the designer's, so they stay as stable as the designer makes them.</li>
+        <li><b>A tool's bulk product.</b> A tool such as the groundcover below, or an effect's sparks, makes things with no identity at all: they are drawn, not named, and cannot be singled out.</li>
+        <li><b>Ownership follows the path</b> either way. Removing or hiding the generator's part removes or hides the whole population, as for any part.</li>
+        <li><b>Parts made while the world runs</b> fold into the same rule: the set of a part's children may change, and that set is state of the parent, declared like any other; a splat on a wall is <code>westWall.splat[17]</code>, its frame and ownership the parent's, its lifetime a handler or a duration in a named clock.</li>
+      </ul>
+<pre>
+part boss {                                                  // illustration
+  part army;                                                // empty at load; filled at run time
+  on(became(health &lt; 0.5), {
+    each i in 0 ..&lt; 20 {
+      spawn(troll(stance: oneOf([guard, charge, flank], seed: i)),
+            under: army, at: ring(self, 6 m, i / 20));     // army.troll[0] ... troll[19]
+    }
+  });
+}
+</pre>
+      <p>A load-time loop and a runtime spawn differ only in when they run; the spawn is an act and lives in an <code>on(...)</code>, the loop is a declaration and is build (<a href="loading.html">Loading</a>).</p>
+
+      <h2 id="population-never-held-as-parts">A population never held as parts</h2>
+      <p>Beneath the scatter lies a second population that is never a list of parts: the groundcover's twelve kinds of grass, flowers, moss, needles, cones and twigs. The world states the kinds and the maps they read; the package works out every frame, on the graphics card, where each tuft stands near the camera, and draws it.</p>
+<pre>
+part island.groundcover: groundcover.cover(maps: ground, kinds: [ferns, cones, twigs,
+      lawn, meadow, tussock, marram, daisies, buttercups, vetch, moss, needles]) {
+  let ground =groundcover.maps(square: 1424 m, texel: 2 m,
+      height: land.height, slope: land.slope,
+      moisture: moistureMap, exposure: exposureMap,        // 0 dry to 1 wet; 0 shade to 1 sun (below)
+      path: p => land.pathDistance(p) - 0.9 m,             // from the walkway's edge, not its middle
+      water: p => min(shore(widthPerHeight: 11), land.brookDistance(p) - 1.2 m),
+      canopy: crowns(island.vegetation),                 // a disc of shade under each tree
+      object: discs(island.vegetation, cottage.footprint, bridge.ends),
+      farColor: farColorMap);                            // the ground's color seen from far (below)
+  let ferns = groundcover.meshKind(fern, seed: 41, perCluster: 3, range: 50 m, fadeStart: 36 m, maxInstances: 6000,
+      wind: 0.5, canopy: atLeast(0.3, soft: 0.3), moisture: atLeast(0.25, soft: 0.15),
+      slope: atMost(35 deg, soft: 10 deg), object: atLeast(0.6 m, soft: 0.4 m), ...);
+  let lawn =groundcover.grass(seed: 21, wind: 0.8, canopy: atMost(0.55, soft: 0.4),
+      path: rising(0 m, 0.7 m), ..., givesWayTo: near(ferns, within: 0.8 m, strength: 0.7));
+}
+</pre>
+      <ul>
+        <li><b>Rules are data, not code.</b> "Where it grows" is a set of windows on the maps, each with a soft edge; a kind's score at a spot is the product of its windows, so it fades in and out instead of stopping at a line; <code>givesWayTo</code> names a kind to avoid.</li>
+        <li><b>Derivation between populations.</b> The canopy map is painted from the trees the scatter placed; move a tree and the moss under it moves.</li>
+        <li><b>Per viewer, and cosmetic by nature.</b> No blade has an id, a path or state. Where a tuft stands is a hash of its cell and its kind's seed, the same whichever way the camera came; but the graphics card's arithmetic differs slightly from the main processor's, so two machines place a tuft a hair apart. No rule may depend on where a flower stands.</li>
+        <li><b>Content states the detail it needs, as requirements.</b> Each kind says how far it must be drawn (<code>range:</code>), where its last stretch thins out (<code>fadeStart:</code>), the outer radius of each ring of finer detail (<code>rings:</code> and <code>ringEnd:</code>) and the most instances it needs (<code>maxInstances:</code>). The engine may do better than this, never worse; what it does on a weak graphics chip (the island's reach cut to 0.62 and its densities to 0.4) is its own business.</li>
+      </ul>
+
+      <h3 id="the-ground-maps">The maps the cover reads</h3>
+      <p><code>groundcover.maps</code> takes a square of the land, a texel size (2 m), and one map for each signal below. Each is a number for every texel; the distances stop at 64 m.</p>
+      <table>
+        <tr><th>Map</th><th>Meaning, as the island works it out</th></tr>
+        <tr><td><code>height</code>, <code>slope</code></td><td>meters; degrees</td></tr>
+        <tr><td><code>moisture</code> (0 dry to 1 wet)</td><td>from the distance to water: <code>0.22 + 0.78 * exp(-water / 11 m)</code>, times <code>1 - 0.3 * clamp(slope / 45 deg, 0, 1)</code>; then a patchy noise of &plusmn;0.17 (<code>0.34 * (noise - 0.5)</code> with a feature size of 28 m), clamped to 0 to 1</td></tr>
+        <tr><td><code>exposure</code> (0 shade to 1 sun)</td><td>how squarely the ground faces the sun, <code>dot(normal, toSun) / toSun.y</code> with <code>toSun</code> = (-0.42, 0.76, 0.5), clamped to 0 to 1, then lessened by shade: times <code>1 - 0.6 * canopy</code></td></tr>
+        <tr><td><code>path</code>, <code>water</code>, <code>object</code></td><td>meters to the walkway's edge (its middle less 0.9 m); to the water (the sea by depth times 11, the brook's middle less 1.2 m); to the nearest thing that stands (a trunk's disc of 0.3 of its size, a rock's own radius, the cottage as discs of 1.2 m 1.6 m apart, the bridge ends as discs of 1.4 m)</td></tr>
+        <tr><td><code>canopy</code> (0 open to 1 shaded)</td><td>under each tree, <code>density * smoothstep(1 - distance / reach)</code>, the larger of overlapping crowns kept. A tree's <b>crown reach and density</b> are read from the tree: a conifer reaches (0.9 + 0.2 * its height) times its size, density 0.92; a forest maple 4.4 times its size, 0.7; a specimen maple 5.6 times its size, 0.75</td></tr>
+        <tr><td><code>farColor</code></td><td>the color the ground shows from far, a color for every texel: red <code>(0.10 + 0.40 * sand) * dim</code>, green <code>(0.21 + 0.19 * sand) * dim</code>, blue <code>(0.035 + 0.185 * sand) * dim</code> (linear numbers), where <code>sand</code> is 1 below 2.2 m and 0 above 3.0 m (a smooth fall between) and <code>dim</code> is <code>1 - 0.5 * canopy</code></td></tr>
+      </table>
+
+      <h3 id="the-cover-types">The cover types: options</h3>
+      <p>A kind is made by one of five constructors (<code>grass</code>, <code>flowerKind</code>, <code>patchKind</code>, <code>litterKind</code>, <code>meshKind</code>), each with its own defaults, and then named options. The package's option names are these, with the defaults of the plain constructors:</p>
+      <table>
+        <tr><th>Group</th><th>Options (default)</th></tr>
+        <tr><td>Counts</td><td><code>seed</code> (1), <code>density</code> (1 an m&sup2;), <code>perCluster</code> (1, at most 16), <code>clusterRadius</code> (0), <code>cellFactor</code> (0.5)</td></tr>
+        <tr><td>Windows (each open until set)</td><td><code>height</code>, <code>slope</code>, <code>moisture</code>, <code>exposure</code>, <code>path</code>, <code>water</code>, <code>canopy</code>, <code>object</code>: each is one of the window calls below</td></tr>
+        <tr><td>A patchy gate</td><td><code>patchScale</code> (0), <code>patchThreshold</code> (0.5), <code>patchSoftness</code> (0.15), <code>patchFloor</code> (0)</td></tr>
+        <tr><td>Giving way</td><td><code>givesWayTo</code>: a list of <code>near(kind, within: meters, strength: fraction)</code>; a kind may name only an earlier kind. The island's: the lawn 0.8 m at 0.7, the meadow 1.2 m at 0.8, the tussock 1.0 m at 0.8, all round the ferns</td></tr>
+        <tr><td>Size and shape</td><td><code>sizeMin</code> (0.3 m), <code>sizeMax</code> (0.5 m), <code>sizeNoise</code> (0.3), <code>widthMin</code> (0.012 m), <code>widthMax</code> (0.018 m), <code>lean</code> (0.3), <code>bend</code> (0.5), <code>bladesPerTuft</code> (12)</td></tr>
+        <tr><td>Color</td><td><code>baseColor</code> (0.08, 0.2, 0.03), <code>tipColor</code> (0.35, 0.5, 0.12), <code>altColor</code> (0.45, 0.4, 0.1), <code>variation</code> (0.35), <code>dryColor</code> (0.55, 0.5, 0.2), <code>dryAmount</code> (0.25), <code>translucency</code> (0.5), <code>flower</code> (1, 1, 1), <code>flowerCenter</code> (1, 0.8, 0.1), <code>petals</code> (5). The package spells these with an American <code>color</code>; they are linear numbers</td></tr></tr>
+        <tr><td>Wind</td><td><code>wind</code> (1): a multiplier on the gusts the weather gives (<a href="sky-and-weather.html#the-wind">Sky and weather</a>). The island's: lawn 0.8, meadow 1, marram 1.3, ferns 0.5, flowers 0.6, moss, needles, cones and twigs 0</td></tr>
+        <tr><td>Mesh kinds only</td><td><code>alignment</code> (0), <code>sink</code> (0), <code>meshes</code> (one registered shape for each ring), <code>albedoNoise</code> (0)</td></tr>
+        <tr><td>Reach</td><td><code>range</code> (60 m), <code>fadeStart</code> (45 m), <code>rings</code> (1, at most 3), <code>ringEnd</code> ([15, 40, 60] m), <code>ringStep</code> (1.8), <code>maxInstances</code> (100 000), <code>farWeight</code> (0)</td></tr>
+      </table>
+      <p>Windows are written <code>atLeast(lo, soft)</code> (1 from <code>lo</code> up, rising over <code>soft</code> below it), <code>atMost(hi, soft)</code> (1 up to <code>hi</code>, falling over <code>soft</code> above), <code>between(lo, hi, soft)</code> (both), <code>rising(zeroAt, fullAt)</code> (0 up to the first number, 1 from the second, a smooth rise between: <code>path: rising(0 m, 0.7 m)</code> is none on the walkway's edge and whole 0.7 m out) and <code>falling(fullAt, zeroAt)</code> (the mirror). A kind's score at a spot is the product of its windows, so any one at 0 rules it out. Every <code>soft</code> is the width of the soft edge, in the window's own unit (<code>slope: atMost(35 deg, soft: 10 deg)</code>).</p>
+      <p>A <b>cover kind may take any shape</b>, not only the fern: <code>meshKind</code> takes the shapes a world registers, one for each ring of detail. The island's ferns are the leaf-rosette fern, its fallen cones a small lathed tube bellied toward the middle, its twigs a thin bent tube (<a href="shape-tools.html#group-2-making-solids">Shape tools: lathe and sweepScaled</a>).</p>
+      <p>The island's twelve kinds, with the windows they use and how far they reach:</p>
+      <table>
+        <tr><th>Kind</th><th>Windows</th><th>range, fadeStart, rings (ringEnd), maxInstances</th></tr>
+        <tr><td>ferns</td><td>canopy atLeast(0.3, 0.3); moisture atLeast(0.25, 0.15); slope atMost(35, 10); path rising(0.5, 1.4); water rising(0.6, 1.4); object atLeast(0.6, 0.4)</td><td>50 m, 36 m, 1, 6000</td></tr>
+        <tr><td>cones</td><td>canopy atLeast(0.5, 0.3); path rising(0.4, 1.1); slope atMost(40, 10); object atLeast(0.3, 0.3)</td><td>24 m, 16 m, 1, 5000</td></tr>
+        <tr><td>twigs</td><td>canopy atLeast(0.4, 0.3); path rising(0.4, 1.1); slope atMost(40, 10); object atLeast(0.3, 0.3)</td><td>30 m, 20 m, 1, 3000</td></tr>
+        <tr><td>lawn</td><td>height atLeast(2.9, 0.6); slope atMost(40, 10); canopy atMost(0.55, 0.4); exposure atLeast(0.1, 0.3); path rising(0, 0.7); water rising(0.15, 0.9); object rising(0, 0.35)</td><td>50 m, 36 m, 3 (7, 20, 50 m), 70 000</td></tr>
+        <tr><td>meadow</td><td>height atLeast(3.2, 0.6); slope atMost(36, 10); canopy atMost(0.3, 0.3); exposure atLeast(0.15, 0.3); path rising(2, 5); water rising(0.5, 1.5); object atLeast(5, 3)</td><td>60 m, 44 m, 3 (9, 26, 60 m), 30 000</td></tr>
+        <tr><td>tussock</td><td>height atLeast(2.8, 0.5); moisture atLeast(0.55, 0.2); slope atMost(30, 8); canopy atMost(0.5, 0.3); water rising(0.4, 1.2); path rising(0.6, 1.5); object atLeast(0.8, 0.5)</td><td>45 m, 32 m, 2 (14, 45 m), 10 000</td></tr>
+        <tr><td>marram</td><td>height between(1.7, 3.3, 0.6); slope atMost(32, 10); path rising(0.5, 1.4); object atLeast(0.5, 0.4)</td><td>55 m, 40 m, 2 (16, 55 m), 14 000</td></tr>
+        <tr><td>daisies, buttercups</td><td>height atLeast(3.2, 0.6); slope atMost(25, 8); canopy atMost(0.15, 0.2); moisture atLeast(0.25, 0.2) (buttercups 0.4, 0.15); path rising(0.5, 1.2); water rising(0.5, 1.3); object atLeast(1.4, 0.8)</td><td>42 m, 30 m, 1, 12 000</td></tr>
+        <tr><td>vetch</td><td>height atLeast(3.2, 0.6); slope atMost(30, 8); canopy atMost(0.3, 0.3); path rising(0.5, 1.2); water rising(0.5, 1.3); object atLeast(1.4, 0.8)</td><td>42 m, 30 m, 1, 9000</td></tr>
+        <tr><td>moss</td><td>canopy atLeast(0.3, 0.3); moisture atLeast(0.3, 0.2); path rising(0.2, 0.8)</td><td>35 m, 24 m, 1, 10 000</td></tr>
+        <tr><td>needles</td><td>canopy atLeast(0.35, 0.3); slope atMost(45, 10); path rising(0.1, 0.7)</td><td>18 m, 12 m, 1, 50 000</td></tr>
+      </table>
+      <p>The tree of parts must therefore allow a subtree that is only a description, made real per viewer.</p>
+
+      <h2 id="other-generators-in-the-packages">Other generators in the packages</h2>
+      <p>Packages hold further generators a world could name: <code>morphogen</code>'s space colonization (growth toward a cloud of attraction points) and its capsule chains; and <code>boidflock</code>, Reynolds' steering rules for birds, each following its seven nearest neighbors, given the ground height as a function. The birds it flies are not parts in any tree. A flock is a behavior as much as a generator (<a href="behaviors.html">Package behaviors</a>).</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="construction.html">Construction pipelines</a>: a generator is a pipeline whose product is many parts.</li>
+        <li><a href="models.html">Models, copies and spawning</a>: copies and <code>spawn</code>.</li>
+        <li><a href="terrain.html">Terrain</a>: the land, the walkway and the density fields a scatter reads.</li>
+        <li><a href="open-functions.html">Open functions</a>: card sizes and crown reaches per tree.</li>
+        <li><a href="control-flow.html">Control flow</a>: <code>each</code>, ranges, bounded running.</li>
+        <li><a href="physics.html">Physics</a>: solids derived for trunks and rocks from the scatter's list.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>One kind of randomness.</b> The language should choose sequential streams or hashes per place, and say the seed includes the rule's name.</li>
+        <li><b>Ordered rules as a relation.</b> "Keep clear of earlier" needs each placed thing to carry a room and the rules an order; the language has pipelines, not populations whose steps depend on each other.</li>
+        <li><b>A population's parent:</b> a group part the generator makes, the part the population stands in, or the content's choice.</li>
+        <li><b>Requirements and caps mixed:</b> a cap is a requirement ("about ninety trees"); what a slow graphics chip may cut is the engine's. Whether a world should be able to state a cap that is only a resource limit is open.</li>
+        <li><b>Stable numbers for a layout's parts:</b> parts numbered by list position change number when a rule is edited. Whether a part should be named by something that survives an edit (the cell it stands in) is open.</li>
+        <li><b>A subtree that is only a description,</b> made real per viewer (the cover): where it sits in the tree.</li>
+      </ol>
+
+      <p><a href="sculpt-story.html">&larr; Sculpting, narrative draft</a> | <a href="index.html">Contents</a> | <a href="open-functions.html">Open functions &rarr;</a></p>
+    </div>
+  </body>
+</html>

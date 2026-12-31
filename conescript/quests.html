@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Quests - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Quests</div>
+    </div>
+    <div class="text">
+      <p><i>Revised 20 December 2026. The spellings are sketches.</i></p>
+
+      <p>A <b>quest</b> is a story that unfolds in a person's own world over hours or weeks. It brings things into the world, sends clues, lends a hand, and leaves a reward at the end. Quests are written by anyone and offered in the same catalog as parts, for mina. One quest can run on many different islands, because it never says <i>where</i>, only <i>what kind of place</i>.</p>
+
+      <h2 id="example">A whole quest</h2>
+<pre>
+quest bestFertilizer,
+  listing: "Obtain the best plant fertilizer",
+  difficulty: medium,
+  players: 1
+{
+  place clearing: somewhere(forest, across: 8 m);        // chosen when the quest is accepted
+  place oldStump: somewhere(forest, near: clearing);
+
+  stage teaParty {
+    journal: "Someone left in a hurry. Look round the clearing.";
+    bring(teaPartyRemains, to: clearing);
+    bring(acornCup, to: clearing, hidden: true);
+    hint(after: 20 min, "A robin keeps looking at the teapot.");
+    on(found(me, acornCup), next());
+  }
+
+  stage theStump {
+    journal: "The acorn cup smells of moss. Where would it belong?";
+    lend(me, mossSight, until: stageEnds);       // see moss glow for a while
+    on(used(me, acornCup, on: oldStump), next());
+  }
+
+  stage letter {
+    journal: "Check your mailbox.";
+    send(me, letterFromTheGnome, by: robin);
+    on(read(me, letterFromTheGnome), next());
+  }
+
+  // ... stages 4 to 23
+
+  stage unicorn {
+    journal: "Follow the sparkles at dawn.";
+    on(gave(me, sugarLump, to: unicorn), finish());
+  }
+
+  reward: unicornFertilizer;
+}
+</pre>
+      <p>Taking the quest puts it in the person's <b>ledger</b>, the record of what they have under way. The quest then finds its places, brings in the first scene, and waits for the person to do something.</p>
+
+      <h2 id="listing">The listing</h2>
+      <table>
+        <tr><th>Setting</th><th>What it tells the person choosing</th></tr>
+        <tr><td><code>listing:</code></td><td>What the catalog shows. As mysterious or as plain as the maker likes.</td></tr>
+        <tr><td><code>difficulty:</code></td><td><code>easy</code>, <code>medium</code>, <code>hard</code> or <code>legend</code>.</td></tr>
+        <tr><td><code>players:</code></td><td>How many it is meant for: <code>1</code>, or <code>2 ..= 4</code> for a quest friends do together.</td></tr>
+      </table>
+      <p>The catalog also shows what kinds of place the quest needs, worked out from its <code>place</code> lines, so a person whose island has no forest can see that before buying.</p>
+
+      <h2 id="places">Kinds of place, not places</h2>
+      <p>A quest names the places it needs, and says what kind each one is. When it is accepted, the browser looks for each in the person's world. <code>somewhere(forest, across: 8 m)</code> asks for an open space at least 8 meters across in a forest zone. <code>near:</code> asks for one close to another. A quest written for a particular world can still name an exact spot.</p>
+      <p>If any place can't be found, the quest doesn't start, and the person is told what's missing. Two quests never get the same place, so two tea parties don't land on top of each other.</p>
+      <p>The kinds of place are words every island understands: <code>forest</code>, <code>beach</code>, <code>meadow</code>, <code>rocks</code>, <code>water</code>, <code>garden</code>, <code>home</code>. An island is divided into zones of these kinds.</p>
+      <p><i>Skyrim does the same with its "aliases": a quest names its slots, each slot is filled when the quest starts by searching the world, and a quest whose required slots can't be filled does not start.</i></p>
+
+      <h2 id="stages">Stages</h2>
+      <p>A quest is a series of named <b>stages</b>, and the person is always in one of them. Each stage has:</p>
+      <ul>
+        <li>a <b>journal</b> line, which must be there. It is what the ledger shows, so nobody is left with no idea what they were doing.</li>
+        <li><b>hints</b> that appear if the person is stuck for a while. Hints are why a hard quest need not be an impossible one.</li>
+        <li>rules, written like any other rule (<a href="events.html">Events and triggers</a>), that say what moves the story on.</li>
+      </ul>
+      <p><code>next()</code> moves to the following stage, <code>goTo(letter)</code> to a named one, and <code>finish()</code> ends the quest and gives the reward. A stage can branch: one rule may lead one way, another rule another.</p>
+
+      <h2 id="what-a-quest-may-do">What a quest may do</h2>
+      <p>A quest is a guest in someone's world. It can do these things, and nothing else:</p>
+      <table>
+        <tr><th>Written</th><th>What happens</th></tr>
+        <tr><td><code>bring(thing, to: place)</code></td><td>Puts one of the quest's own things into the world.</td></tr>
+        <tr><td><code>remove(thing)</code></td><td>Takes one of them away again.</td></tr>
+        <tr><td><code>send(me, letter, by: robin)</code></td><td>Delivers a message: to the mailbox, by a bird, by a visitor at the door.</td></tr>
+        <tr><td><code>say(gnome, words, to: me)</code></td><td>One of its characters speaks (<a href="visitors.html">Visitors</a>: speech).</td></tr>
+        <tr><td><code>lend(me, thing, until: ...)</code></td><td>Lends an item or an ability, which is noted in the ledger and taken back at the end of the stage or of the quest.</td></tr>
+        <tr><td><code>give(me, thing)</code></td><td>Gives something to keep.</td></tr>
+      </table>
+      <p>It can't touch anything else: not your house, not your belongings, not another quest's things. When a quest ends or is given up, everything it brought or lent is taken away, without the maker writing a line for it.</p>
+      <p><i>GTA's mission scripts work this way. The game keeps a list of everything a mission created, and clears the list when the mission ends.</i></p>
+
+      <h2 id="who-sees">Who sees it</h2>
+      <p>What a quest brings belongs to the quest's owner, but anyone visiting that world sees it. A friend who drops in sees the tea party and can help look for the acorn cup. Only the owner's actions move the quest on, unless the quest is for several players, in which case everyone taking part counts.</p>
+      <p><code>hidden: true</code> means a thing is there but hard to see until someone looks closely, rather than invisible to some people and not others.</p>
+
+      <h2 id="secret-quests">Quests you don't know you're on</h2>
+      <p>Some of the best quests never appear in a catalog. You find an odd seed, carry it about, one day try it on an old stump, and something happens. A quest can start that way:</p>
+<pre>
+quest theStrangeSeed,
+  startsWhen: used(me, strangeSeed, on: somewhere(forest, kind: stump)),
+  difficulty: hard
+{
+  ...
+}
+</pre>
+      <p>It appears in the ledger only once it has begun. The seed itself can be a prize from another quest, a find while digging, or a gift. A secret is passed from friend to friend.</p>
+      <p><i>EverQuest worked this way. Items had uses nobody told you about, and handing the right thing to the right character began a chain.</i></p>
+
+      <h2 id="difficulty">Neither trivial nor impossible</h2>
+      <ul>
+        <li><b>Most quests are medium:</b> something to work out, done in an evening or over a week.</li>
+        <li><b>Easy</b> ones are for small children and for days with ten spare minutes.</li>
+        <li><b>A few are <code>legend</code>:</b> long, obscure, and perhaps not solved by anyone for weeks. They are rare by design, and the catalog says so.</li>
+        <li><b>Hints</b> keep a medium quest from becoming one only a guide can solve. Elden Ring's quests have no journal and few clues, and its players ended up keeping the journal for each other online.</li>
+      </ul>
+
+      <h2 id="rewards">Rewards, and what they cost</h2>
+      <p>A reward must be worth the effort and no more. The catalog checks a quest's reward against its difficulty and length: a ten-minute quest can't hand out the most powerful fertilizer in the world. How power is weighed is on <a href="crafting.html#power">Crafting</a>.</p>
+      <p>Small rewards are welcome everywhere: a few seeds under a stone, a coin in the grass. A world can scatter them with <code>finds</code> (<a href="crafting.html#finds">Crafting: small finds</a>).</p>
+      <p>Nothing paid for is ever a random prize. A quest's reward is the same for everyone who finishes it.</p>
+
+      <h2 id="crafting-in-quests">Making things in a quest</h2>
+      <p>A stage can ask the person to make something, with the same recipes as everywhere else: <code>on(made(me, fertilizer), next())</code>. A quest can also lend a recipe for a while, or teach one to keep (<a href="crafting.html">Crafting</a>).</p>
+
+      <h2 id="safety">Safe to buy</h2>
+      <ul>
+        <li>A quest is written only in the words on this page and the ordinary rules. It can't reach the network, read anything private, or run without limit.</li>
+        <li>Each quest has a limit on how many things it may bring at once and how much work it may make for the world.</li>
+        <li>Before a quest is listed, it is checked: automatically on a test island, then by a person if it is meant for children.</li>
+      </ul>
+
+      <h2 id="elsewhere">How others do it</h2>
+      <ul>
+        <li><b>Skyrim:</b> quests with numbered stages and "aliases", slots filled at the start by searching the world. The closest idea to ours.</li>
+        <li><b>World of Warcraft:</b> quests as rows in tables, with a small table of event-and-action rules for the unusual (<a href="https://trinitycore.info/database/master/world/smart_scripts">as the TrinityCore server reproduces it</a>). Its designers' lessons: <a href="https://www.gamedeveloper.com/game-platforms/gdc-learning-from-i-world-of-warcraft-i-s-quest-design-mistakes">clear objectives, several routes, never a broken chain</a>. "Phasing" shows each player the world as their own quests have left it.</li>
+        <li><b>EverQuest:</b> quests hidden in items and characters' reactions. The fan-run servers write each one as a script, with handing over items <a href="https://vegaseq.com/docs/quest-api/npc-item-handin">one line long</a>.</li>
+        <li><b>Minecraft:</b> achievements <a href="https://minecraft.wiki/w/Advancement/JSON_format">written as data</a>: named goals, each a trigger with conditions. With no code in them, they are safe to share.</li>
+        <li><b>Ink:</b> <a href="https://github.com/inkle/ink/blob/master/Documentation/WritingWithInk.md">a language for branching dialogue</a>, with named sections and choices. What characters say in a quest could be written like this.</li>
+        <li><b>Elden Ring:</b> no journal at all. <a href="https://www.gamedeveloper.com/game-platforms/narrative-design-in-elden-ring">Praised for feeling natural, criticized because nobody could follow it</a>.</li>
+      </ul>
+      <p>Research notes: <code>Research\quest-systems-2026-12-20.md</code> (on the project's drive).</p>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li>The list of kinds of place every island understands, and how an island is divided into them.</li>
+        <li>Whether a quest's characters (the gnome, the robin) come with it as parts, or are asked of the world as places are.</li>
+        <li>How long a quest waits before a hint, and whether a person can ask for one.</li>
+        <li>Quests for several players: who must be present, and what happens when one leaves.</li>
+        <li>Whether what a quest brings can ever be seen only by its owner, as World of Warcraft's phasing does.</li>
+        <li>Whether a quest can carry on in another world, as Pegasus losing a feather in each of five worlds would need.</li>
+        <li>How a maker updates a quest that people are halfway through.</li>
+      </ol>
+
+      <p><a href="behaviors.html">&larr; Package behaviors</a> | <a href="index.html">Contents</a> | <a href="crafting.html">Crafting &rarr;</a></p>
+    </div>
+  </body>
+</html>

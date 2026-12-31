@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Guide 5: A place to visit - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Guide 5: A place to visit</div>
+    </div>
+    <div class="text">
+      <p>So far the world has been one object on a floor. On this last page it becomes a place: a lawn under a real sky, where the sun crosses the sky as the day passes, six lanterns along a walk that light up together at dusk, and a doorframe standing alone on the lawn that takes you, when you walk through it, down into a cellar, a second place with no sky at all. The new ideas are a <b>model</b> and its <b>copies</b>, the <b>sky and the time of day</b>, and <b>scenes</b> joined by a <b>portal</b>.</p>
+
+      <figure>
+        <svg viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="Dusk over a lawn: a walk running away from you between two rows of three lit lanterns, smaller as they recede, with a doorframe standing alone on the lawn to the right">
+          <defs>
+            <linearGradient id="duskSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1b2550"/>
+              <stop offset="70%" stop-color="#8a5a78"/>
+              <stop offset="100%" stop-color="#e09a60"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="400" height="140" fill="url(#duskSky)"/>
+          <rect x="0" y="140" width="400" height="120" fill="#2e3a2a"/>
+          <polygon points="170,140 230,140 300,260 100,260" fill="#55524a"/>
+          <path d="M 318,206 L 318,160 L 344,160 L 344,206" fill="none" stroke="#1a1a1a" stroke-width="4"/>
+          <g fill="#1c1d20">
+            <rect x="96" y="170" width="6" height="70"/><rect x="298" y="170" width="6" height="70"/>
+            <rect x="146" y="150" width="4" height="40"/><rect x="250" y="150" width="4" height="40"/>
+            <rect x="166" y="142" width="3" height="22"/><rect x="231" y="142" width="3" height="22"/>
+          </g>
+          <g fill="#ffc870">
+            <rect x="86" y="140" width="26" height="28"/><rect x="288" y="140" width="26" height="28"/>
+            <rect x="140" y="134" width="16" height="16"/><rect x="244" y="134" width="16" height="16"/>
+            <rect x="162" y="133" width="11" height="10"/><rect x="227" y="133" width="11" height="10"/>
+          </g>
+          <g fill="#2a2b30">
+            <polygon points="80,140 118,140 102,124 96,124"/><polygon points="282,140 320,140 304,124 298,124"/>
+            <polygon points="136,134 160,134 150,124 146,124"/><polygon points="240,134 264,134 254,124 250,124"/>
+            <polygon points="159,133 176,133 169,126 166,126"/><polygon points="224,133 241,133 234,126 231,126"/>
+          </g>
+        </svg>
+      </figure>
+
+      <h2 id="the-script">The whole world</h2>
+      <p>The lantern's shape and materials are as on page 4. What has changed is where everything lives.</p>
+<pre>
+world hello {                                           // the world
+  let dayLength: duration = 24 min;                     // new: a whole day passes in 24 minutes
+  let latitude: angle = 45 deg;                         // new: where on Earth the sky is worked out for
+  let date: count = 288, within: 1 ..= 365;             // new: the day of the year, 15 October
+  folder materials {
+    ...                                                 // steel and stone, as on page 4
+    material amber: ... {                               // as on page 4, but its glow now follows the garden's lamps
+      calc glow: nits = garden.lampLevel * 40 nits;
+    }
+    material grass: matte(srgb(70, 105, 55));               // new
+  }
+
+  scene garden {                                        // new: the place you arrive in
+    var lampLevel: fraction = 0, within: 0 ..= 1;       // how lit every lantern is
+
+    part sky: skyDome(atmosphere: preetham(turbidity: 2.5), sun: sunFace),
+              at: around(camera, rotation: world);
+    light sun: sunLight(direction: sunDirection(latitude: latitude, day: date, hour: hour(now(world))),
+                       color: sky.sunColor, lux: sky.sunLux, castsShadow: true);
+    part sunFace: sunDisc(direction: sun.direction);
+
+    part lawn: box(width: 20, height: 0.1, depth: 20),
+      material: materials.grass,
+      at: (0, -0.1, -5);
+
+    model gardenLantern {                // new: a model, not itself in the world
+      fn frame() shape { ... }                          // as on page 3
+      part body : frame(), material: materials.steel;
+      part glass: box(width: 0.22, height: 0.26, depth: 0.22),
+        material: materials.amber,
+        at: (0, 0.94, 0);
+      light lamp : pointLight(color: color(1, 0.6, 0.25), source: 2 cm, reach: 4 m, castsShadow: true),
+                  at: (0, 1.07, 0),
+                  intensity: lampLevel * 60 candela;
+    }
+
+    part walk, at: (0, 0, 0) {                          // new: six copies, three on each side
+      each k in 0 ..< 3 {
+        part left[k] : gardenLantern, at: (-1.2, 0, -2 * k);
+        part right[k]: gardenLantern, at: (1.2, 0, -2 * k);
+      }
+    }
+
+    on(created, {                                       // new: a world opened after dark is lit at once
+      let h = hour(now(world));
+      set(lampLevel, if h >= sky.duskHour || h < sky.dawnHour { 1 } else { 0 });
+    });
+    on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), ease: linear,
+                              from: current, begin: dusk.due)));
+    on(dawn, start(transition(lampLevel, to: 0, over: world(15 min), ease: linear,
+                              from: current, begin: dawn.due)));
+
+    part door: join([move(box(width: 0.1, height: 2.1, depth: 0.1), by: (-0.5, 0, 0)),    // new: a doorframe
+                     move(box(width: 0.1, height: 2.1, depth: 0.1), by: (0.5, 0, 0)),      // standing alone
+                     move(box(width: 1.1, height: 0.1, depth: 0.1), by: (0, 2, 0))]),   // on the lawn
+      material: materials.steel,
+      at: (3, 0, -2) {
+      part way: portal(to: cellar.arrivals.foot, passage: true, window: false,    // new: walk through it
+                       mouth: box(width: 0.9, height: 2, depth: 0.1));
+    }
+    folder arrivals {
+      arrival start,
+        at: (0, 0, 3),
+        facing: (0, 0, -1);     // at the foot of the walk, looking up it
+    }
+  }
+
+  scene cellar {                                        // new: a second place, with no sky
+    part floor: box(width: 6, height: 0.1, depth: 6),
+      material: materials.stone,
+      at: (0, -0.1, 0);
+    light bulb: pointLight(color: color(1, 0.8, 0.6), reach: 6 m, castsShadow: true),
+      at: (0, 2.2, 0),
+      intensity: 40 candela;
+    folder arrivals {
+      arrival foot,
+        at: (0, 0, 2),
+        facing: (0, 0, -1);
+    }
+  }
+}
+</pre>
+
+      <h2 id="design">One lantern, six times: a model and its copies</h2>
+      <p><code>model gardenLantern</code> starts with the word <code>model</code>, so it is not itself in the world. (A <code>part</code> you write is: one with no <code>at:</code> stands at the origin of what holds it.) It is a <b>model</b>: a thing written only to be copied. <code>part left[k]: gardenLantern, at: ...</code> makes a <b>copy</b> of it, placed. A copy has everything the model holds (the body, the glass, the lamp and its brightness formula), and if you change the model, every copy follows.</p>
+      <p>The copies are made by a loop. <code>each k in 0 ..< 3</code> runs its lines with <code>k</code> as 0, 1 and 2, and each time places a lantern on each side of the walk, 2 m further away. A part made in a loop is one of a <b>numbered family</b>: <code>left[0]</code>, <code>left[1]</code> and <code>left[2]</code>, so the far left lantern's glass is <code>walk.left[2].glass</code>.</p>
+      <p>The six copies share one mesh, hydrated once and drawn six times, so copies are cheap.</p>
+      <p>The nearness of pages 2 to 4 is gone: these lanterns follow the time of day instead, and every visitor sees them lit together.</p>
+
+      <h2 id="sky">A sky, and the time of day</h2>
+      <p>Until now there was nothing behind the world. The <code>sky</code> part draws one: a dome of sky colored by the browser's formula for the day sky, <code>preetham</code> (named for the clear-sky formula it starts from, carried on through twilight into night), with <code>turbidity</code> for how hazy the air is. It is placed <code>around(camera, ...)</code>, so it stays round you however far you walk, and you can never reach it.</p>
+      <p>The world now has a clock of its own, and the root holds where and when the sky is: <code>latitude</code> and <code>date</code>, which the sky reads by those names. <code>now(world)</code> is the present moment on the world's clock, <code>hour(...)</code> gives its hour of the day, and <code>dayLength</code> says a whole day passes in 24 minutes of running time. The sun's direction is worked out from the hour, the day of the year and the latitude, so the sun rises, crosses the sky and sets, and the sky's colors follow it. The sun's color and brightness come from the sky, <code>sky.sunColor</code> and <code>sky.sunLux</code>, so it is orange and faint near the horizon and white at noon. <code>sunFace</code> is the sun's disc as you see it, a separate part from its light.</p>
+      <p>The sky also answers when dusk and dawn are: <code>sky.duskHour</code> and <code>sky.dawnHour</code>.</p>
+
+      <h2 id="dusk">All the lamps at dusk</h2>
+      <p>One <code>var</code>, <code>lampLevel</code>, now says how lit every lantern is, and each lantern's lamp, and the shared amber glow, follow it, because their formulas read it. Three rules move it:</p>
+      <ul>
+        <li><code>dusk</code> happens when the world's day passes the dusk hour. A <code>transition</code>, an animator that moves a value to a goal over a set time, fades the lamps on evenly (<code>ease: linear</code>) over 15 minutes of the world's day, 15 seconds of running time. <code>begin: dusk.due</code> counts from the moment dusk was due, so the lamps are where they should be even if the world was busy at that moment.</li>
+        <li><code>dawn</code> fades them off the same way.</li>
+        <li><code>created</code> covers the world being opened in the middle of the night: it looks at the hour and sets the lamps fully on or off at once.</li>
+      </ul>
+      <p><code>lampLevel</code> has no <code>lives: client</code>, so it is one value for the whole world, the same for everyone in it.</p>
+
+      <h2 id="scenes">Scenes, and a portal between them</h2>
+      <p>The world now holds two <b>scenes</b>, <code>garden</code> and <code>cellar</code>. A scene is a separate place with its own space: the cellar's floor at <code>(0, 0, 0)</code> is not under the garden's, or anywhere near it. Each scene has its own light; the cellar has no sky and no sun, only one bulb. What belongs to the whole world, like <code>dayLength</code> and the materials, sits on the world itself, above both scenes.</p>
+      <p>The only way between scenes is a <b>portal</b>. The door is a steel doorframe standing on the lawn, joined from three boxes, and <code>way</code>, inside it, is the portal: its <code>mouth</code> is the opening of the frame, and walking through it takes you to <code>cellar.arrivals.foot</code>. Because the portal names an arrival, you land where the arrival says and face the way it says (<a href="portals.html#where-you-face">Portals: which way you face</a>). <code>window: false</code> means you cannot see the cellar through the frame: you see the lawn behind it, until you step through.</p>
+
+      <h2 id="loading">Opening the world</h2>
+      <p>Opening a world with scenes works as on page 1, one scene at a time. The browser builds the garden, the scene you arrive in, and starts it. It does not build the cellar until it might be needed: as you walk toward the door, it fetches and builds the cellar, so stepping through is immediate. You arrive at the garden's <code>start</code>, at the foot of the walk, looking up it.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Set <code>dayLength</code> to <code>4 min</code> and watch a whole day and night pass quickly.</li>
+        <li>Change the loop to <code>0 ..< 10</code> for a longer walk, and lengthen the lawn to match.</li>
+        <li>Bend the walk: add <code>0.4 * k</code> to each lantern's x, and the rows drift right as they go.</li>
+        <li>Give the cellar a way back: a portal on its floor that names an arrival in the garden.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>Everything a small world needs. A model is made once and copied, by hand or in a loop. A sky and a sun follow the world's clock, and rules act at dusk and dawn. Scenes are separate places, joined by portals that land you at an arrival. Together with the first four pages (named things and recipes, materials, animators and rules, shaping from paths, and lights), that is the whole of the language in outline. The <a href="index.html">reference</a> has the detail of each, for wherever you want to go next.</p>
+
+      <h2 id="open">Still open</h2>
+      <ul>
+        <li>Which arrival you get when you open a world with several scenes without naming one; here, presumably, the garden's <code>start</code>.</li>
+        <li>What hour the world's day starts at when it first opens.</li>
+      </ul>
+
+      <p><a href="guide-4.html">&larr; Guide 4: Light it</a> | <a href="index.html">Contents</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>Guide 3: Grow it into a lantern - ConeScript</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Guide 3: Grow it into a lantern</div>
+    </div>
+    <div class="text">
+      <p>Most things are not boxes. On this page the block grows into a garden lantern standing on the floor: a turned post, a flat plinth, four corner posts, amber glass and a pointed roof. Two of those pieces cannot be made from boxes at all, and they bring in the most useful idea in shaping: <b>start from a path</b>. Then the pieces are joined into one shape. The turning and the hop from page 2 are left behind, since a lantern stands still, but it still brightens when you come near.</p>
+
+      <figure>
+        <svg viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="A garden lantern on a gray floor: a thin dark post rising from a flared foot, a flat plinth on top, four corner posts framing amber glass, and a pointed roof">
+          <rect x="0" y="0" width="400" height="260" fill="#1d2230"/>
+          <polygon points="20,250 120,170 380,170 395,250" fill="#8a8a86"/>
+          <polygon points="150,214 190,206 214,206 236,212 214,220 168,220" fill="#5e5e5b"/>
+          <polygon points="188,214 212,214 206,204 194,204" fill="#3c3e42"/>
+          <rect x="196" y="112" width="8" height="94" fill="#3c3e42"/>
+          <polygon points="168,112 232,112 226,106 174,106" fill="#55585e"/>
+          <rect x="168" y="112" width="64" height="6" fill="#3c3e42"/>
+          <rect x="176" y="56" width="48" height="50" fill="#e8b868" fill-opacity="0.75"/>
+          <rect x="174" y="56" width="5" height="50" fill="#3c3e42"/>
+          <rect x="221" y="56" width="5" height="50" fill="#3c3e42"/>
+          <rect x="197" y="56" width="5" height="50" fill="#3c3e42"/>
+          <polygon points="160,56 240,56 206,26 194,26" fill="#46494f"/>
+        </svg>
+      </figure>
+
+      <h2 id="the-script">The whole world, changed</h2>
+<pre>
+world hello {                                          // the world
+  folder materials {
+    material steel: pbr(color: srgb(60, 62, 66), roughness: 0.4, metal: 1);     // new: blackened steel
+    material amber: [matte(srgb(255, 205, 130)), translucent(covers: 0.5)];          // new: amber glass
+    material stone: matte(srgb(140, 140, 135));
+  }
+  part floor: box(width: 10, height: 0.1, depth: 10),
+    material: materials.stone,
+    at: (0, -0.1, 0);
+  part lantern, at: (0, 0, 0) {                        // new: the block has become a lantern
+    fn frame() shape {                                  // the post, plinth, corners and roof, as one shape
+      let post   = lathe(profile: [(0, 0), (0.05, 0), (0.05, 0.03), (0.025, 0.08),
+                                   (0.025, 0.9), (0, 0.9)]);
+      let plinth = move(box(width: 0.3, height: 0.04, depth: 0.3), by: (0, 0.9, 0));
+      let corner = move(box(width: 0.02, height: 0.26, depth: 0.02), by: (0.12, 0.94, 0.12));
+      let roof   = loftAlong(profiles: [outline.rectangle(width: 0.34, height: 0.34),
+                                        outline.rectangle(width: 0.06, height: 0.06)],
+                             spine: spine.line(from: (0, 1.2, 0), to: (0, 1.36, 0)));
+      join([post, plinth, arrayRadial(corner, count: 4), roof])
+    }
+    part body : frame(), material: materials.steel;
+    part glass: box(width: 0.22, height: 0.26, depth: 0.22),
+      material: materials.amber,
+      at: (0, 0.94, 0),
+      tint: if near { 1.4 } else { 1 };                 // now only the glass brightens
+    calc near: bool = occupied(nearby, by: me), lives: client;
+    zone nearby: sphere(radius: 2 m), at: (0, 1, 0);
+  }
+  light sun: sunLight(direction: (0.4, 1, 0.3), color: color(1, 0.96, 0.9), lux: 80000 lux,
+                castsShadow: true);
+  folder arrivals {
+    arrival start,
+      at: (0, 0, 3),
+      facing: (0, 0, -1);
+  }
+}
+</pre>
+
+      <h2 id="a-shape-function">A shape written as a function</h2>
+      <p>The lantern's metalwork is made in several steps, so it is written as a <b>function</b>: <code>fn frame() shape { ... }</code> is a named recipe whose result is a shape. Inside it, each <code>let</code> names one step's result so a later step can use it, and the last line is the function's result. <code>part body: frame()</code> draws the shape that recipe makes, just as <code>part block: box(...)</code> drew a box. The recipe is still only a description; the browser runs it to hydrate the mesh.</p>
+      <p>The lantern part itself has no shape of its own. It holds the body and the glass, which are drawn in two different materials: a shape is one surface in one material, so an object of two materials is two shapes.</p>
+
+      <h2 id="boxes">The pieces that are boxes</h2>
+      <p>The plinth is the block from page 1, flattened to 4 cm thick and 30 cm square, and raised to the top of the post at 90 cm. One corner post is a tall thin box at the front right corner. The glass is a box too, filling the space between the corners.</p>
+
+      <h2 id="lathe">A turned post: spin a flat path</h2>
+      <p>The post is round, flares out at its foot, and narrows to a slim shaft. No box makes that. A woodturner would make it on a lathe, and so does ConeScript. You draw half the post's side view as a <b>flat path</b>, a line of points on a page, and <code>lathe</code> spins it round the upright axis.</p>
+<pre>
+lathe(profile: [(0, 0), (0.05, 0), (0.05, 0.03), (0.025, 0.08), (0.025, 0.9), (0, 0.9)])
+</pre>
+      <p>Each point is <i>(how far out from the middle, how high)</i>. The path starts at the middle of the foot, goes out 5 cm, up the flared foot, in to a shaft 5 cm across, up to 90 cm, and back in to the middle at the top. Spun round, it is a solid post. Vases, bowls, bottles and balloons are made the same way. The path that is spun is the <b>profile</b>, and ConeScript calls a flat path an <code>outline</code>.</p>
+
+      <h2 id="loft">A pointed roof: skin through outlines</h2>
+      <p>The roof is square at the bottom and comes to a small square at the top. It is made by placing two flat squares, one above the other, and stretching a skin between them. That is a <b>loft</b>, the way a boat's hull is built through its cross-sections.</p>
+<pre>
+loftAlong(profiles: [outline.rectangle(width: 0.34, height: 0.34),     // the eaves: 34 cm square
+                     outline.rectangle(width: 0.06, height: 0.06)],    // the top: 6 cm square
+          spine: spine.line(from: (0, 1.2, 0), to: (0, 1.36, 0)))      // 16 cm straight up
+</pre>
+      <p>The squares are placed along a <b>path through space</b>, which ConeScript calls a <code>spine</code>: here a straight line rising 16 cm from the top of the glass. The first square sits at its start and the last at its end. Its ends are closed, so the roof is a solid. The skin runs straight from one outline to the next; with more outlines between and <code>smooth: true</code>, it curves through them, and the same loft makes a bell-shaped roof or a dome.</p>
+      <p>A flat path can also be pushed straight out to make a solid (a letter cut out of board, a tabletop), or swept along a path through space (a rail, a rope, a handle). <a href="sculpt-story.html">Sculpting</a> tells that story in full.</p>
+
+      <h2 id="join">Join the pieces into one shape</h2>
+      <p><code>arrayRadial(corner, count: 4)</code> copies the one corner post four times round the upright axis, a quarter turn apart, so the lantern has all four corners from one box. <code>join([...])</code> then makes the post, plinth, corners and roof one shape, drawn in one material. Building one piece and copying it is the usual way to make anything that repeats: the slats of a fence, the spokes of a wheel.</p>
+
+      <h2 id="glass">Glass you can see through</h2>
+      <p>The amber material is a list again: a plain color, then <code>translucent(covers: 0.5)</code>, which makes it see-through. <code>covers</code> is how much of what lies behind is hidden, so at 0.5 you see the post and the far corners through it, dimmed.</p>
+      <p>The nearness rule is page 2's, moved onto the lantern. <code>calc near</code> is a value worked out from a formula: it is worked out again whenever what it reads changes, here whether you are inside the zone. The glass's <code>tint:</code> reads <code>near</code>, so only the glass brightens.</p>
+
+      <h2 id="try">Try changing it</h2>
+      <ul>
+        <li>Change the profile's points: a fatter foot, a waist halfway up, a ball on top.</li>
+        <li>Add a third square to the roof between the two, and <code>smooth: true</code>, and watch it curve.</li>
+        <li>Make the roof steeper by raising the end of its spine from 1.36 to 1.5.</li>
+        <li>Make the whole lantern taller by raising the post and everything above it.</li>
+      </ul>
+
+      <h2 id="what-you-have">What you have now</h2>
+      <p>Most shapes start from a path. Spin a flat path and it is a turned solid; skin through flat paths placed along a path in space and it is a lofted solid. Copy a piece to repeat it, and join pieces into one shape. A shape made in steps is written as a function. The lantern is complete, but it is dark: the next page lights it.</p>
+
+      <p><a href="guide-2.html">&larr; Guide 2: Bring it to life</a> | <a href="index.html">Contents</a> | <a href="guide-4.html">Guide 4: Light it &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>A Boss and Its Army - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Appendix: A Boss and Its Army</div>
+    </div>
+    <div class="text">
+      <p><b>This whole page is an illustration.</b> It shows making copies while the world runs (an army), and every name and number on it is made up to show the language.</p>
+
+      <h2 id="what-the-boss-is">What the boss is</h2>
+      <p>Imagine a clearing in a forest with a troll king in the middle of it, a hulking figure half again a person's height. While visitors fight him, a bar across the top middle of each nearby visitor's screen shows his name and how much health he has left: a dark red groove 340 pixels wide with a bright red fill that shortens as he is hurt. The moment his health falls below half, twenty trolls appear in a ring 6 m round him, evenly spaced, each with a stance of its own: some stand guard at their places, some charge the nearest visitor, some circle round to the side. If he heals and falls below half again, no second army comes. When a visitor is badly hurt, the edges of their own picture glow red, more strongly the nearer they are to death, with a brief brighter flash at each blow; nobody else sees that visitor's glow.</p>
+
+      <h2 id="listing">The listing</h2>
+<pre>
+// Everything on this page is an illustration.
+enum stanceKind { guard, charge, flank }
+
+// ===== A troll: a model, copied while the world runs =====
+model troll {
+  let stance: stanceKind = guard;
+  var health: fraction = 1, within: 0 ..= 1, lives: server;
+  let mind: behavior = match stance {                 // the stance picks the mind
+    case guard  { npcbehave.guard(post: self.place, on: walkable) }
+    case charge { npcbehave.pursue(nearest(visitors), on: walkable) }
+    case flank  { npcbehave.flank(nearest(visitors), by: 8 m, on: walkable) }
+  };
+
+  part body: people.trollFigure,
+    drivenBy: mind;                                     // the mind decides; no visitor takes it over
+}
+
+// ===== The boss: a body with no driver =====
+part boss,
+  at: (120, land.height((120, 0, 480)), 480)
+{
+  var health: fraction = 1, within: 0 ..= 1, lives: server;
+  var summoned: bool = false, lives: server;
+
+  part body: people.trollKing;
+  part army;                                            // empty at load; filled while the world runs
+
+  on(became(health &lt; 0.5), {
+    if !summoned {
+      set(summoned, true);
+      each i in 0 ..&lt; 20 {
+        spawn(troll(stance: oneOf([guard, charge, flank], seed: i)),
+              under: army, at: ring(self, 6 m, i / 20));     // army.troll[0] ... troll[19]
+      }
+    }
+  });
+}
+
+// ===== The health bar: a HUD element in each nearby visitor's picture =====
+folder barStyles {
+  let groove: style = style(like: panel, background: rgba(40, 10, 10, 200), radius: 3 px);
+  let fill: style = style(like: panel, background: rgba(200, 30, 20, 255), radius: 3 px);
+}
+
+folder bossBar {
+  calc picture: image = layout(anchored([
+    column([
+        text("The Troll King"),
+        stack([box([], style: barStyles.groove, anchor: (0, 0, 1, 1)),
+               box([], style: barStyles.fill,   anchor: (0, 0, boss.health, 1))],
+              size: (340 px, 12 px))],
+      style: styles.hudGlass, gap: 4 px, visible: distance(you, boss) &lt; 40 m,
+      anchor: (0.5, 0), pivot: (0.5, 0), offset: (0 px, 14 px), size: (360 px, auto))]));
+}
+
+// ===== The red edge: a meta effect, each visitor's own =====
+folder hurtEdge {
+  calc low: fraction = { if you.health &lt; 0.3 { (0.3 - you.health) / 0.3 } else { 0 } },
+    within: 0 ..= 1, lives: client;                                           // from the visitor's own health
+  var flash: fraction = 0, within: 0 ..= 1, lives: client;                    // a brief flash at each blow
+  calc strength: fraction = min(1, low + flash), within: 0 ..= 1, lives: client;
+  calc picture: image = layout(anchored([
+    box([], anchor: (0, 0, 0, 1), size: (48 px, auto),
+        fill: linear((0 px, 0 px), rgba(200, 0, 0, 160 * strength), (48 px, 0 px), rgba(200, 0, 0, 0))),
+    box([], anchor: (1, 0, 1, 1), pivot: (1, 0), size: (48 px, auto),
+        fill: linear((48 px, 0 px), rgba(200, 0, 0, 160 * strength), (0 px, 0 px), rgba(200, 0, 0, 0)))]));
+                                                        // and the top and bottom edges likewise
+  on(message(struck, cost, of: you), {
+    set(flash, min(1, cost * 4));
+    start(transition(flash, to: 0, over: real(0.8 s)));
+  });
+}
+
+// ===== Each visitor's picture: the world, then the glow, then the HUD =====
+composite(viewingCamera.picture,
+  over: [layer(hurtEdge.picture, blend: add), layer(hud.picture), layer(bossBar.picture)],
+  order: [world, hud, browser]);
+</pre>
+
+      <h2 id="walking-through-it">Walking through it</h2>
+
+      <h3 id="troll-one-model-three-stances">The troll: one model, three stances</h3>
+      <p><code>troll</code> is a <a href="models.html">model</a> with an own <code>let</code> <code>stance</code>, an <a href="values.html#enums">enum</a> of three cases. Its body is driven by a <code>mind</code>, a <code>let</code> whose default is a <code>match</code> over the stance (<a href="control-flow.html#match">Control flow</a>), which must name every case, choosing one behavior from the npcbehave package (<a href="behaviors.html">Package behaviors</a>); <code>drivenBy: mind</code> hands the body to it (<a href="control.html">Who is in control</a>). The boss, by contrast, is a body with no driver: nothing decides for it. <code>npcbehave.guard</code> stands for the package's guard character (hold a post, investigate, chase what it sees, go back), and pursuing is one of its steering behaviors; a flanking mind is not in the package, so <code>npcbehave.flank</code> is a name a world could not yet use.</p>
+
+      <h3 id="spawning-twenty-once">Spawning twenty, once</h3>
+      <p><code>became(health &lt; 0.5)</code> is a condition as a <a href="events.html">trigger</a>: it fires once, at the moment the health falls below half, however often the health changes. The acting block (<a href="blocks.html#acting">Blocks</a>) first checks <code>summoned</code>, so a boss healed and hurt again does not summon twice, then loops with Cone's <code>each i in 0 ..&lt; 20</code>, the numbers 0 to 19 (<a href="control-flow.html#each">Control flow: each</a>). Each turn is one <code>spawn</code> (<a href="actions.html">Actions: spawn and remove</a>): a copy of <code>troll</code> made while the world runs, as a child of <code>army</code>, numbered like a list's elements (<code>army.troll[0]</code> to <code>army.troll[19]</code>), at the <code>i</code>-th of twenty places round a ring 6 m from the boss. <code>oneOf([guard, charge, flank], seed: i)</code> draws each troll's stance from a seed of its own, so every machine makes the same army: troll 7 is always a flanker. Because <code>army</code> is the boss's child, removing the boss removes the army (<a href="parts.html">Parts: a path carries ownership</a>).</p>
+
+      <h3 id="health-bar">The health bar</h3>
+      <p><code>bossBar</code> holds an <a href="images.html">image</a> defined by a <a href="layouts.html">layout</a>: an anchored column, pinned to the top middle of the screen 14 px down, in the HUD's dark-glass style, shown only to a visitor within 40 m of the boss. <code>you</code> is the visitor whose picture this is (<a href="overlays.html">Overlays</a>). Inside, a stack of two boxes: the groove filling the stack, and the fill pinned from the left edge to <code>boss.health</code> of the way across, so the bar shortens as the health falls with no line anywhere moving it. The layout is a <code>calc</code>: worked out again whenever what it reads changes, here the health, and laid out again only where it changed.</p>
+
+      <h3 id="red-edge">The red edge</h3>
+      <p>A meta effect is an image over the whole picture whose strength follows the visitor's state (<a href="overlays.html">Overlays: meta effects</a>). Its strength is the author's formula over two values (<a href="subscriptions.html">Subscriptions: several effects on one value</a>): <code>low</code>, a <code>calc</code> of the visitor's health that rises from 0 at 30% health to 1 at none, and <code>flash</code>, a <code>var</code> set at each blow in proportion to its cost and faded out over 0.8 s. The fade counts <code>real</code> time, the person's, not the world's, because it is about the person (<a href="values.html#time">Values: clocks</a>). All three values (with <code>strength</code>, a <code>calc</code> of the two) have <code>lives: client</code>: each visitor's machine keeps its own, and no one else's picture glows (<a href="distribution.html#cameras">Distribution</a>). The glow itself is two boxes 48 px wide at the left and right edges, each filled with a straight-line gradient from red at the edge to clear.</p>
+
+      <h3 id="visitors-picture">The visitor's picture</h3>
+      <p>The last expression is the composite (<a href="images.html">Images: compositing</a>): the camera's picture, the glow added over it (light added, as a glow is), then the HUD and the boss bar laid over by their transparency. The browser's own controls are always composited last, whatever the world writes.</p>
+
+      <p><a href="ex-person.html">&larr; A villager</a> | <a href="index.html">Contents</a> | <a href="ex-dialogue.html">A shopkeeper's dialogue &rarr;</a></p>
+    </div>
+  </body>
+</html>

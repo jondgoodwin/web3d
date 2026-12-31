@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>What ConeScript Is - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">What ConeScript Is</div>
+    </div>
+    <div class="text">
+      <p>ConeScript is the language a world for the 3-D web is written in. A world arrives as ConeScript, is checked, is built on the server and on each visitor's machine, and then runs. This page says what kind of thing a ConeScript text describes, how it differs from a program, what it leaves out on purpose, and how the rest of this manual is laid out and should be read.</p>
+
+      <h2 id="world-not-a-program">A world, not a program</h2>
+
+      <p>Every language embodies a paradigm: what it represents, and the surroundings it runs in. A general-purpose language such as Cone represents a <b>program</b>: one process acting on memory, whose code runs when something calls it. ConeScript represents a <b>world</b>: shared, alive, placed in space and in time, seen by many people at once through many cameras, on machines that trust neither each other nor the content.</p>
+
+      <p>So the differences are not confined to ConeScript's types. They run through the whole language. The ten differences:</p>
+
+      <table>
+        <tr><th>Difference</th><th>What it means in the language</th><th>Where in this manual</th></tr>
+        <tr><td><b>Logic hunts for what happens</b></td><td>Nothing calls a lantern. Its logic says what it watches for (dusk; someone within 4 m; a condition becoming true, <code>became(c)</code>; a condition holding for a time, <code>held(c, for: d)</code>) and decides, when that happens, whether to act. Values defined from other values follow their inputs as a spreadsheet's cells follow theirs.</td><td><a href="subscriptions.html">Subscriptions</a>, <a href="events.html">Events</a></td></tr>
+        <tr><td><b>Time is in the language</b></td><td>Animators move values over time; every duration names its clock; an animator may begin at a moment already past, so a machine that arrives late agrees with one that was there.</td><td><a href="values.html#time">Values: time</a>, <a href="animators.html">Animators</a></td></tr>
+        <tr><td><b>Space is in the language</b></td><td>Every placed thing has a frame, of a few kinds, and an identity by its path in a tree: <code>pathLanterns.lantern[12].glass</code>.</td><td><a href="parts.html">Parts</a>, <a href="frames.html">Frames</a></td></tr>
+        <tr><td><b>Distribution is in the language</b></td><td>A value lives on the client, the server or both; a server-only value is never sent; only acts cross the network, and each visitor's machine shows them its own way.</td><td><a href="distribution.html">Distribution</a></td></tr>
+        <tr><td><b>Many people at once</b></td><td>Some values exist once per visitor, with a lifetime; some once per camera (the rain round each eye, a speech bubble in each visitor's picture).</td><td><a href="values.html#tables">Values: tables keyed by body</a>, <a href="distribution.html">Distribution</a></td></tr>
+        <tr><td><b>Generation</b></td><td>Most of a world is made, not stored: from a recipe and a seed, so every machine makes the same rocks; some values are drawn afresh each run; descriptions become products at the resolution needed.</td><td><a href="construction.html">Construction</a>, <a href="generators.html">Generators</a></td></tr>
+        <tr><td><b>Discipline</b></td><td>Blocks that define a value are pure and never act; every block runs within a budget, so one world's script cannot stall a shared server.</td><td><a href="blocks.html">Blocks</a>, <a href="control-flow.html#bounded">Bounded running</a></td></tr>
+        <tr><td><b>Arrival</b></td><td>Content arrives into a running world: a visitor joins late, an object is built while others walk about, approved packages from strangers join the vocabulary.</td><td><a href="loading.html">Loading</a>, <a href="packages.html">Packages</a></td></tr>
+        <tr><td><b>Perception crosses dimensions</b></td><td>2D and 3D are composed both ways, and the pointer is routed back through the composition.</td><td><a href="images.html">Images</a>, <a href="overlays.html">Overlays</a></td></tr>
+        <tr><td><b>Authoring</b></td><td>Fields carry units, ranges, defaults and descriptions for the tools people build worlds with.</td><td><a href="values.html#units">Values: units and ranges</a>, <a href="fields.html">Fields</a></td></tr>
+      </table>
+
+      <p>The same contrast as a table, a program beside a world:</p>
+
+      <table>
+        <tr><th></th><th>A program (Cone)</th><th>A world (ConeScript)</th></tr>
+        <tr><td>What runs code</td><td>a call</td><td>something happening: a message, a change, a clock</td></tr>
+        <tr><td>Time</td><td>outside the language</td><td>a value, with named clocks and animators</td></tr>
+        <tr><td>Where data is</td><td>memory, by address</td><td>a tree of named things, by path and frame</td></tr>
+        <tr><td>Machines</td><td>one process</td><td>a server and many visitors, values placed on each</td></tr>
+        <tr><td>Users</td><td>one or none</td><td>many at once, values per visitor and per camera</td></tr>
+        <tr><td>Data</td><td>stored</td><td>made from recipes and seeds, at the resolution needed</td></tr>
+        <tr><td>Trust</td><td>the program trusts itself</td><td>neither machines nor content trust each other: budgets, purity</td></tr>
+        <tr><td>Starting</td><td>from nothing</td><td>into a world already running</td></tr>
+        <tr><td>Output</td><td>whatever it writes</td><td>2D and 3D composed, the pointer routed back</td></tr>
+      </table>
+
+      <h2 id="principles">Principles</h2>
+
+      <p>Four groups of principles shape the language. Each is stated with its reason, so that an author knows what the language will and will not do for them.</p>
+
+      <h3 id="1-the-goal-a-world-as">1. The goal: a world as downloadable files</h3>
+      <p>The language captures content creation flexibly enough that a world can be described in files, downloaded and run. Any world is meant to be describable, not only one particular world.</p>
+
+      <h3 id="2-quality-and-speed-held-in">2. Quality and speed, held in balance</h3>
+      <p>The language aims at picture quality against latency, and so at worlds that are:</p>
+      <ul>
+        <li>high in fidelity: very high-quality worlds are possible;</li>
+        <li>small on the wire;</li>
+        <li>fast to hydrate into a running world;</li>
+        <li>fast to execute once hydrated;</li>
+        <li>cheap when far away and rich when near: a far copy of a thing is cheap, a near copy rich.</li>
+      </ul>
+
+      <h3 id="3-content-says-what-the-engine">3. Content says what; the engine decides how</h3>
+      <ul>
+        <li><b>Content states requirements, never resource choices.</b> The engine may meet them differently by distance or hardware.</li>
+        <li><b>Capability lives in named, composable tools from packages.</b> Authors compose them, and ask package owners for more.</li>
+        <li><b>Mechanisms, not policy.</b> The language provides mechanisms; each world's designer chooses the policy.</li>
+        <li><b>Deterministic.</b> The same description builds the same thing on every machine, so worlds agree and results cache by hash.</li>
+      </ul>
+
+      <h3 id="4-people-work-through-tools-what">4. People work through tools; what is stored is their intent, at its smallest</h3>
+      <ul>
+        <li>The description, the tools it calls, and how descriptions are produced (editors, AI, fitting to a scan) are kept apart. Production happens outside the language.</li>
+        <li>An edit is renormalized, never stored as "original plus a change". If an artist draws a balloon's path and later edits it, what is stored is the smallest description of the new path that, sent over the wire, achieves what they want.</li>
+        <li>Normal form: no dead steps, a fixed order, the highest-level tool that does the job, every exposed amount kept.</li>
+      </ul>
+
+      <h2 id="what-a-world-is-made-of">What a world is made of</h2>
+
+      <p>Six requirements:</p>
+      <ol>
+        <li><b>A tree of named things.</b> A named thing's path is its identity and its place of ownership, and paths are how things refer to each other. The first word of a line says what the line makes: a <code>world</code>, a <code>part</code> (a placed, physical thing), a <code>folder</code>, a <code>material</code>, a <code>light</code>, a <code>model</code> and so on. Each is a unit of organization, as a module is in Cone: a namespace with a path, holding members: child things, values (<code>let</code>, <code>var</code> and <code>calc</code>), functions, triggers, materials, layouts, sounds and files (<a href="parts.html#kinds">Parts: the kinds of named thing</a>).</li>
+        <li><b>Models and copies.</b> A model is written to be copied, and any placed part can be copied too. Naming the model makes a copy that follows the model except where it says otherwise (<a href="models.html">Models</a>).</li>
+        <li><b>Values and expressions,</b> kept live: a value defined from others is recomputed when its inputs change, the clock among them (<a href="values.html">Values</a>, <a href="expressions.html">Expressions</a>, <a href="subscriptions.html">Subscriptions</a>).</li>
+        <li><b>Handlers:</b> when something happens and a condition holds, change values or send requests to tools and engines (<a href="events.html">Events</a>, <a href="actions.html">Actions</a>).</li>
+        <li><b>Bounded procedures</b> inside handlers and construction: conditions, loops, named values (<a href="blocks.html">Blocks</a>, <a href="control-flow.html">Control flow</a>).</li>
+        <li><b>A seed, and where a value lives</b> (client, server or both), as properties of generation and state (<a href="distribution.html">Distribution</a>).</li>
+      </ol>
+
+      <p>Values change in exactly three ways: a <b>formula</b> defines a value from others (<code>calc name: type = expression</code>, or a setting written as <code>name: expression</code> on its part's line), and is worked out again whenever what it reads changes; an <b>event</b> does something once when something happens, <code>on(trigger, action, ...)</code>; an <b>animator</b> is built as a value, then started, and moves a value over time in the tick beside physics: one of the library's kinds, or one the world writes as a step function (<a href="animators.html#your-own">Animators: your own</a>). Part 3 of this manual covers each.</p>
+
+      <h2 id="what-conescript-leaves-out-and-why">What ConeScript leaves out, and why</h2>
+
+      <p>Absent by design: memory management, concurrency, resource strategy, and building new tools. They follow from one principle:</p>
+
+      <blockquote><b>Content states requirements; resources are the implementation's business.</b> Content says how the world looks and behaves. How fast, how much memory, what latency, and how work is divided are decided below, by libraries and the engine.</blockquote>
+
+      <p>Content may state priorities and qualities of experience ("this responds instantly when touched"), never mechanisms. Capability lives in the tools, not in the world's own logic: world authors compose the browser's tools; when they need more, the tool is extended and every world gains it.</p>
+
+      <p>So, compared with Cone, ConeScript has no permissions (<code>uni</code>, <code>mut</code> references), no regions or allocators, no borrowing or lifetimes, no raw pointers, no <code>trust</code> blocks, and no threads or actors. What remains of Cone is its fundamentals: local names, expressions, blocks whose last line, written without a semicolon, is their value, functions and closures, <code>if</code>, <code>match</code>, <code>while</code> and <code>each</code>, structs, enums, options, results, lists and tuples. Those are written as in Cone, and the pages of Part 1 say where ConeScript simplifies them.</p>
+
+      <h3 id="layers-of-logic">Layers of logic</h3>
+
+      <p>Logic in a world comes in layers, each able to do more than the one before. The layers are how the ceiling on world logic (below) is stated: a capability that needs more than the top layers a world's own models may reach belongs in a package.</p>
+
+      <table>
+        <tr><th>Layer</th><th>What it can do</th><th>Examples</th></tr>
+        <tr><td><b>Expression</b></td><td>compute a value from other values</td><td>a lantern's height from the ground; a glow share for the glass</td></tr>
+        <tr><td><b>Value over time</b></td><td>a value as a function of the clock</td><td>the lamps' schedule; the balloon's ride; the rocking chair</td></tr>
+        <tr><td><b>Rule</b></td><td>when something happens and a condition holds, do something</td><td>come near and the glass wakes; a button; a hard landing</td></tr>
+        <tr><td><b>Handler and state machine</b></td><td>a model's response to messages, changing its state across several states</td><td>a lantern's dusk, dawn and touch; a monster's charge and stagger</td></tr>
+        <tr><td><b>Procedure</b></td><td>conditions, loops and named values</td><td>construction pipelines; a counted loop that places the lanterns</td></tr>
+        <tr><td><b>Library call by name</b></td><td>hand a whole behavior to a package</td><td>a villager's walking and wandering; a flock of forty swallows; a gait</td></tr>
+      </table>
+
+      <h2 id="relation-to-cone">Relation to Cone</h2>
+
+      <p>ConeScript's fundamentals are <b>compatible</b> with Cone's: a block, an <code>if</code> or an <code>each</code> written in ConeScript is a Cone block, <code>if</code> or <code>each</code>, minus anything about memory. The world constructs (named things, <code>let</code>, <code>var</code> and <code>calc</code> values, <code>on</code>, animators, durations that name their clock) have no counterpart in Cone and have their own spellings. Whether the finished notation stays Cone-like is still to be decided; this manual uses one provisional syntax throughout so the pages can be read together.</p>
+
+      <p>Cone itself is still the language of what lies below a world: the browser, its engines and its packages are written in Cone, and so would be any approved extension (<a href="packages.html">Packages</a>).</p>
+
+      <h2 id="how-to-read-this-manual">How to read this manual</h2>
+
+      <h3 id="order-of-each-page">The order of each page</h3>
+      <p>Every reference page runs in the same order:</p>
+      <ol>
+        <li><b>What it is,</b> in plain language.</li>
+        <li><b>How you write it:</b> the syntax, with small examples.</li>
+        <li><b>What it means:</b> when it runs, where it runs, what it may not do.</li>
+        <li><b>How it connects</b> to the rest of the language.</li>
+        <li><b>Open questions:</b> only the real ones.</li>
+      </ol>
+
+      <h3 id="examples">Examples</h3>
+      <p>A package named in an example is a real package. A line that carries <code>// illustration</code> shows a capability that no package provides yet, written as a vocabulary name.</p>
+
+      <h3 id="syntax-in-brief">The syntax, in brief</h3>
+      <ul>
+        <li><b>Fundamentals use Cone's syntax.</b> Local names are <code>let x = ...;</code> (fixed) and <code>var x = ...;</code> (changeable); functions are <code>fn name(a: T, b: U) R { ... }</code>; blocks are in braces, statements end with a semicolon, except a last line that gives the block's value, which is written without one.</li>
+        <li><b>World constructs have their own spellings, all of them minimal forms.</b> A named thing is declared with a word for what it makes, then its name: <code>part name</code>, <code>material name</code>, <code>light name</code>. Then comes optionally <code>: what</code> (a call that makes a shape, a light or a sound, or a model to copy), then named options separated by commas: <code>part lamp: lanternHead(panel: p), at: (x, y, z), rotation: rotation(0.3 rad)</code>. Its body (values, members, rules, calls) sits between braces after it, and registrations with the engines are calls in that body that name the thing, <code>solid(self, ...)</code>; a zone is declared there too, <code>zone name: shape</code>.</li>
+        <li>A declared value always states its type, and is one of three kinds. A <code>let</code> is fixed: <code>let name: type = value</code>. A <code>var</code> may be changed by rules, animators, physics or a visitor: <code>var name: type = value</code>. A <code>calc</code> is worked out again whenever what it reads changes, in dependency order, and a loop is rejected when the world loads: <code>calc name: type = formula</code>. A <code>let</code> whose formula reads something changeable is an error (did you mean <code>calc</code>?). Then come named options: <code>within: lo ..= hi</code>, <code>common: true</code>, <code>lives: client</code> (or <code>server</code>, <code>both</code>). A built-in setting such as <code>at</code> or <code>tint</code> is written on the part's own line, and is declared <code>var</code> in the part's block, with no type, when rules or animators change it: <code>var at = (2, 0, 1);</code>.</li>
+        <li>A copy names the model: <code>part wallLantern1: wallLantern, at: (-0.7, 2.4, 0)</code>, or calls it with values, <code>lanternHead(panel: p)</code>.</li>
+        <li>An amount per duration on a clock is a <code>rate</code>: <code>rate(0.02, per: 1 s)</code> (<a href="values.html#rates">Values: rates</a>).</li>
+        <li><b>One argument rule everywhere.</b> A parameter without a default is required and may be given by position, in declared order, or by name; a parameter with a default must be named. Positional arguments come first, and after the first named argument every argument is named. A function that takes any number of like values takes them as one list: <code>together([a, b])</code> (<a href="expressions.html#first-argument">Expressions: the argument rule</a>).</li>
+        <li>Other spellings: <code>on(trigger, action)</code>, which takes one action, so several become an acting block, <code>on(trigger, { a; b; })</code>, and which sits inside the part's braces when it is about that part; durations count the sim clock, the default, so <code>0.4 s</code> is written with no <code>sim(...)</code>, and <code>world(15 min)</code>, <code>real(0.2 s)</code>; paths <code>a.b.c</code>, numbered parts <code>lantern[12]</code>, the parent <code>self.parent</code>; value access <code>part.name</code>: one dot, Cone's, reaches a part's children and its values alike.</li>
+        <li>Inside a <code>calc</code> and <code>on</code>, a block may be written in Cone form, in braces.</li>
+        <li>Names follow Cone's rules: camelCase (<code>lampLevel</code>, <code>lanternHead</code>) (<a href="expressions.html">Expressions</a>).</li>
+        <li>Comments start with <code>//</code> everywhere: in world declarations and inside Cone-form blocks.</li>
+      </ul>
+
+      <h3 id="minimal-first">Minimal forms first</h3>
+      <p>The language starts minimal: every capability is first a plain named function with parameters, and declarations take named options by the same argument rule. Shorthand (sugar) will be added later, only where use shows it helps: where a form is used often and a shorter form reads or writes more clearly.</p>
+
+      <p>A short example in both halves of the syntax, a world's lamp level and its lanterns:</p>
+<pre>
+var lampLevel: fraction = 0, within: 0 ..= 1;                    // the world's; every lamp reads it
+on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), begin: dusk.due)));
+on(dawn, start(transition(lampLevel, to: 0, over: world(15 min), begin: dawn.due)));
+
+model pathLantern {                       // a model only: not itself in the world
+  calc near      : bool = occupied(post.nearby, by: me), lives: client;   // each visitor's own
+  let nearGain   : number = 1.45, within: 1 ..= 2;       // fixed: a named number
+  var gain       : number = 1, within: 1 ..= nearGain;
+  calc gainTarget: number = {                            // a value block in Cone form
+    let lit = lampLevel &gt; 0;
+    if near &amp;&amp; lit { nearGain } else { 1 }
+  }, within: 1 ..= nearGain;
+  part post: stake(), material: materials.lanternBlack {
+    zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
+  }
+  on(created, start(chase(gain, toward: gainTarget, speed: rate(nearGain - 1, per: 0.4 s))));
+}
+</pre>
+      <p>The first lines are world constructs; the braces hold an ordinary Cone block whose last line, written without a semicolon, is its value. (<code>gainTarget</code> is written out as its own <code>calc</code> only to show a block; the <code>if</code> could equally sit inside the <code>chase</code>.)</p>
+
+      <h2 id="parts-of-this-manual">The parts of this manual</h2>
+      <ul>
+        <li><b>Part 1, The common start:</b> what both halves need: values, expressions, blocks, functions, control flow and text (the Cone-compatible core, plus what a world adds to it: units, clocks, positions, colors, tables keyed by body, value blocks versus acting blocks, structured dialogue), then parts and the world tree, fields, models and copies, frames.</li>
+        <li><b>Part 2, How a world looks:</b> construction pipelines, recipes, sculpting, generators, open functions, fitted products, terrain, materials, textures, lights, sky and weather, effects, sounds, cameras and views, and the 2D pages (images, layouts, overlays).</li>
+        <li><b>Part 3, How a world comes alive:</b> subscriptions, events, actions, animators, physics, then who is in control: visitors and their actions, avatars, package behaviors; then quests, crafting and getting better.</li>
+        <li><b>Part 4, The browser and the network:</b> loading, worlds, scenes and portals, the vocabulary and packages, distribution, what lies outside the content.</li>
+        <li><b>Appendix:</b> worked examples, and every page's open questions gathered.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>The encoding.</b> Whether ConeScript is finally written as a layer of Cone or as a notation of its own is decided after the requirements are settled; the paradigm already differs from Cone's at each of the ten points.</li>
+        <li><b>Which differences are language and which are vocabulary.</b> Time and space could be mostly library (clocks and frames as types); distribution and purity cannot, because they are rules about what code may do.</li>
+        <li><b>The ceiling on world logic:</b> how far up the layers of logic a world's own models may go before a capability belongs in a package.</li>
+      </ul>
+
+      <p><a href="index.html">Contents</a> | <a href="values.html">Next: Values and types &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Sculpting - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Sculpting</div>
+    </div>
+    <div class="text">
+      <p>A world never sends a finished shape as a list of points. It sends how the shape is made: an outline turned on a lathe, a box with its edges rounded, a horn swept along a curve and ribbed. This page is the sculptor's kit: every tool a shape may use, in four groups, with what each makes or does, in plain words, and a short example for each group. How a shape is written (a shape is a function) is on <a href="construction.html">Construction</a>; each tool's exact call, with its parameters, units and defaults, is in the <a href="shape-tools.html">Appendix: shape tools</a>.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Shape</dt><dd>A value of type <code>shape</code>: a surface of faces (mostly four-cornered) joined edge to edge, with named values on its points, edges and faces. Every tool here takes shapes and returns a new shape.</dd>
+        <dt>Outline</dt><dd>A flat line of points in (x, y), open or closed: the cross-section a solid is made from. Its type is <code>outline</code>.</dd>
+        <dt>Spine</dt><dd>A line of points in space, open or closed, that an outline is carried along. Its type is <code>spine</code>. It is called a spine, not a path, so that it is never confused with the path of a part (<code>a.b</code>).</dd>
+        <dt>Frame</dt><dd>A place on a spine and three directions there: the way the spine runs, and the two directions across it in which an outline is laid.</dd>
+        <dt>Channel</dt><dd>A named value on every point (or edge, or face) of a shape, left by one tool for a later one to read: how far along a lathe the point was, how sharp an edge is.</dd>
+        <dt>Selection</dt><dd>A way of naming some of a shape's faces, edges or points without numbering them: those facing up, those inside a box, the sharp edges.</dd>
+        <dt>Catmull-Clark</dt><dd>The usual smoothing: each level splits every four-cornered face into four and moves each point toward a weighted middle of its neighbors, so a coarse cage of faces becomes a smooth surface.</dd>
+      </dl>
+
+      <h2 id="how-a-world-uses-them">How a world uses them</h2>
+      <p>A shape is a function whose result is a shape: <code>fn name(param: type, ...) shape { block }</code>. Inside its block it calls these tools; the block's last line is the shape. Several pieces are joined into one by <code>join([...])</code> (<a href="blocks.html#join">Blocks: joining shapes</a>). A part draws one shape in one material: <code>part glass: panes(size), material: materials.lanternGlass</code>. Tools are pure: each makes a new shape from its inputs and changes nothing, and the same inputs give the same shape on every machine.</p>
+      <ul>
+        <li><b>Coordinates:</b> meters, right-handed, x to the right, y up, z toward the viewer. A point is <code>(x, y, z)</code>; an outline's point is <code>(x, y)</code>. The directions <code>up</code>, <code>down</code>, <code>left</code>, <code>right</code>, <code>front</code> (toward the viewer) and <code>back</code> have names.</li>
+        <li><b>Angles carry their unit:</b> <code>90 deg</code>, <code>1.2 rad</code>. A positive turn is counterclockwise seen from the tip of its axis.</li>
+        <li><b>Sizes:</b> a box takes its size, as in <code>box(width: 0.14, height: 0.02, depth: 0.14)</code>, and stands with the middle of its foot on the origin. A shape is moved into place with <code>move</code>, or by the line that names it.</li>
+        <li><b>Arguments:</b> a parameter without a default may be given by position, in declared order, or by name; a parameter with a default must be named: <code>subdivide(cage, levels: 2)</code> (<a href="expressions.html#first-argument">Expressions: calls</a>).</li>
+        <li><b>Resolution is a count</b> the content states: <code>steps: 14</code>, <code>segments: 32</code>, <code>levels: 2</code>. Saying instead "looks round at 1 m" and letting the browser choose the count is a later convenience written over the counts, not a replacement for them.</li>
+      </ul>
+
+      <h2 id="1-outlines-and-spines">1. Outlines and spines</h2>
+      <p>Most solids start as a line: a flat outline to turn or sweep, or a spine in space to sweep it along. These tools make those lines, and a spine answers questions about itself.</p>
+      <table>
+        <tr><th>Tool</th><th>What it makes</th></tr>
+        <tr><td><code>outline.points</code></td><td>an outline through the points you list</td></tr>
+        <tr><td><code>outline.polygon</code>, <code>outline.circle</code></td><td>a regular polygon; a circle (a polygon of many sides)</td></tr>
+        <tr><td><code>outline.rectangle</code>, <code>outline.roundedRectangle</code></td><td>a rectangle, with sharp or round corners</td></tr>
+        <tr><td><code>outline.ellipse</code>, <code>outline.arc</code>, <code>outline.star</code></td><td>an ellipse; part of a circle; a star of so many tips</td></tr>
+        <tr><td><code>outline.bezier</code></td><td>a smooth curve from three or four control points</td></tr>
+        <tr><td><code>outline.hull</code></td><td>the tightest convex outline round some points, as a band stretched round pins</td></tr>
+        <tr><td><code>outline.offset</code></td><td>an outline grown outward or shrunk inward by a distance</td></tr>
+        <tr><td><code>outline.roughen</code></td><td>an outline made rough like a coastline, from a seed</td></tr>
+        <tr><td><code>spine.points</code>, <code>spine.line</code></td><td>a spine through points; a straight line</td></tr>
+        <tr><td><code>spine.circle</code>, <code>spine.arc</code>, <code>spine.helix</code></td><td>a circle flat on the ground; part of one; a spiral climbing round the y axis</td></tr>
+        <tr><td><code>spine.through</code></td><td>a smooth curve through every point you list</td></tr>
+        <tr><td><code>spine.bezier</code>, <code>spine.beziers</code></td><td>one smooth curve from control points; several end to end</td></tr>
+      </table>
+      <p id="what-a-spine-answers"><b>What a spine answers.</b> <code>s.length()</code> is its length. <code>s.frameAt(distance)</code> is the frame that far along. <code>s.spotAt(distance, across: meters)</code> is the point (x, y, z) that far along, moved sideways: to the right looking along the spine, to the left when <code>across</code> is negative. <code>s.fromEnd(distance)</code> is the distance along of the place that far back from the end, so a place counted back from the end needs no arithmetic with the length. <code>s.points()</code> are the spine's points as it was built, one for each piece. <code>s.nearest(p, within: d)</code> is the distance from a place to the spine and the distance along at the nearest point, or <code>None</code> if the spine is farther than <code>d</code>; <code>s.indexAt(along)</code> and <code>s.alongAt(index)</code> turn a distance along into the number of the control point there (with a fraction for the way to the next) and back. <code>s.headingAt(along)</code> is the direction the spine runs there, and <code>s.pointNamed(name)</code> the distance along at a point given a name when the spine was built. Distances below 0 or past the end are accepted: the ends carry on straight. A feature the land holds, such as the walkway (<a href="terrain.html">Terrain</a>), is a spine laid on the ground and answers the same questions; its spots are on the ground. The full table is <a href="shape-tools.html#what-a-spine-answers">Shape tools: what a spine answers</a>. A closed outline also answers <code>o.contains(p)</code>, whether a place lies inside it, which is how a flat area of the land is stated.</p>
+<pre>
+let stake = [(0, -0.22), (0.008, -0.20), (0.018, -0.12), (0.018, 0.244), (0, 0.244)];   // (out from the axis, up)
+let lid   = outline.roundedRectangle(width: 0.4, height: 0.25, radius: 0.03);
+let rail  = spine.through(points: [(0, 1, 0), (2, 1.2, -1), (4, 1, 0)], segments: 12);
+let spot  = walkway.spotAt(walkway.fromEnd(1.8 m), across: -1.5 m);    // 1.8 m back from the end, 1.5 m to its left
+</pre>
+      <p>A list of flat points, like <code>stake</code>, can be given wherever an outline is wanted: it is an open outline through them.</p>
+
+      <h2 id="2-making-solids">2. Making solids</h2>
+      <p>A solid is made either whole, from a few numbers (a <b>primitive</b>), or from an outline (a <b>generator</b>).</p>
+      <table>
+        <tr><th>Tool</th><th>What it makes</th></tr>
+        <tr><td><code>box</code></td><td>a box, from its three sizes or from a range on each axis</td></tr>
+        <tr><td><code>cylinder</code>, <code>cone</code></td><td>a round column; a cone, or a cone with its tip cut off, each standing on the ground plane</td></tr>
+        <tr><td><code>sphere</code>, <code>torus</code></td><td>a ball; a ring like a doughnut</td></tr>
+        <tr><td><code>plane</code>, <code>disc</code></td><td>a flat rectangular sheet facing up, cut into a grid; a flat round one</td></tr>
+        <tr><td><code>face</code></td><td>one flat polygon through points you give, seen from one side</td></tr>
+        <tr><td><code>bar</code></td><td>a straight bar of rectangular section from one point to another, of a given width and thickness</td></tr>
+        <tr><td><code>lathe</code></td><td>an outline turned round an axis, as wood is turned: posts, vases, bulbs, a balloon's envelope. It is a sweep of the outline round a circle.</td></tr>
+        <tr><td><code>extrude</code></td><td>an outline pushed straight out to a depth: a plank, a letter, a wall with a window's outline</td></tr>
+        <tr><td><code>sweep</code></td><td>an outline carried along a spine, perhaps twisting and growing or shrinking: a rope, a rail, a horn</td></tr>
+        <tr><td><code>sweepScaled</code></td><td>the same, the outline's size any function of the way along</td></tr>
+        <tr><td><code>loft</code></td><td>a skin stretched through several different outlines, each placed in a frame you give: a boat's hull through its sections</td></tr>
+        <tr><td><code>loftAlong</code></td><td>the same, the outlines placed at stations along a spine</td></tr>
+      </table>
+      <p><code>sphere</code>, <code>box</code> and <code>cylinder</code> also describe a space rather than a surface: written the same way, they give a <a href="events.html#zones">zone</a> its volume, <code>zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0)</code>.</p>
+
+      <h3 id="worked-example-the-lanterns-roof-by">A worked example: the lantern's roof by loftAlong</h3>
+      <p>The lantern's roof is hipped: its eaves are 19 cm square, it rises shallowly for a little way and then more steeply to a top 10.4 cm square, all within 5 cm of height, and a top block 10 cm square stands on it. Three square outlines at three heights describe it, and <code>loftAlong</code> skins them.</p>
+<pre>
+let hipped = loftAlong(
+  profiles: [outline.rectangle(width: 0.19,  height: 0.19),        // the eaves
+             outline.rectangle(width: 0.14,  height: 0.14),        // the change of pitch
+             outline.rectangle(width: 0.104, height: 0.104)],      // under the top block
+  spine: spine.line(from: (0, 0.388, 0), to: (0, 0.438, 0)),        // 5 cm straight up
+  stations: [0, 0.28, 1],
+  caps: false);                                                     // open at both ends
+</pre>
+      <ul>
+        <li><b>The spine</b> runs straight up the roof's middle, from the eaves at 38.8 cm to the top block's foot at 43.8 cm.</li>
+        <li><b>Each outline lies flat across the spine</b>, as a slice through the roof: its x along the frame's <code>x</code> and its y along the frame's <code>y</code>. On a spine that starts straight up, <code>frame.y</code> points toward <code>front</code> (+z) and <code>frame.x</code> toward <code>left</code> (-x), so a rectangle's <code>height</code> lies along z and its <code>width</code> along x. For squares, as here, it makes no difference.</li>
+        <li><b>A station</b> is where an outline sits, as a fraction of the spine's length from its start. Outline 0 is at 0 (the eaves, 38.8 cm up), outline 1 at 0.28 (1.4 cm higher, at 40.2 cm) and outline 2 at 1 (the top, 43.8 cm). So the first band falls from 19 to 14 cm across in 1.4 cm of height, a shallow pitch, and the second from 14 to 10.4 cm in 3.6 cm, a steeper one.</li>
+        <li><b>Between stations</b> the skin runs straight from each outline's points to the next's (<code>between: 0</code>, <code>smooth: false</code>, the defaults); <code>between: 4, smooth: true</code> would curve it through them.</li>
+        <li><b>Its faces face outward</b>, away from the spine: each closed outline is turned counterclockwise first, so the stations all run the same way.</li>
+        <li><b>The ends.</b> By default (<code>caps: true</code>) each end is closed by one flat face and the result is a closed solid. The lantern's roof passes <code>caps: false</code>: it is a skin only, open at the bottom, where it sits on the fascia, and its top is a <code>face</code> of its own under the top block (<a href="ex-lantern.html">The lanterns</a>).</li>
+      </ul>
+
+      <h2 id="3-combining-and-placing">3. Combining and placing</h2>
+      <p>These put shapes where they belong, copy them, and combine them.</p>
+      <table>
+        <tr><th>Tool</th><th>What it does</th></tr>
+        <tr><td><code>move</code>, <code>turn</code>, <code>scale</code></td><td>moves a shape by an offset; turns it about an axis; scales it, evenly or by a different factor along x, y and z</td></tr>
+        <tr><td><code>join</code></td><td>several shapes as one: <code>join([a, b, c])</code> joins the shapes in its list, which a loop can build with <code>List[shape]() &lt;- ..., each ... yield ...</code></td></tr>
+        <tr><td><code>onBone</code></td><td>a shape tied wholly to one bone of a body; joined with others tied to other bones it makes one skinned part (<a href="fitted.html#attachment-at-run-time">Fitted bodies</a>)</td></tr>
+        <tr><td><code>skinChain</code></td><td>a shape skinned along a chain of bones with the weights blended across each joint (to be built)</td></tr>
+        <tr><td><code>inFrame</code></td><td>a shape written upright about the origin, placed in a frame got from a spine: petals and leaves carried into a stalk's frames (to be built)</td></tr>
+        <tr><td><code>cut</code></td><td>a shape cut by a plane, keeping one side and leaving the cut open: a dome open underneath</td></tr>
+        <tr><td><code>mirror</code></td><td>a shape and its reflection in a plane, the seam stitched (points closer than <code>merge</code> welded; a negative <code>merge</code> stitches nothing)</td></tr>
+        <tr><td><code>symmetrize</code></td><td>one half of a shape kept and the other half replaced by its reflection</td></tr>
+        <tr><td><code>arrayLinear</code>, <code>arrayRadial</code>, <code>arrayAlongSpine</code></td><td>copies in a row; copies round an axis (a tower's battlements, a flower's petals); copies spaced along a spine, each following its turns</td></tr>
+        <tr><td><code>union</code>, <code>difference</code>, <code>intersection</code></td><td>two solids as one; one cut out of the other; only what both hold. Each may crease the line where the two surfaces meet.</td></tr>
+        <tr><td><code>weld</code></td><td>points closer than a distance merged</td></tr>
+        <tr><td><code>bridge</code></td><td>two shapes with an open edge each, joined by a band of faces between those edges</td></tr>
+      </table>
+<pre>
+let side = join([                                          // one side of the lantern's tracery, on the front
+  move(box(width: 0.104, height: 0.008, depth: 0.006), by: (0, 0.292, 0.059)),       // the low rail
+  bar(from: (-0.046, 0.300, 0.059), to: (-0.046, 0.326, 0.059), width: 0.006, thickness: 0.006)
+]);
+let fourWays = List[shape]() &lt;- each f in 0 ..&lt; 4 yield turn(side, by: f * 90 deg, about: up);
+join(fourWays)                                             // the same side, four ways round
+</pre>
+
+      <h2 id="4-changing-a-solid">4. Changing a solid</h2>
+      <p>These change a solid already made: its faces, its detail, its form, its surface.</p>
+
+      <h3 id="selections">Selections</h3>
+      <p>Many of these tools change only part of a shape, so they ask which faces, edges or points. A selection says which, without numbering them:</p>
+      <table>
+        <tr><th>Selection</th><th>What it chooses</th></tr>
+        <tr><td><code>all</code></td><td>everything</td></tr>
+        <tr><td><code>facing(up, within: 20 deg)</code></td><td>the faces that face a direction, give or take an angle</td></tr>
+        <tr><td><code>inBox(y: 1 ..= 2)</code></td><td>what lies inside a box; an axis left out is unbounded</td></tr>
+        <tr><td><code>sharperThan(30 deg)</code></td><td>the edges where the faces meet at more than an angle</td></tr>
+        <tr><td><code>byChannel("tapes")</code></td><td>whatever a channel marks above 0</td></tr>
+        <tr><td><code>boundary</code></td><td>the open edges, with a face on one side only</td></tr>
+        <tr><td><code>where(test)</code></td><td>the points for which a function of the point is true: its position, its direction, its channels</td></tr>
+      </table>
+      <p>Soft selections that fade at their edges (regions) are on <a href="composing.html">Recipes</a>.</p>
+
+      <h3 id="tools">The tools</h3>
+      <table>
+        <tr><th>Tool</th><th>What it does</th></tr>
+        <tr><td colspan="2"><b>Editing faces</b></td></tr>
+        <tr><td><code>extrudeFaces</code></td><td>chosen faces pushed out, with walls back to where they were: a chimney from a roof, a step from a floor</td></tr>
+        <tr><td><code>inset</code></td><td>chosen faces shrunk inside a border, and perhaps pushed in or out: a window's frame and its recess</td></tr>
+        <tr><td><code>solidify</code></td><td>a thin sheet given thickness: a leaf, a cloth, a bowl's wall</td></tr>
+        <tr><td><code>bevel</code>, <code>bevelCorners</code></td><td>chosen edges rounded or cut at an angle; chosen corners cut off</td></tr>
+        <tr><td colspan="2"><b>Refining and reducing</b></td></tr>
+        <tr><td><code>subdivide</code></td><td>a coarse cage smoothed into a fine surface (Catmull-Clark), creased edges kept sharp</td></tr>
+        <tr><td><code>decimate</code></td><td>fewer triangles, losing as little of the form as it can</td></tr>
+        <tr><td><code>dissolvePlanar</code></td><td>faces that lie nearly flat together merged into one</td></tr>
+        <tr><td><code>voxelRemesh</code></td><td>a closed shape rebuilt as an even skin of faces, overlaps and all fused</td></tr>
+        <tr><td><code>multires</code></td><td>a coarse base and stored detail at finer levels: a surface sculpted in an authoring tool</td></tr>
+        <tr><td colspan="2"><b>Deforming</b></td></tr>
+        <tr><td><code>bend</code>, <code>twist</code>, <code>taper</code></td><td>the whole shape curled, wrung, or narrowed toward one end; twist and taper may follow any function of the way along</td></tr>
+        <tr><td><code>deform</code>, <code>deformAlong</code></td><td>every point moved by a function of where it is; or by a function of how far along the shape it is</td></tr>
+        <tr><td><code>curveDeform</code></td><td>the shape laid along a spine, following its bends</td></tr>
+        <tr><td><code>lattice</code></td><td>a cage of control points round the shape; move some and the shape follows smoothly</td></tr>
+        <tr><td><code>smooth</code></td><td>bumps and corners eased, with or without shrinking</td></tr>
+        <tr><td><code>shrinkwrap</code></td><td>the shape pressed onto another's surface</td></tr>
+        <tr><td colspan="2"><b>Detailing</b></td></tr>
+        <tr><td><code>displace</code></td><td>points pushed out or in along the surface's direction, by a channel or by a function of the point</td></tr>
+        <tr><td><code>ribs</code>, <code>marginRing</code></td><td>a channel of rib heights over the generator's along and around: regular ribs; ribs grown as a shell grows them</td></tr>
+        <tr><td><code>roughen</code></td><td>the surface made uneven by seeded noise</td></tr>
+        <tr><td><code>crease</code>, <code>creaseAngle</code></td><td>chosen edges kept sharp through smoothing; how sharp an edge must be to show as an edge when drawn</td></tr>
+        <tr><td><code>uvPlanar</code>, <code>uvBox</code>, <code>uvCylindrical</code>, <code>uvSpherical</code></td><td>new texture coordinates, projected flat from one side, from the three axes, round a cylinder, round a ball</td></tr>
+        <tr><td><code>uvAt</code></td><td>new texture coordinates worked out from each point's place by a function you write</td></tr>
+      </table>
+<pre>
+fn tableTop() shape {                                      // a slab with its edges rounded
+  let slab = move(box(width: 1.2, height: 0.03, depth: 0.8), by: (0, 0.72, 0));
+  bevel(slab, edges: sharperThan(30 deg), width: 4 mm, segments: 3)
+}
+
+fn horn(seed: count) shape {                               // a spiral horn with ribs
+  let swept = sweepScaled(profile: outline.ellipse(width: 2.5, height: 2, segments: 64),
+                          spine: spine.arc(radius: 3.3, from: 0 deg, to: 0.9 rad, segments: 360),
+                          scale: fn(u: fraction) number { 0.36 * (0.03 + 0.97 * (1 - u)) });
+  let ribbed = ribs(swept, into: "ribs", frequency: 22, seed: seed);
+  displace(ribbed, by: fn(p: surfacePoint) meters { p.ribs * 0.14 * 0.36 * (0.03 + 0.97 * (1 - p.along)) })
+}
+</pre>
+      <p>The horn's outline is an ellipse 2.5 by 2, scaled down to 0.36 of that at its root and to almost nothing at its tip; the spine is an arc 3 m long bending through 0.9 rad. <code>ribs</code> leaves a channel <code>ribs</code> of rib heights from 0 to 1; <code>displace</code> reads it, and the sweep's own <code>along</code>, to push each rib out by 0.14 of the horn's radius there.</p>
+
+      <h2 id="channels">Channels</h2>
+      <p>A channel is a named value on every point, edge or face of a shape, left by one tool for a later one. This is how the steps of a shape talk to each other, and content may use them by name.</p>
+      <table>
+        <tr><th>Channel</th><th>On</th><th>Left by</th><th>Read by</th></tr>
+        <tr><td><code>along</code>, <code>around</code></td><td>points</td><td>every generator: <code>along</code> how far the outline had traveled, <code>around</code> where on the outline the point came from, each 0 to 1. A lathe is a sweep of its outline round a circle, so for a lathe <code>along</code> runs round the turn (0 at the start, 1 back where it began) and <code>around</code> runs along the outline (from its first point to its last: up a post, from the mouth to the crown of a balloon), the same meanings as a sweep's</td><td><code>ribs</code>, <code>marginRing</code>; content, as <code>p.along</code></td></tr>
+        <tr><td><code>uv</code></td><td>face corners</td><td>every generator; primitives (each its natural ones); the <code>uv</code> projections and <code>uvAt</code>; <code>mirror</code></td><td>materials; content, as <code>p.uv</code></td></tr>
+        <tr><td><code>crease</code></td><td>edges</td><td><code>crease</code>; booleans with a crease</td><td><code>subdivide</code>, <code>smooth</code>, <code>decimate</code></td></tr>
+        <tr><td>a name of the content's</td><td>points</td><td><code>ribs</code>, <code>marginRing</code> (<code>into: "ribs"</code>)</td><td><code>displace(channel: ...)</code>; <code>byChannel</code>; content, as <code>p.ribs</code></td></tr>
+      </table>
+      <p><b>Content reads</b> a channel by name, in a function a tool runs for each point (<code>p.along</code>, <code>p.ribs</code>), and selects by one (<code>byChannel("ribs")</code>). <b>Content writes</b> its own channels through the tools that write them (<code>ribs</code>, <code>marginRing</code>, <code>crease</code>). Every tool carries every channel through, so after a bend or a subdivision a point still knows where it was in its generator.</p>
+
+      <h2 id="what-a-drawn-shape-gets">What a drawn shape gets</h2>
+      <ul>
+        <li><b>Triangles, from the browser.</b> When a part draws a shape, the browser cuts it into the triangles a graphics card draws. Content never handles triangles.</li>
+        <li><b>Normals.</b> The shading is smooth except across edges sharper than the shape's crease angle, 30 degrees unless <code>creaseAngle(s, angle: 60 deg)</code> says otherwise. A box shows its edges; a lathed post is round. <code>crease</code> is a different thing: it keeps an edge sharp through <code>subdivide</code>.</li>
+        <li><b>Texture coordinates.</b> A generator's own (around and along the outline); a primitive's natural ones (a box 0 to 1 across each face, a sphere round and pole to pole, a cylinder round and along: <a href="shape-tools.html#primitives">Appendix: shape tools</a>); either changed by the <code>uv</code> projections or by <code>uvAt</code>.</li>
+        <li><b>One material.</b> A part draws one shape in one material. A thing of several materials is several parts: the lantern's glass, bulb, roof and tracery are four parts, each its own shape in its own material.</li>
+      </ul>
+
+      <h2 id="other-modellers">Other form makers</h2>
+      <p>Some forms are made better by a package of their own than by sculpting. Each makes a finished form a part draws directly; it is not a <code>shape</code> the tools above change.</p>
+      <table>
+        <tr><th>Package</th><th>What it makes</th><th>See</th></tr>
+        <tr><td><code>sdf</code> and <code>sdfmesh</code></td><td>forms described by distance from a surface, combined by soft blends and cuts, then turned into a surface: blobs, fused organic forms</td><td><a href="composing.html">Recipes</a></td></tr>
+        <tr><td><code>noiserock</code></td><td>a rock of a given size, facets and bumpiness, from a seed</td><td><a href="models.html">Models</a></td></tr>
+        <tr><td><code>weberpenn</code></td><td>a tree of a species, grown from a seed, with its leaves or needles</td><td><a href="generators.html">Generators</a></td></tr>
+        <tr><td><code>leafrosette</code></td><td>a clump of leaves from a center: a hosta, a fern, a cluster of flowers</td><td><a href="generators.html">Generators</a></td></tr>
+        <tr><td><code>terraingen</code>, <code>terrainlod</code></td><td>land: heights shaped and eroded, and ground drawn finer near the eye</td><td><a href="terrain.html">Terrain</a></td></tr>
+        <tr><td><code>humanbody</code></td><td>a person's body from measurements</td><td><a href="ex-person.html">A villager</a></td></tr>
+        <tr><td><code>garmentdrape</code></td><td>cloth cut to a pattern and draped on a body</td><td><a href="fitted.html">Fitted and grown</a></td></tr>
+        <tr><td><code>strandflow</code></td><td>hair and fur, grown from a surface</td><td><a href="fitted.html">Fitted and grown</a></td></tr>
+        <tr><td><code>groundcover</code></td><td>grass, flowers, moss and litter laid over the land by rules</td><td><a href="generators.html">Generators</a></td></tr>
+      </table>
+      <p><b><code>noiserock</code>: the rock recipe.</b> A rock is a pure function of its record and seed. The record's fields and defaults: <code>seed</code> (1), <code>width</code> (0.5), <code>height</code> (0.3), <code>depth</code> (0.4) (half extents, in meters), <code>rings</code> (10), <code>slices</code> (16), <code>facets</code> (7), <code>facetDepth</code> (0.78), <code>bumpAmp</code> (0.16), <code>bumpFreq</code> (1.4), <code>roughAmp</code> (0.025), <code>flatBase</code> (0.55), <code>smooth</code> (false) and <code>tileMeters</code> (2.1). The island's rocks come in three kinds and the edging stones in their own recipe:</p>
+      <table>
+        <tr><th>Recipe</th><th>Fields it sets</th></tr>
+        <tr><td>squat rock</td><td><code>seed: 500 + 17 * v</code>, <code>width: 0.5</code>, <code>height: 0.3</code>, <code>depth: 0.42</code>, <code>facets: 10</code>, <code>facetDepth: 0.7</code>, <code>bumpAmp: 0.12</code>, <code>rings: 9</code>, <code>slices: 14</code></td></tr>
+        <tr><td>tall rock</td><td>the same with <code>width: 0.34</code>, <code>height: 0.55</code>, <code>depth: 0.32</code>, <code>facets: 8</code>, <code>facetDepth: 0.66</code>, <code>bumpAmp: 0.1</code></td></tr>
+        <tr><td>long rock</td><td>the same with <code>width: 0.62</code>, <code>height: 0.32</code>, <code>depth: 0.3</code>, <code>facets: 9</code>, <code>facetDepth: 0.68</code>, <code>bumpAmp: 0.16</code></td></tr>
+        <tr><td>edging stone</td><td><code>seed: 800 + 13 * v</code>, <code>width: 0.12 + 0.025 * (v % 2)</code>, <code>height: 0.075</code>, <code>depth: 0.1 + 0.03 * (v / 2)</code> (whole division), <code>facets: 4</code>, <code>facetDepth: 0.9</code>, <code>bumpAmp: 0.12</code>, <code>flatBase: 0.45</code>, <code>rings: 6</code>, <code>slices: 10</code>, <code>smooth: true</code>, <code>tileMeters: 1.5</code></td></tr>
+      </table>
+      <p>Variant <code>v</code> picks the kind by <code>v % 3</code> for rocks. The rock's granite paint is <code>surfacepatterns</code>' <code>RockParams.granite(size, seed)</code> (<a href="textures.html#pattern-recipes-surfacepatterns">Textures</a>).</p>
+      <p><b><code>leafrosette</code>: three clumps.</b> Each is a record with a <code>seed</code> (1), made into a mesh standing on y = 0:</p>
+      <table>
+        <tr><th>Call</th><th>Fields (defaults)</th><th>The island's</th></tr>
+        <tr><td><code>hostaMesh(HostaParams)</code></td><td><code>leaves</code> (9), <code>length</code> (0.30), <code>width</code> (0.62), <code>across</code> (3), <code>rows</code> (4), <code>droop</code> (70)</td><td><code>seed: 40 + 7 * v</code></td></tr>
+        <tr><td><code>fernMesh(FernParams)</code></td><td><code>fronds</code> (9), <code>length</code> (0.7), <code>pairs</code> (12), <code>leaflet</code> (0.17), <code>arch</code> (95)</td><td><code>seed: 60 + 11 * v</code></td></tr>
+        <tr><td><code>flowerClumpMesh(FlowerParams)</code></td><td><code>flowers</code> (5), <code>height</code> (0.30), <code>spread</code> (0.12), <code>petals</code> (8), <code>head</code> (0.025)</td><td><code>seed: 80 + 5 * v</code>, <code>flowers: 4 + 3 * (v % 2)</code>, <code>height: 0.38</code>, <code>head: 0.036</code>, <code>spread: 0.16</code></td></tr>
+      </table>
+      <p>Brush strokes (<code>sculptbrush</code>: a brush drawn along a curve over a shape, to raise a muscle, carve a crease or comb a mane) are sculpting tools like the rest: a world states its strokes, and the browser replays them on arrival, the same on every machine. How a stroke is written is still to be designed. <code>quadremesh</code> (rebuilding a surface as tidy four-cornered faces) and <code>shapefit</code> (measuring and fitting) are tools for making worlds, used by authoring programs; they are not content vocabulary.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+      <ul>
+        <li><b>The program is the asset.</b> A shape is sent as its calls and their numbers; the surface is made on each machine, the same everywhere, so a hash of it can be checked.</li>
+        <li><b>A refused input drops the part, and the rest of the world loads.</b> A tool that cannot do what it is asked (a boolean of a shape that is not closed, a bevel of an open edge) leaves out the part it was making when the world is loaded, with a message naming the part and saying why. Every other part is built. Content never reads a list of problems.</li>
+        <li><b>Each subdivision level is a level of detail.</b> A browser could choose how many levels to build by distance.</li>
+      </ul>
+
+      <h2 id="limits-of-the-tools-today">Limits of the tools today</h2>
+      <ul>
+        <li><b>Bevel</b> has no widths in percent, no custom profiles, sharp mitres only, and cannot bevel open edges.</li>
+        <li><b>Mirror does not cut</b> a face that crosses its plane; <code>symmetrize</code> does.</li>
+        <li><b>Sweep has no mitre</b> at a spine's sharp corners: sample a curve finely instead.</li>
+        <li><b>Inset</b> has no outset; <b>voxel remesh</b> refuses an open shape.</li>
+        <li><b>Distance fields</b> come out with sharp edges rounded.</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="shape-tools.html">Appendix: shape tools</a>: every tool's exact parameters.</li>
+        <li><a href="construction.html">Construction pipelines</a>: how a shape is written and when it is built.</li>
+        <li><a href="composing.html">Recipes</a>: regions, landmarks and levels for shapes.</li>
+        <li><a href="open-functions.html">Open functions</a>: the functions <code>sweepScaled</code>, <code>deform</code>, <code>displace</code> and <code>where</code> take.</li>
+        <li><a href="fitted.html">Fitted and grown</a>: shapes fitted onto other shapes.</li>
+        <li><a href="textures.html">Textures</a>: the <code>uv</code> channel and what reads it.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>How a sculpted surface travels.</b> Strokes, a coarse base with stored detail (<code>multires</code>), or not as content at all.</li>
+        <li><b>Method or shape:</b> a swept horn or a distance-field horn; does content name the tool or describe the shape?</li>
+        <li><b>Versioning:</b> a shape's meaning depends on its tools' versions; how a tool's version is stated and kept is not designed.</li>
+      </ol>
+
+      <p><a href="composing.html">&larr; Composing the tools</a> | <a href="index.html">Contents</a> | <a href="sculpt-story.html">Sculpting, narrative draft &rarr;</a></p>
+    </div>
+  </body>
+</html>

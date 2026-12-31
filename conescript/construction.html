@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Construction Pipelines - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Construction Pipelines</div>
+    </div>
+    <div class="text">
+      <p>A world never carries a finished shape as a list of points. It carries a short program that makes the points: which tools to use, in what order, with which numbers. That program is a <b>construction pipeline</b>. It runs when the world is built on a machine, and what it leaves behind (a surface to draw, a solid to walk into, a texture, a grid of heights) are the part's <b>products</b>. This page says what a pipeline is, how a shape is written, when and where it runs, and what it may and may not do. The tools themselves are on <a href="sculpt.html">Sculpting</a>, and each tool's exact call in the <a href="shape-tools.html">Appendix: shape tools</a>; populations made by rules are on <a href="generators.html">Generators</a>; logic a world hands to a tool is on <a href="open-functions.html">Open functions</a>.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>Shape</dt><dd>A value of type <code>shape</code>: a surface of faces (mostly four-cornered) joined edge to edge, with named values on its points and edges, called <b>channels</b>. Every shape tool takes shapes and returns a new one.</dd>
+        <dt>Product</dt><dd>One result of building a part, made for one consumer: triangles for the renderer, a solid for physics, triangles for picking, a navigation mesh for minds.</dd>
+        <dt>Build</dt><dd>Rotation a world's description into running state on a machine. Pipelines run here.</dd>
+        <dt>Tool</dt><dd>A named, typed operation from the browser's vocabulary, such as <code>lathe</code> or <code>subdivide</code>. Its code ships with the browser.</dd>
+      </dl>
+
+      <h2 id="what-a-pipeline-is">What a pipeline is</h2>
+
+      <p>A construction pipeline is logic. Its primitive operations are calls to named tools, each with typed parameters, which may be rich structures such as a whole cage of points or a hairline curve. It may use conditions, loops and named values. It runs at build, and it is deterministic from its seed and its inputs: the same description gives the same products on every machine.</p>
+
+      <p>Pipelines come in four shapes:</p>
+      <table>
+        <tr><th>Shape</th><th>Example</th></tr>
+        <tr><td>A single tool call</td><td>a rock or a tree: one call to a generator with a few numbers and a seed (<code>noiserock</code>, <code>weberpenn</code>, <code>leafrosette</code>)</td></tr>
+        <tr><td>A straight line of calls</td><td>the balloon's envelope: lathe an outline, crease the tapes, push the gores out, subdivide twice</td></tr>
+        <tr><td>Loops and conditions</td><td>the lantern's tracery: one side written once and turned four ways, an arch of eight bars; the groundcover's "if the slope is gentle and it is off the path"</td></tr>
+        <tr><td>Named values, reused</td><td>the lanterns along the walkway: every 2.8 m back from its end, 1.5 m to each side, on the ground</td></tr>
+      </table>
+
+      <p><b>Capability lives in the tools, not in the pipelines.</b> Tools are named, typed and composable. A world composes them; it does not build new tools in its own logic. When a world needs more, the tool's owners extend the tool, and every world gains it. This is why a lantern's stake is one line and not a lathe written out: the world says "lathe this outline in 14 steps", and the browser knows how.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="shape-is-a-function">A shape is a function</h3>
+      <p>A shape is a function whose result is a shape: <code>fn</code>, its name, its parameters, the result type <code>shape</code>, and a block.</p>
+<pre>
+fn name(param: type, ...) shape { block }
+</pre>
+      <ul>
+        <li><b>Where:</b> at a world's top level, or inside a model (or any part). Defined at the top level, every part in the world can draw it.</li>
+        <li><b>What it reads:</b> its parameters, the tools, and <b>fixed values in scope</b>. Without being passed them, it may read any <code>let</code>, which never changes: any <code>let</code> of the part it is written in, own or <code>common</code> (for a shape written in a model, the copy's own values), and the world's <code>let</code>s. That includes a <code>let</code> that holds a shape, such as a lantern head's <code>panel</code>. It never reads a <code>var</code> or a <code>calc</code>. A shape may still take a parameter for what a caller chooses (a head's <code>size</code>), and must for a shape written at the top level that several models call. So a shape stays pure: it is built once for each distinct set of values it reads (its parameters and the <code>let</code>s it names, which change only when the world is edited), and two copies whose values are the same share one build.</li>
+        <li><b>A shape may call another shape,</b> as a function calls a function: <code>tube(from: a, to: b, radius: 3 cm)</code> written once and called eight times in a burner frame. The called shape's result is a shape like any tool's.</li>
+        <li><b>With no inputs</b> it still has its parentheses: <code>fn bracket() shape { ... }</code>, drawn as <code>bracket()</code>.</li>
+        <li><b>A part draws a call</b> in a material with the <code>material:</code> option: <code>part glass: panes(size), material: materials.lanternGlass, at: hangsAt</code> (<a href="parts.html#part-options">Parts: options</a>). A part draws one shape in one material.</li>
+        <li><b>Names:</b> a shape's name and a part's name in the same place are different names, as any two names there are: <code>part post: stake(), material: ...</code>, not <code>part stake: stake()</code>.</li>
+        <li><b>Arguments:</b> a parameter without a default may be given by position, in declared order, or by name; a parameter with a default must be named; positional arguments come first: <code>panes(size)</code>, <code>subdivide(cage, levels: 2)</code>, <code>tube(from: a, to: b, radius: 3 cm)</code> (<a href="expressions.html#first-argument">Expressions: calls</a>).</li>
+        <li><b>Its body is an ordinary block,</b> whose value is its last line. A shape of several pieces joins them with <code>join([...])</code> (<a href="blocks.html#join">Blocks: joining shapes</a>).</li>
+      </ul>
+<pre>
+model lanternHead {
+  let base: meters = 0.24 m, common: true;            // fixed and common: the plinth's underside
+}
+
+model pathLantern: lanternHead(...) {
+  fn stake() shape {                                  // a round stake, 3.6 cm across, 22 cm of it underground
+    lathe(profile: [(0, -0.22), (0.008, -0.20), (0.018, -0.12),
+                    (0.018, base + 4 mm), (0, base + 4 mm)],   // (distance from the axis, height)
+          axis: up, angle: 360 deg, steps: 14)
+  }
+  part post: stake(), material: materials.lanternBlack;
+}
+</pre>
+      <p><code>lathe</code> turns the outline about the y axis in 14 steps; the list of points is an open outline running up the axis on its +x side, so the faces face outward (<a href="shape-tools.html">Appendix: shape tools, generators</a>). <code>axis: up</code> and <code>angle: 360 deg</code> are the defaults, written here to be seen. <code>base</code> is a common <code>let</code> of the head the stake is written in, read by name and never passed: the stake's top is 4 mm above it, wherever the head's measurements are changed. A point's numbers may mix plain numbers (meters) and lengths (<a href="values.html#units-in-shapes">Values: plain numbers in shapes</a>).</p>
+
+      <h3 id="line-of-steps">A line of steps</h3>
+      <p>When one step works on what another made, the steps are written either nested, <code>subdivide(lathe(...), levels: 2)</code>, which reads inside out, or as a block that names each step's product with <code>let</code> and ends with the last step, whose value is the shape (<a href="blocks.html">Blocks</a>). Nest one or two steps; name them when there are more, or when a step uses more than one earlier product. The balloon's envelope is a true pipeline: each step changes what the last one made.</p>
+<pre>
+fn balloonEnvelope() shape {
+  let turned = lathe(profile: outline.bezier(controls: [(0.24, 0), (0.988, 0.62), (1.56, 2.3), (0, 2.2)],
+                                             segments: 24),
+                     axis: up, angle: 360 deg, steps: 96);                 // 24 gores of 4 steps each
+  let onTape = fn(p: surfacePoint) bool { fract(p.along * 24 + 0.001) &lt; 0.002 &amp;&amp; p.around &lt; 0.999 };
+  let taped = crease(turned, edges: where(onTape), sharpness: 2);          // the load tapes, off the crown
+  let bulged = displace(taped, by: fn(p: surfacePoint) meters {
+    let radius = sqrt(p.position.x * p.position.x + p.position.z * p.position.z);   // meters
+    0.045 * radius * sin(180 deg * fract(p.along * 24))                    // each gore pushed out between its tapes
+  });
+  subdivide(bulged, levels: 2)
+}
+</pre>
+      <p>Every name is a tool (<a href="shape-tools.html">Appendix</a>) or the shape's own. <code>lathe</code> leaves on every point its <code>along</code>, the fraction of the turn (0 to 1 round the axis), and its <code>around</code>, how far up the outline it came from. A tape lies where <code>along</code> is a whole number of 24ths, and the crown is where <code>around</code> is 1; <code>where(onTape)</code> chooses the edges both of whose ends are on a tape, and <code>crease</code> marks them sharp for two levels of smoothing. <code>radius</code> is meters: a length times a length is square meters, and its square root meters again (<a href="values.html#units-algebra">Values: units as in algebra</a>), so the function returns the meters <code>displace</code> wants. <code>displace</code> pushes each point out by 0.045 of its distance from the axis, most in the middle of each gore and not at all on a tape. The order is the meaning: the tapes are creased and the gores bulged on the coarse cage, so that <code>subdivide</code> rounds each gore between sharp tapes. Creasing after subdividing would mean nothing.</p>
+
+      <h3 id="loops-conditions-and-named-values">Loops, conditions and named values</h3>
+      <p>Inside a shape the fundamentals are Cone's: <code>let</code> for a named value, <code>each</code> over a range, <code>if</code>. A shape's body is an ordinary block, and its value is its last line. <b>Several pieces are joined with <code>join([...])</code>,</b> which takes one list of shapes and returns one shape. The list is built with Cone's own collection form, <code>List[shape]() &lt;- a, each x in xs yield f(x)</code>, so the shapes a loop makes join too (<a href="blocks.html#join">Blocks: joining shapes</a>). The order of the pieces does not matter.</p>
+<pre>
+fn tracery(size: number) shape {                           // the lantern's plinth and tracery: one shape
+  let arc = fn(k: count) point {
+    (0.046 * cos(k * 22.5 deg), 0.326 + 0.046 * sin(k * 22.5 deg), 0.059)
+  };
+  let bars = List[shape]() &lt;- move(box(width: 0.104, height: 0.008, depth: 0.006), by: (0, 0.292, 0.059)),   // the low rail
+    each k in 0 ..&lt; 8 yield bar(from: arc(k), to: arc(k + 1), width: 0.006, thickness: 0.006);    // the arch: eight bars
+  let side = join(bars);                                   // one side's rail and arch, on the front (+z)
+  let posts = List[shape]() &lt;- move(box(width: 0.14, height: 0.02, depth: 0.14), by: (0, 0.24, 0)),       // the plinth
+    each (sx, sz) in [(1, 1), (-1, 1), (1, -1), (-1, -1)]                                          // four corner posts
+      yield move(box(width: 0.01, height: 0.12, depth: 0.01), by: (sx * 0.057, 0.26, sz * 0.057)),
+    each f in 0 ..&lt; 4 yield turn(side, by: f * 90 deg, about: up);                                // the side, four ways round
+  scale(join(posts), by: size)                             // the block's last line: its value
+}
+</pre>
+      <p><code>box</code> takes its size only, and stands with the middle of its foot on the origin, so a piece is placed with <code>move</code>. The sign <code>sx</code> or <code>sz</code>, 1 or -1, chooses the side, so one post serves all four corners. <code>bar</code> is a straight bar from one point to another, its thickness toward <code>front</code> (the default) and its width across, so each bar of the arch lies in the side's plane, 6 mm wide and 6 mm deep. <code>turn</code> turns the whole side about the y axis; <code>scale</code> scales everything about the origin by the lantern's size.</p>
+
+      <h3 id="inputs-a-design-passes-its-fields">Inputs: what varies is passed, what is fixed is read</h3>
+      <p>A shape's inputs to building are its parameters and the fixed values it reads. What varies between copies is passed: the lantern's <code>size</code> (1 for the path lanterns, 0.7 for the cottage's two wall lanterns) is an own <code>let</code> of the model, passed to every shape the head draws. What every copy shares is read: the head's measurements are common <code>let</code>s, which the shapes written in the head read by name. An own <code>let</code> may be read too, without passing it: a shape written in the head could read <code>size</code> or <code>panel</code> by name, and each copy would build it with its own value. Passing <code>size</code> is a choice of style here: the call shows what the build varies by.</p>
+<pre>
+model lanternHead {
+  let size     : number = 1, within: 0.5 ..= 1;      // own: feeds construction; never changes
+  let glassFoot: meters = 0.26 m, common: true;      // fixed and common: read, not passed
+  let glassTop : meters = 0.38 m, common: true;
+  fn tracery(size: number) shape { ... move(box(..., height: glassTop - glassFoot, ...), by: (..., glassFoot, ...)) ... }
+  part plate: tracery(size),
+    material: materials.lanternHead,
+    at: hangsAt;
+}
+
+model wallLantern: lanternHead(size: 0.7);   // its own build of each shape, at 0.7
+</pre>
+      <p>A <code>let</code> never changes once the part is built, so it never forces a rebuild. Because a shape reads only its parameters and values that never change, the engine knows exactly what each build depends on: copies passing the same values share one build (<a href="models.html">Models, copies and spawning</a>). A <code>var</code> or a <code>calc</code> could change after the build, so a shape may not read one; a value that moves (a wall notched while a glass is open) is a product derived again, not a shape reading a <code>var</code> (<a href="physics.html">Physics</a>).</p>
+
+      <h3 id="seeds">Seeds</h3>
+      <p>Randomness in a pipeline comes only from a seed, passed like any other input: <code>rocks(seed: 12, width: 1.4)</code>, <code>horn(seed: 7)</code>. The same seed and inputs give the same products everywhere, so only the seed crosses the network. How a seed is split between several steps (a stream per step, named by the step) is on <a href="generators.html">Generators</a>.</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="when-it-runs-build-not-start">When it runs: build, not start</h3>
+      <p>A pipeline is part of <b>build</b>: pure construction, run when a world is loaded and again when something calls for the part (below). It reads only its inputs (a shape's parameters and the fixed values in scope; <code>let</code>s, seeds and other parts' built products for the land and other pipelines held in fields) and writes only its products. Because it is pure, a browser may skip it when its products are already cached, and may run it on any core, in any order, on the main processor or the graphics card. Acts that must happen on every load (starting the lamps' watch) belong to <code>on(created, ...)</code>, never to a pipeline: a warm start that loads cached products would otherwise skip them (<a href="loading.html">Loading</a>).</p>
+      <p>A pipeline may not act: no <code>set</code>, <code>start</code>, <code>spawn</code>, <code>send</code>, <code>say</code> or <code>play</code>. It is a value block whose value is a product (<a href="blocks.html">Blocks</a>).</p>
+      <p><b>A tool that refuses its input drops the part it was making,</b> with a message naming the part and saying why: a boolean of a shape that is not closed, a bevel of an open edge. Nothing is drawn in its place, the rest of the world loads, and content reads no list of problems.</p>
+
+      <h3 id="one-description-several-products">One description, several products</h3>
+      <p>A struct's constructor makes the struct. A part's construction makes a product for each consumer:</p>
+      <ul>
+        <li>render triangles and materials, for the view;</li>
+        <li>collision solids, on the server and in each client (<a href="physics.html">Physics</a>);</li>
+        <li>a navigation mesh, for minds that walk;</li>
+        <li>picking triangles, so the engine can tell when someone clicks the part (this is what makes <code>clicked(part)</code> possible);</li>
+        <li>sound bindings.</li>
+      </ul>
+      <p><b>Each machine should build only the products it needs:</b> the server the solids and the land's heights, each visitor's machine the surfaces and textures (and solids, to predict its own walking). The content says what each consumer needs; which machine builds what is the engine's choice.</p>
+
+      <h3 id="order-follows-dependencies-not-the-tree">Order follows dependencies, not the tree</h3>
+      <p>A lantern's place reads the land's height at its spot, so the land is built before the lanterns, though the lanterns are not inside the land. Inside the land, the features it owns are applied in its own order (<a href="terrain.html">Terrain</a>). Because construction names what it reads, the engine can work out the order, tell what may be built in parallel, and know what to rebuild when something changes.</p>
+
+      <h3 id="building-code-is-needed-again">The building code is needed again</h3>
+      <p>A pipeline's code may be dropped after building only while nothing can call for it. Three things can: a part spawned later (a copy made while the world runs), a product wanted at another resolution (a sign rebuilt with sharper text as a visitor walks up), and a product whose inputs changed (the looking-glass's wall solid, notched while the glass is open: <a href="physics.html">Physics</a>).</p>
+
+      <h3 id="what-flows-from-step-to-step">What flows from step to step</h3>
+      <p>Each step receives a shape an earlier step made, carrying its channels: texture coordinates (<code>uv</code>), <code>along</code>, <code>around</code>, <code>crease</code>, and any a step named, such as <code>ribs</code>. A step can leave a value on the points that only a later step reads: the lathe records <code>along</code> and <code>around</code> on every point, the balloon reads <code>along</code> to bulge its gores, the horn's <code>ribs</code> channel is written by one step and turned into form by the next. Every tool carries every channel through, so after a bend or a subdivision a point still knows where it was in the generator (<a href="sculpt.html">Sculpting: channels</a>).</p>
+
+      <h3 id="what-the-browser-draws">What the browser draws</h3>
+      <p>Content handles shapes only, never triangles. <b>When a part draws a shape, the browser cuts it into triangles.</b> The shading is smooth except across edges sharper than the shape's crease angle, 30 degrees unless the shape says otherwise with <code>creaseAngle</code>; <code>crease</code> marks edges to stay sharp through <code>subdivide</code>, which is a different thing. A drawn shape's texture coordinates are its generator's; a primitive's are box-projected; the <code>uv</code> tools replace either (<a href="sculpt.html">Sculpting: what a drawn shape gets</a>). <b>A shape has one material:</b> things of several materials are several parts, as the lantern's glass, bulb, roof and tracery are.</p>
+
+      <h3 id="three-ways-to-build-a-shape">Three ways to build a shape</h3>
+      <ol>
+        <li><b>Simple pieces placed by numbers:</b> boxes, flat faces, bars, turned outlines, joined into one shape. Made objects such as a cottage, a bridge, a lantern's tracery or a labyrinth's walls are mostly this.</li>
+        <li><b>A coarse cage changed step by step, then smoothed:</b> the balloon, the horn-flower's petals, a person's body (a cage smoothed twice for near views and once for far).</li>
+        <li><b>A distance field, meshed at the end:</b> a function giving, for any point, the distance to the surface (negative inside), combined by taking the nearer of two (a union) or blending them; sampled on a grid and turned into a surface. The <code>sdf</code> and <code>sdfmesh</code> packages do this (<a href="sculpt.html">Sculpting: other modellers</a>).</li>
+      </ol>
+
+      <h3 id="two-kinds-of-scale">Two kinds of scale</h3>
+      <p>Both exist, and the syntax tells them apart.</p>
+      <ul>
+        <li><b>A frame scale</b> is part of placing a part, the <code>scale:</code> option: <code>at: (x, y, z), scale: 0.6</code>. It scales the part and everything under it, shares the one built shape, and rebuilds nothing: the bowling pins at 0.6 of the amphora, the balloon at 9 m a unit.</li>
+        <li><b>A construction scale</b> is a shape's parameter: the lantern head's <code>size</code>, passed to <code>tracery(size)</code>, which ends <code>scale(pieces, by: size)</code>. It costs a build of its own, and lets a neighbor keep its size: the wall lantern's bracket stays full size while the head beside it is built at 0.7.</li>
+      </ul>
+      <p id="units-in-a-scaled-part"><b>Numbers inside a frame scale are the part's own units.</b> Inside a part placed with <code>scale: k</code>, every number in its shapes, its areas and platforms, and its children's places is in the part's own units, before the scale: a <code>1.1 m</code> wall inside the balloon's envelope, placed with <code>scale: 9</code>, is 9.9 m in the world. A subtree laid out in true meters under a scaled part is placed with <code>unscaled: true</code>, <code>at: (0, 0, 0), unscaled: true</code>: its own units are true meters again, whatever its ancestors' scale, while its place is still in its parent's units (<a href="frames.html#scaled">Frames: a turn and a scale</a>; <a href="ex-balloon.html">The balloon ride</a>: the burner and the cables; the basket is scaled with the envelope and written in its units). A construction scale changes no units: it scales what the shape has built.</p>
+
+      <h3 id="pipeline-primitives-consumed-by-content-not">Pipeline primitives: consumed by content, not published by it</h3>
+      <p>The tools a pipeline names (lathe, subdivide, the tree grower, the surface patterns) are the browser's <b>pipeline primitives</b>. They are a kind of type of their own, beside parts, values, functions, events and animators. A world <b>consumes</b> them: it names them, gives them typed values, and receives their products. A world does not <b>publish</b> them: it cannot define a new primitive that other steps or other worlds call as a tool, because a primitive's code is trusted browser code, chosen by the browser's makers, and the vocabulary is what keeps a stranger's world from reaching the network, files or memory. Concretely:</p>
+      <ul>
+        <li>a world may write a pipeline (an order of tool calls with its own loops and named values), may define its own shapes as functions of the tools, and may hand a tool a pure function of its own (<a href="open-functions.html">Open functions</a>);</li>
+        <li>a world may not write a new lathe, a new subdivision or a new mesher, nor give a world-written function a place in another world's vocabulary;</li>
+        <li>new primitives arrive with the browser, or as approved extensions (reviewed, signed, permission-limited packages: <a href="packages.html">The vocabulary and packages</a>).</li>
+      </ul>
+      <p>Whether a world may define its own <i>steps</i> (math only, no input or output) that interoperate with the vocabulary's tools beyond its own shapes is open question 1 below; "perhaps not published" is where the design stands.</p>
+
+      <h3 id="files-and-tools-that-are-not">Files, and tools that are not vocabulary</h3>
+      <p><b>Files are the escape hatch, recipes the default.</b> A file a part holds is stored by its content's hash, so one file used by two worlds downloads once (<a href="parts.html">Parts</a>). For artwork made elsewhere, the <code>gltfimport</code> package reads glTF 2.0 into plain data (triangle meshes, material records, images, a node tree, skins, animations: <code>loadGltf</code>); it refuses Draco and meshopt compression. Whether a world may name it is open.</p>
+      <p>Some packages are tools for <i>making</i> worlds, not for describing them: <code>sculptbrush</code> (brush strokes), <code>quadremesh</code> (automatic quad retopology) and <code>shapefit</code> (measuring instruments: fits, curvature, alignment). They belong to authoring, not to the content vocabulary. <code>autolod</code> (levels of detail by decimation down to an octahedral impostor) is the engine's side of "detail by distance" for one shape, which content never states as a mechanism; a composite's distant form (below) is a different thing.</p>
+
+      <h3 id="what-a-pipeline-cannot-say">What a pipeline cannot say</h3>
+      <p>Allocation, references into memory, threads, how often to rebuild, and which simpler version of a shape is drawn at a given moment are resource decisions, made below the content. What the content may state is the <b>detail it needs</b>, as requirements: <code>detailBySize: [240 px, 80 px]</code> on a part says it must be drawn from its finest build while it is 240 px or more across the screen, and from its second build down to 80 px (<a href="parts.html#part-options">Parts: options</a>); <code>visibleUpTo: 140 m, fadeFrom: 0.7</code> says it must be drawn out to 140 m, thinning over the last 30%. The engine may do better than the numbers, never worse, and chooses the rest (the cross-fade, a weak chip's cuts). The builds themselves are the shape's own: a shape function reads the <code>detailLevel</code> it is built for (0 the finest) and spends fewer leaves, limbs and sides at a higher level: the island's maples keep every third leaf at the second level and every ninth at the third, and drop their finest bark limbs. What a whole hierarchy of parts looks like from far away is not: it is the designer's intent, stated as content (below). Resolution is stated as counts (<code>steps: 14</code>); a requirement such as "looks round at 1 m", from which the browser would choose the count, is a later convenience over the counts. Bounded running applies: every loop has a count written in it or ranges over a list fixed in the content, so a pipeline's cost is known before it runs (<a href="control-flow.html">Control flow</a>).</p>
+
+      <h2 id="distant">Distant forms: level of detail for a whole hierarchy</h2>
+      <p><b>Any part may have a distant form:</b> a description of how it looks from far away. The walled city's distant form is its silhouette, its towers, and the lit windows at night.</p>
+      <ul>
+        <li><b>A tool builds the distant form from the detailed parts,</b> so the landmarks match exactly and the swap cannot be seen. The designer marks what must survive at distance: the cathedral spire, the lighthouse.</li>
+        <li><b>There may be several forms</b> (far, middle). Each is a description, so a far form costs a few hundred bytes on the wire, and the detail is fetched only when needed.</li>
+        <li><b>As the eye approaches, the detail wakes and the distant form hands over.</b> How the hand-over happens (a crossfade, a dither, where pixels of the two are mixed in a fine pattern) is the engine's choice.</li>
+      </ul>
+<pre>
+part city: region {                                          // illustration: spelling not chosen
+  distantForm(far: built(keep: [cathedral.spire, harbor.lighthouse]));   // illustration
+  part cathedral ...;
+  part harbor ...;
+}
+</pre>
+      <p><b>A level of detail is otherwise a resource decision made below the content:</b></p>
+      <ul>
+        <li><b>Per-shape level of detail is the engine's business, within the content's requirements.</b> A rock drawn with fewer triangles far away is the browser's choice; the content states only the detail it needs, <code>detailBySize</code> and <code>visibleUpTo</code> (above), and the engine may do better, never worse.</li>
+        <li><b>A composite's distant form is content,</b> because it states what matters at a distance. That is design intent, even when a tool generates it. A built distant form is stored in its smallest description, like any other recipe (<a href="composing.html">Recipes</a>).</li>
+      </ul>
+      <p><b>Live values at a distance.</b> A distant form may carry a few live values (a light, an animator) so that a sleeping region still shows the lighthouse beam turning or the city's windows lighting at dusk (<a href="worlds.html#sleeping">Worlds: a sleeping region</a>).</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="sculpt.html">Sculpting</a>: the shape tools, in four groups.</li>
+        <li><a href="shape-tools.html">Appendix: shape tools</a>: each tool's exact call.</li>
+        <li><a href="composing.html">Composing the tools</a>: how the tools combine into a shape.</li>
+        <li><a href="generators.html">Generators and scattering</a>: pipelines that make many parts.</li>
+        <li><a href="open-functions.html">Open functions</a>: logic handed to a tool as a parameter.</li>
+        <li><a href="fitted.html">Fitted and grown</a>: pipelines built on another part's product.</li>
+        <li><a href="terrain.html">Terrain</a>: the land's own pipeline and the features it owns.</li>
+        <li><a href="materials.html">Materials</a> and <a href="textures.html">Textures</a>: the other half of a drawn part, and images made by recipe.</li>
+        <li><a href="loading.html">Loading</a>: build, then start; caching.</li>
+        <li><a href="models.html">Models, copies and spawning</a>: what copies share in construction.</li>
+        <li><a href="worlds.html">Worlds, scenes and regions</a>: the regions and stand-ins distant forms describe.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>World-defined pipeline steps.</b> Beyond its own shapes, may a world define its own pipeline steps in the language, math only with no input or output, that interoperate with the vocabulary's tools and are compiled and loaded with the world? Nothing seen so far rules it out.</li>
+        <li><b>Namespacing.</b> How a world qualifies a tool's name (this manual writes shape tools bare: <code>lathe</code>, not <code>sculpt.lathe</code>), and when context (inside a shape, a call is known to be a tool) makes it unnecessary.</li>
+        <li><b>Lengthening one zone</b> (a column taller without a larger capital): construction written in terms of parameters; zones declared fixed or stretching, as 9-slice resizing does; a deformation step; or a few named sizes.</li>
+        <li><b>Method or shape?</b> When two tools make the same shape (a swept horn and a distance-field horn), does content name the tool or describe the shape?</li>
+        <li><b>Products not yet named:</b> solids, picking triangles, the navigation mesh. Content does not yet say which consumer needs which, so the engine cannot decide per machine.</li>
+        <li><b>The cache key:</b> the description's own hash plus the vocabulary's version; which vocabulary changes invalidate which products is not stated.</li>
+        <li><b>Distant forms</b>: how a distant form is written, how a designer marks what must survive, how many forms a part may have, and which live values one may carry; whether a hand-made distant form is allowed beside a built one.</li>
+        <li><b>A pipe operator?</b> The tools are plain functions taking the shape first, so a line of steps nests inside out or names each product; a pipe (as F#'s <code>|&gt;</code>), or calling a tool as a method of its first argument (<a href="composing.html">Recipes: uniform call</a>), would read left to right. It is a convenience, left out until it earns its place.</li>
+      </ol>
+
+      <p><a href="frames.html">&larr; Frames</a> | <a href="index.html">Contents</a> | <a href="composing.html">Composing the tools &rarr;</a></p>
+    </div>
+  </body>
+</html>

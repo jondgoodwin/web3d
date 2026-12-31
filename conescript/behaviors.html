@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Package Behaviors - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Package Behaviors</div>
+    </div>
+    <div class="text">
+      <p>Some behavior is too large and too common for a world to write: walking with the feet planted on the ground, a villager's mind choosing where to go, a face that blinks, looks about and smiles. A world does not write these. It <b>names a whole behavior from a package</b>, gives it its numbers, and adds a few rules of its own on top. This is the top layer of logic in the language, the library call by name. Capability lives in the packages, not in the worlds: when a world needs more, the package's owners extend it, and every world gains it.</p>
+      <p>Two kinds are used differently. A behavior that <b>decides</b>, a villager's mind, is a driver: a body names it with <code>drivenBy:</code>, and it gives the body actions (<a href="control.html">Who is in control</a>). A behavior that <b>carries out</b>, the gait and the face rig, belongs to the body, and is started as an animator is: <code>start(walkgait.walker(body))</code>. It is stepped every tick and writes, not one number, but a whole channel of the body: its pose or its face.</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <p>A village of villagers. The package names are real; the function names after the dot (<code>walker</code>, <code>patrol</code>, <code>alive</code>) are spellings still to be settled. Lines marked as illustrations are examples only.</p>
+<pre>
+let walkable: navmesh.mesh = navmesh.build(from: [land, solids],
+                   agent: (radius: 0.3 m, height: 1.9 m, climb: 0.4 m, slope: 40 deg),
+                   cells: (across: 0.2 m, up: 0.1 m),
+                   costs: (path: 1, other ground: 3));
+
+model villager {                 // a model (models.html)
+  let who   : person;                           // body, face, clothes
+  let home  : place;
+  let mind  : behavior;                         // each placement gives its own: a whole behavior, by name, with its dials
+  let gait  : animator = walkgait.walker(body, seed: 3);   // built once; it writes gait.pose
+
+  part body: who,
+    drivenBy: mind;
+  on(created, {
+    start(gait);                                    // writes gait.pose: walk, run, idle; feet planted
+    start(facerig.alive(body, blink, gaze, idle));  // each view's own, within 40 m of the eye
+  });
+
+  on(dusk, start(npcbehave.goHome(body, home, on: walkable)));    // illustration: a world rule on top
+}
+
+part village {
+  part round   : villager(who: people.averageMan, home: cottageFront,
+                    mind: npcbehave.patrol(places: [cottageFront, playground, bridgeCrest], dwell: 8 s, on: walkable));
+  part gardener: villager(who: people.petiteWoman, home: (-7, 345),
+                    mind: npcbehave.graze(around: home, leash: 5 m, pace: 0.7, seed: 7, on: walkable));
+  part follower: villager(who: people.tallSlimMan, home: (-25, 342),
+                    mind: npcbehave.follow(nearest(visitors), keep: 6 m, on: walkable));
+  part shy     : villager(who: people.tallAthlete, home: (-26, 340),
+                    mind: npcbehave.flee(nearest(visitors), alarm: 5 m, calm: 9 m, then: home, on: walkable));
+}
+
+part meadowSky {
+  part birds: boidflock.flock(groups: [17, 17], loners: 6, cruise: 9 m/s, speed: 6 ..= 12 m/s,
+                 around: cottage, radius: 90 m, cruiseHeight: 16 m, clearance: 9 m, seed: 7,
+                 look: bird, tint: birdTint),
+              lives: client;
+}
+
+model bird {                     // a model: the look of one bird, drawn once for each bird
+  part body: birdBody(), material: materials.birdBack;
+  part beak: birdBeak(), material: materials.birdBeak;
+  part tail: birdTail(), material: materials.birdBack;
+  part wings: birdWing(), material: materials.birdWing;     // a two-sided sheet, built flat
+}
+
+fn birdTint(k: count) color {                  // bird k's tint: a brightness and a warmth from its number
+  let shade = 0.8 + 0.4 * fract(k * 0.618034);
+  let warm  = 0.95 + 0.1 * fract(k * 0.381966);
+  color(shade * warm, shade, shade / warm)
+}
+</pre>
+
+      <h2 id="behaviors">The behaviors</h2>
+
+      <h3 id="walkgait-the-walk">walkgait: the walk</h3>
+      <p>A phase-driven biped walk with the feet planted on the ground, an idle layer (breathing, a shift of weight) and a crouch on a hard landing, for the humanoid skeleton of the bonepose package. The person's skeleton is 22 bones: the 19 of the humanoid, which the gait covers, and a jaw and two eyes, which the face rig drives. Of the 19 the gait writes 17: the two hands it leaves at rest. A hand-built figure takes its skeleton from <code>bonepose.humanoid(height:)</code>. The call is <code>walkgait.walker(body, seed:)</code>; the walker writes <code>gait.pose</code>, a handle on the pose it makes, which the body's own pose is built from (<a href="#combined-by-the-authors-formula">below</a>). How it walks:</p>
+      <ul>
+        <li><b>One phase drives both legs,</b> advancing by the distance the body travels divided by its stride, so a faster walk takes longer, slower steps and the feet never skate: a foot in stance is held at a point of the ground. A foot is down for about 0.62 of the cycle walking, less running.</li>
+        <li><b>A foot rolls:</b> the heel strikes with the toe up 12&deg;, the foot goes flat, the heel lifts and the ankle goes over the ball.</li>
+        <li><b>The walk follows the ground:</b> when a foot starts to swing, the ground's height is asked at the point it will land.</li>
+        <li><b>The pelvis is as high as both legs allow</b> (97% of full reach), so it dips in double support and rises over the stance foot by itself; it sways, turns and tilts with the stride, the chest turns the other way, the arms swing against the legs.</li>
+        <li><b>Stopping</b> finishes two more steps, each landing beside the pelvis, then stands with both feet flat; turning on the spot steps. Walking backward turns the roll about (the forefoot lands first).</li>
+      </ul>
+      <p>Content says only "walks like a person of this size": a walker is made for a body's height and updated each step from its speed and turn. It runs on every host, because every host must agree on the pose (spells and the bull-leap act on it).</p>
+      <p><b>The walker's options and settings.</b> <code>walker(body, seed:, ownIdle: true, hipSpan: 0.0955)</code>. <code>seed</code> sets when the first shift of weight comes (2 s plus the seed's remainder after 5, in seconds) and the phase of the breath. <code>ownIdle: false</code> leaves breathing and shifting to another behavior. <code>hipSpan</code> is the distance from the pelvis to each hip, as a share of the height: 0.0955 for the plain humanoid, and a person's own (a quarter of the hip breadth over the height: 0.0479 for the average man), which the person's asset supplies. Everything else is the gait's fixed numbers, here for a body of height <code>H</code> at speed <code>v</code>:</p>
+      <table>
+        <tr><th>Setting</th><th>Value</th></tr>
+        <tr><td>Stride</td><td><code>0.80 * H * sqrt(v / 1.4 m/s)</code>, from 0.2 H to 1.4 H (speeds below 0.3 m/s count as 0.3)</td></tr>
+        <tr><td>Foot down (duty)</td><td>0.62 of the cycle up to 1.4 m/s, falling in a straight line to 0.40 at 4 m/s, never less than 0.30</td></tr>
+        <tr><td>Foot roll</td><td>the heel strikes with the toe up 12&deg;, flat by 0.12 of the stance, the heel lifts from 0.55 of it to 35&deg; at toe-off</td></tr>
+        <tr><td>Foot rise while swinging</td><td><code>H * (0.012 + 0.018 * clamp(v / 1.4, 0, 1.5))</code></td></tr>
+        <tr><td>Arm swing</td><td>0.2147 rad (12.3&deg;) at 1.4 m/s, in proportion to the speed up to three times that; forearm bend 0.2 rad plus 0.6 of the forward swing</td></tr>
+        <tr><td>Pelvis</td><td>turns 4&deg;, lists 2.5&deg;, sways 0.0135 H, more with speed up to 1.5 times; as high as 97% of the legs' reach</td></tr>
+        <tr><td>Lean forward</td><td>3&deg; at 1.4 m/s, up to twice that, walking forward only; the head leans back 0.8 of it</td></tr>
+        <tr><td>Idle</td><td>a shift of weight every 4 to 9 s, 0.025 H to one side or the other over 1.2 s; a breath at 0.25 Hz (the chest pitches 1&deg;, the shoulders rise 0.004 H)</td></tr>
+        <tr><td>Stopping</td><td>two more steps, then both feet flat</td></tr>
+        <tr><td>Hard landing</td><td>the pelvis crouches (<a href="physics.html#landing">Physics: landing</a>)</td></tr>
+      </table>
+      <p><b>A gait begun afresh</b> (after a landing, a get-up, a set-down, or leaving a seat) starts at mid-stance with both feet flat on the ground beside the pelvis, and moves off from there.</p>
+
+      <h3 id="npcbehave-minds">npcbehave: minds</h3>
+      <p>What a non-player character decides and how it moves, in four layers that share only plain values:</p>
+      <table>
+        <tr><th>Layer</th><th>What it holds</th></tr>
+        <tr><td>Deciding</td><td>BehaviorTree (with a Blackboard), UtilitySelector, StateMachine, each ticked at a fixed rate</td></tr>
+        <tr><td>Sensing</td><td>SightCone, hearing, Memory: what a character can see, hear and still believe</td></tr>
+        <tr><td>Steering</td><td>seek, flee, arrive, pursue, evade, wander, path following, obstacle avoidance, separation, alignment, cohesion, and blends of them: each an acceleration</td></tr>
+        <tr><td>Crowds</td><td>OrcaWorld: reciprocal collision avoidance for many agents</td></tr>
+      </table>
+      <p>On top are five example characters made of the layers: the <b>patroller</b>, walking a loop of waypoints and pausing at each; the <b>grazer</b>, an animal that wanders, stops and grazes, staying near home (a behavior tree ticked at 5 Hz); the <b>follower</b>, keeping a set distance from the player; the <b>fleer</b>, running from the player when he comes within an alarm distance and coming home once he is beyond a calm one, the two radii keeping it from flickering at the edge; and the <b>guard</b>, holding a post, investigating a sound, looking about, going back, chasing what it sees (a state machine).</p>
+      <p>The package depends on no navigation mesh, physics or scene: the world is asked through functions the caller passes at each call (a path query, a ray cast, the nearest walkable point), borrowed for that call and never stored. Every random choice is a hash of a seed and a counter, so a run repeats exactly.</p>
+      <p>A mind is a behavior that drives a body: it gives the body actions, the same actions a visitor's keys would produce. Nothing downstream knows the difference, which is why a body can be handed between a person and a behavior (<a href="control.html#changing">Who is in control: changing drivers</a>). The gait and the face are not part of the mind: they are the body's own way of carrying out what it is told (<a href="control.html#carrying-out">Who is in control: deciding is not doing</a>).</p>
+
+      <h3 id="facerig-a-face-that-is-alive">facerig: a face that is alive</h3>
+      <p>A rig turns a few numbers (which muscles are pulling, where the eyes look, what is being said) into the deformation of a face, for any face mesh described by data. It splits the work three ways: the <b>vocabulary</b>, the Facial Action Coding System's action units (AU12, the lip corner puller); the <b>shapes</b>, a morph target per unit, built from the unit table and a description of the face's landmarks rather than sculpted (a morph target is a stored displacement of the mesh mixed in by weight); and the <b>life</b>, which moves the numbers. Each frame the rig composes, in order: units set by hand; <b>expressions</b>, each closing on its goal weight exponentially, reaching 99% in the time asked for, so a face may be 60% happiness and 40% surprise; <b>speech</b>, lip sync from text or phonemes, with coarticulation; <b>idle</b> drift of brows, lids, lip corners and jaw by a few percent, and a breath at a quarter of a hertz; <b>gaze</b>, with saccades timed by the measured main sequence (37 ms plus 2.7 ms a degree) and the head following; and <b>blinks</b>, 15 to 20 a minute at rest, the lids closing faster than they open.</p>
+      <p>The face is each view's own: two viewers may see the same villager blink at different moments, and that is correct. A face farther than 40 m from the viewer's own body is not stepped.</p>
+
+      <h3 id="boidflock-a-population">boidflock: a population</h3>
+      <p>A whole population in one call, with no content per member: forty birds, two flocks of 17 and six flying alone, over the meadow round the cottage, cruising about 16 m over the ground at about 9 m/s and never lower than 9 m, between 6 and 12 m/s, from seed 7. Each bird follows its seven nearest neighbors in sight (keep apart, match heading, keep together) and steers round the ground. The birds are never parts with paths (parts.html, open questions). Declared <code>lives: client</code>, each view flies its own flock and forty birds cost nothing on the network; shared, they would need exact stepping on every machine or the birds sent, because a flock is not a formula of time.</p>
+      <ul>
+        <li><b>The groups.</b> <code>groups: [17, 17]</code> are flocks that share a traveling point; each of the <code>loners: 6</code> is a group of its own with its own point. The number of birds is the groups' sizes added to the loners (40).</li>
+        <li><b><code>around:</code> and <code>radius:</code>.</b> <code>around:</code> is the place the flock keeps over (a part stands for its place, and only its <code>x</code> and <code>z</code> count); it is not the part option <code>home:</code>, the place a part is brought back to. <code>radius:</code> is not a wall. It is a soft leash: a bird feels nothing within 60 per cent of it (54 m for 90 m), and beyond that a pull toward the center that grows as the square of the excess, 8 m/s each second at 90 m; a bird may go farther. The points each group travels to are chosen within 70 per cent of it (63 m), and change every 25 to 40 s.</li>
+        <li><b>The look.</b> <code>look: bird</code> names a model, the look of one bird, which the flock draws once for each bird as an instance: the birds are still not parts, and the model's parts are not in the tree. The flock gives each instance its place, its facing (<code>rotation(forward:, up:)</code>, banked into a turn, <a href="values.html#turnings">Values: rotations</a>) and the phase and reach of its wing beat. <code>tint: birdTint</code> is a function of the bird's number, <code>fn(k: count) color</code>, that gives each bird its own tint (<a href="materials.html#one-part-different-the-tint">Materials: the tint</a>); here a brightness from 0.8 to 1.2 and a little warmth.</li>
+        <li><b>Time.</b> The flock steps on the simulation clock in fixed sub-steps of 1/30 s (a step that is not a whole number of them ends with a shorter one), each step's length scaled by the day's rate: a paused day stops the birds, a day at ten times flies them ten times as fast.</li>
+        <li><b>Where it appears.</b> The flock is a child of <code>meadowSky</code>, and a part's children are drawn only while it is (<a href="parts.html#tree-may-grow-and-shrink-while">Parts</a>): the birds are gone wherever that sky is not (the labyrinth beneath the island); night and rain do not hide them.</li>
+        <li><b>The seed.</b> The flock is made by the package's own hash of the seed and a bird's number, not by the <code>hash</code> of <a href="expressions.html#hash">Expressions</a>, so the same <code>seed:</code> gives the same flock as the island's, wherever the flock is made.</li>
+      </ul>
+
+      <h3 id="the-flocks-tuned-numbers">The flock's tuned numbers</h3>
+      <p>Every number that shapes the flight is a named option with a default, so a call that leaves them out flies the island's flock. The accelerations are in meters a second each second; <code>radius</code> is the flock's radius above.</p>
+      <table>
+        <tr><th>Option</th><th>Default</th><th>What it sets</th></tr>
+        <tr><td><code>neighbors</code>, <code>sight</code>, <code>view</code></td><td>7, 12 m, 270 deg</td><td>how many nearest birds a bird follows, how far it sees, and the angle it sees (not those more than 135 degrees off its heading)</td></tr>
+        <tr><td><code>apart</code>, <code>separation</code></td><td>1.8 m, 3.5</td><td>birds closer than <code>apart</code> push each other away, the nearer the harder, with this weight</td></tr>
+        <tr><td><code>alignment</code>, <code>cohesion</code></td><td>1, 0.9</td><td>the weight of matching the neighbors' velocity (it relaxes to it in about a second) and of moving toward their center (strongest from 4 m off)</td></tr>
+        <tr><td><code>goal</code>, <code>wander</code></td><td>2.2, 0.8</td><td>the pull toward the group's traveling point, and a small drift that turns slowly so no flock is a conga line</td></tr>
+        <tr><td><code>steerLimit</code></td><td>12</td><td>the strongest acceleration a bird steers with</td></tr>
+        <tr><td><code>leashFrom</code>, <code>leashPull</code></td><td>0.6, 8</td><td>the share of <code>radius</code> inside which there is no pull, and the pull at <code>radius</code></td></tr>
+        <tr><td><code>lookAhead</code>, <code>clearanceMargin</code></td><td>[0.8 s, 1.6 s, 2.6 s], 6 m</td><td>the times ahead along its velocity at which a bird reads the ground, and how much clearer than <code>clearance</code> it wants to be ahead</td></tr>
+        <tr><td><code>lift</code>, <code>floorLift</code>, <code>sidePush</code>, <code>heightHold</code></td><td>12, 16, 4, 0.25</td><td>the push up when the ground ahead is too near; the push up when it is lower than <code>clearance</code>; the sideways push away from rising ground (more than 3 m of rise, read from points 6 m round); and the pull back to its cruise height, held to 2 either way</td></tr>
+        <tr><td><code>cruise</code>, <code>speedPull</code>, <code>climbCost</code></td><td>9 m/s, 0.6, 0.35</td><td>the speed it settles to (times its own share), the pull toward it, and how much of gravity a climb costs in speed and a dive gives back</td></tr>
+        <tr><td><code>turnRate</code>, <code>bank</code>, <code>bankLimit</code>, <code>bankEase</code></td><td>8, 0.08, 0.9 rad, 0.15 s</td><td>how fast its facing follows its velocity; the bank for each unit of sideways steering; its limit; how fast the bank follows</td></tr>
+        <tr><td><code>flapRate</code>, <code>climbRate</code>, <code>diveRate</code>, <code>glideRate</code></td><td>7 Hz, +6 Hz, -2.5 Hz, 1.5 Hz</td><td>the wing beat flapping level, added when climbing hard (3 m/s up) or taken off when diving at that rate, and gliding</td></tr>
+        <tr><td><code>flapReach</code>, <code>climbReach</code>, <code>glideReach</code></td><td>0.75, +0.25, 0.15</td><td>how far the wings beat, from 0 held out to 1</td></tr>
+        <tr><td><code>flapFor</code>, <code>glideFor</code></td><td>0.4 s ..= 0.8 s, 0.3 s ..= 0.8 s</td><td>how long a burst of flapping and a glide last; a bird glides after a burst when it has speed to spare (within 1 m/s of cruise and not climbing) and flaps again when it falls below that or climbs</td></tr>
+        <tr><td><code>waypointEvery</code>, <code>waypointWithin</code>, <code>waypointHeight</code></td><td>25 s ..= 40 s, 0.7, -3 m ..= 7 m</td><td>how often a group's traveling point moves; the share of <code>radius</code> it falls within; and its height about <code>cruiseHeight</code></td></tr>
+        <tr><td><code>startRing</code></td><td>40 m</td><td>a group starts about a point this far from the center, round it by group number</td></tr>
+        <tr><td><code>speedVariety</code>, <code>steerVariety</code>, <code>heightVariety</code></td><td>0.9 ..= 1.1, 0.85 ..= 1.15, -6 m ..= 6 m</td><td>each bird's own share of the speeds, of the steering terms and of the cruise height, drawn from the seed; so is each bird's starting facing, wander and wing phase</td></tr>
+      </table>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="behavior-is-a-value">A behavior is a value</h3>
+      <p><code>drivenBy: npcbehave.patrol(...)</code> names a behavior: a kind from the minds library with its dials. It can be passed, chosen per placement and swapped. That makes "a whole behavior by name" a language feature rather than a special case. The dials include world references (places), not only numbers.</p>
+
+      <h3 id="started-as-an-animator-one-writer">Started as an animator, one writer per channel</h3>
+      <p>A gait and a face rig are started like a transition, and each writes one channel of the body every step; a body's driver gives it actions, and has one driver at a time. The animators' rule then gives meaning to a swap without a new word: give the body a new driver, and it takes over giving actions from the old one, whose own state goes with it. A villager sent home at dusk is <code>on(dusk, start(npcbehave.goHome(...)))</code>, an illustration (animators.html).</p>
+
+      <p><code>start</code> of a behavior returns a handle like an animator's, so <code>ended(h)</code> works on it: <code>on(ended(h), remove(self))</code>. A behavior that goes to a place ends when it gets there. <code>npcbehave.arrive(body, place, stopShort: 1.2 m, delay: 1.25 s, turnRate: 3.05 rad/s)</code> waits <code>delay</code>, turns to face its way at <code>turnRate</code>, walks to <code>place</code> and stops <code>stopShort</code> short of it. A figure's own turn is a quarter turn in 1.5 s, 1.05 rad/s; the looking-glass's reflection turns 2 rad/s faster, 3.05 rad/s in all, which turns it about in a second.</p>
+
+      <h3 id="combined-by-the-authors-formula">Combined by the author's formula</h3>
+      <p>Behaviors meet other effects through formulas, as values do. The body's pose is the gait's pose with the hail blended over five bones and a spell's pose added on top: <code>pose: add(blend(gait.pose, hailPose, weight: wave, mask: bones([...])), spellPose)</code>, written on the body. The face shows the larger of its own smile and its answering smile: <code>happiness: max(smile, reply)</code>, written on the face (subscriptions.html; the reply is an illustration).</p>
+
+      <h3 id="library-plus-world-rules">Library plus world rules</h3>
+      <p>The library does the behavior; the world adds rules on top: a preference for the walkway (a route keeps to it unless leaving saves more than two thirds of the distance), the places and radii, answering another's hail (an illustration), going home at dusk (an illustration). A library may also raise events the content answers: footsteps on the gait's foot coming down (<code>walkgait.footDown</code>, to be built).</p>
+
+      <h3 id="where-each-runs">Where each runs</h3>
+      <ul>
+        <li><b>The gait</b> on every host, because poses are acted on (spells, the bull-leap).</li>
+        <li><b>Minds</b> in the simulation (the server, when one is connected).</li>
+        <li><b>The face</b> in each view, near the eye.</li>
+        <li><b>The flock</b> in each view, when declared <code>lives: client</code>.</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="animators.html">Animators</a>: behaviors are started and replaced as animators are.</li>
+        <li><a href="visitors.html">Visitors</a>: bodies, and actions a behavior or a person produces.</li>
+        <li><a href="control.html">Who is in control</a>: the body and its driver.</li>
+        <li><a href="subscriptions.html">Subscriptions</a>: poses and faces combined by formula.</li>
+        <li><a href="packages.html">The vocabulary</a>: package names a world may use.</li>
+        <li><a href="ex-person.html">A villager</a>: the worked example.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>A behavior and a formula both writing the pose.</b> The walk writes <code>gait.pose</code>, a handle on the pose it makes, and the body's <code>body.pose</code> is a formula on the body that reads it, so there is one writer for each (<a href="ex-person.html">A villager</a>). What other behaviors name as their pose (a mind writes actions; a face rig writes its units) is each package's contract, which should say which values it writes.</li>
+        <li><b>Behaviors as animators.</b> Minds, the gait and the face rig fit "one motion per value" only if a body's actions, pose and face count as values. The animators page lists value animators only; it should say so, and what happens to a mind's own state when it is replaced.</li>
+        <li><b>"Near the eye."</b> The face matters only within 40 m of the viewer; the notation can say where a value lives but not that a behavior matters only near the viewer.</li>
+        <li><b>A library's events.</b> A library's contract must list the events it raises (footsteps).</li>
+        <li><b>Kind names.</b> <code>patrol</code>, <code>graze</code>, <code>follow</code> and <code>flee</code> are a library's vocabulary. A world that names a kind the library lacks meets the unknown-name problem in its purest form.</li>
+        <li><b>Agreement between products.</b> The walkable map's agent (0.4 m step, 40&deg;, 0.3 m from walls) must agree with the body's capsule (0.4 m step, slides at 45&deg;, 0.24 to 0.27 m round); the language has no way to say any of them is the same fact.</li>
+        <li><b>Locomotion as a choice.</b> The capsule, gravity and the step height are built in. A world with no ground, or with gravity per surface, needs to name its locomotion as it names its gait.</li>
+        <li><b>The ceiling on world logic.</b> A world that wrote a behavior by hand because the library lacked it (a follower that finds routes) shows the limit: the rule that worlds compose and do not build tools says it belongs in the library.</li>
+        <li><b>A shared flock</b> needs exact stepping on every machine or the birds sent; the choice of where a value lives does not yet say what it costs per kind of behavior.</li>
+        <li><b>State stepped each tick:</b> answered (working hypothesis, 20 Oct) by an animator the world writes as a step function, <code>stepAnimator</code> (<a href="animators.html#your-own">Animators: your own</a>). The wing beat is part of each bird's state, worked out in the same step. Bending each bird's wing mesh to match it is a case of posing a body from code (below).</li>
+        <li><b>Posing a body from code</b> (a design question): a pose built from bone turns, what <code>add</code> does with a delta pose laid over the gait's, and how a computed pose reaches a visitor's avatar, which is not in the content's tree. It includes the poses written by a ragdoll, a clip or a step: the ragdoll's, a get-up clip's and a step animator's pose are written by the engine, and how content names and reads them is open.</li>
+      </ul>
+
+      <p><a href="avatars.html">&larr; Avatars</a> | <a href="index.html">Contents</a> | <a href="quests.html">Quests &rarr;</a></p>
+    </div>
+  </body>
+</html>

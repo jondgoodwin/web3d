@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Models, Copies and Spawning - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Models, Copies and Spawning</div>
+    </div>
+    <div class="text">
+      <p>A world is full of things made many times from one pattern (twelve lanterns along the walkway, six rocks scattered hundreds of times), things made once (the cottage), and things made once and wanted again later (the amphora, later ten bowling pins). ConeScript has no separate notion of "type" for world-made things. <b>A <code>model</code> is a thing written only to be copied, and any placed part can be copied too; naming either makes a copy of it.</b> A copy takes everything the model holds except its place, follows the model when the model changes, and states only where it differs. The same mechanism, run while the world runs, is <b>spawning</b>.</p>
+      <p>A model is one of the kinds of named thing (<a href="parts.html#kinds">Parts: the kinds</a>). It is not itself in the world and has no place; each copy has one. A <b>part</b> is a physical thing with a place, or a group that moves together; a model is the thing you reuse. The copy is a part (or a light, or whatever the model's own line makes), and is written with the word for what it is: <code>part seat: models.chair</code>.</p>
+
+      <h2 id="why-what-world-designers-need">Why: what world designers need</h2>
+      <p>Under the question "is this a type or an instance?" lie eleven needs:</p>
+      <ol>
+        <li>Make many from one model (the lanterns).</li>
+        <li>Change the model once, and every copy follows.</li>
+        <li>Let one copy differ without cutting it loose: everything it does not change still follows the model.</li>
+        <li>Make a new model from an old one (the wall lantern: the lantern's head at 0.7, on a bracket).</li>
+        <li>Make one-offs without ceremony (the cottage exists once).</li>
+        <li>Turn a one-off into something reusable later (one amphora, then ten pins; one lovely bench, then six).</li>
+        <li>Make copies while the world runs (a splat, a dropped lantern, an army).</li>
+        <li>Each copy is itself: its own name, path and changing state.</li>
+        <li>Find all the copies of a model ("every lantern lights at dusk").</li>
+        <li>Variety without hand work (rocks differing by size and seed).</li>
+        <li>Copies are cheap (one mesh drawn forty times).</li>
+      </ol>
+      <p>Nobody has to decide up front whether a thing is a type: build something concrete as a part, and copy it whenever you like; write a <code>model</code> where the thing is only ever to be copied. ConeScript mixes pieces of several paradigms to meet the list rather than adopting one: a little inheritance (a new model from an old), a little name folding as Cone's modules do (a copy's own names are found before the model's), a little prototype (any placed part can be copied).</p>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+      <table>
+        <tr><th>Form</th><th>Meaning</th></tr>
+        <tr><td><code>part p: d, at: (x, y, z)</code></td><td>A copy of <code>d</code>, a model or a placed part, placed. It takes everything <code>d</code> holds except its place, and follows <code>d</code> when <code>d</code> changes. A model named bare is copied unchanged. A copy is written with the word for what it is: <code>part</code>, or <code>light</code> where the model's own line is a light.</td></tr>
+        <tr><td><code>part p: d(field: value, ...), at: ...</code></td><td>A copy that states its differences: <code>d</code> called with values for its fields. A field without a default may be given by position, in declared order; a field with a default is named (<a href="expressions.html#first-argument">the argument rule</a>).</td></tr>
+        <tr><td><code>part p: d(...) {</code> with lines in its braces</td><td>A copy that adds parts, fields or rules: a new model from an old one (written <code>model p: d(...)</code>).</td></tr>
+        <tr><td><code>model d</code></td><td>A thing written only to be copied: it has no place and is not in the world, nor is anything it holds; each copy is placed. It still has a path and fields. It replaces the earlier <code>part d, inWorld: false</code>.</td></tr>
+        <tr><td><code>let f: T = ..., common: true</code></td><td>One value for the model and all its copies (fields.html).</td></tr>
+        <tr><td><code>spawn(d(...), under: parent, at: ...)</code></td><td>The same copy, made while the world runs. Returns the new part (actions.html).</td></tr>
+      </table>
+      <p>A package's tool (a point light, <code>noiserock.rockMesh</code>) is called the same way; a model reached by a path is named by it: <code>people.tallSlimMan</code>, or <code>people.averageMan(build: (height: 1.9 m))</code>.</p>
+
+      <h3 id="lanterns-the-cottage-the-pins-and">The lanterns, the cottage, the pins and the rocks</h3>
+      <p>The head both kinds of lantern share is a model of its own, built on whatever mount it is given, a stake or a bracket. The bench and the boss are illustrations. Loops are written in Cone's form; <code>0 ..&lt; 6</code> is the six numbers 0 to 5. The shapes the lanterns draw (<code>panes</code>, <code>filament</code>, <code>roof</code>, <code>tracery</code>, <code>solarPlates</code>, <code>stake</code>, <code>wallBracket</code>) are functions written inside the head and its copies, written out on <a href="ex-lantern.html">The lanterns</a>; a part draws a call of one, passing what varies (<code>size</code>), and the shape reads the head's fixed common measurements by name.</p>
+<pre>
+model lanternHead {                    // a model only: not itself in the world
+  let size     : number = 1, within: 0.5 ..= 1;    // own (the default kind): each copy its own
+  let panel    : ?shape = None;                    // own: the mount's solar panel, or none
+  let panelIn  : material = materials.lanternHead;   // own: what the panel is drawn in
+  let hangsAt  : place = (0, 0, 0);                // own: where the head sits on its mount
+  let nearGain : number = 1.45, within: 1 ..= 2, common: true;       // fixed and common: how much brighter near it
+  var gain     : number = 1, within: 1 ..= nearGain;  // own: how much brighter this one is drawn now
+  let cdPerNit : candelaPerNit = 0.45 candelaPerNit, within: 0 ..= 2, common: true;   // common: one value for the model and its copies
+  let top      : meters = 0.462 m, common: true;   // fixed and common: the head's top, the solar panel's face
+  fn solarPlates(gap: meters) shape {               // a panel on the top block, 4 mm thick, 8.4 cm square
+    let plateBottom = top - 4 mm;                     // the plates stand on this height, 4 mm thick
+    if gap &gt; 0 m {                                  // two plates, gap apart: the block shows between
+      join([
+        move(box(width: 0.084, height: 4 mm, depth: 0.042 - gap / 2), by: (0, plateBottom, -0.021 - gap / 4)),
+        move(box(width: 0.084, height: 4 mm, depth: 0.042 - gap / 2), by: (0, plateBottom, 0.021 + gap / 4))
+      ])
+    } else {
+      move(box(width: 0.084, height: 4 mm, depth: 0.084), by: (0, plateBottom, 0))        // one plate
+    }
+  }
+  part glass: panes(size),
+    material: materials.lanternGlass,
+    at: hangsAt,
+    tint: gain;
+  part bulb : filament(size),
+    material: materials.lanternBulb,
+    at: hangsAt,
+    tint: gain,
+    castsShadow: false;
+  part cap  : roof(size),
+    material: materials.lanternHead,
+    at: hangsAt;
+  part plate: tracery(size),
+    material: materials.lanternHead,
+    at: hangsAt,
+    castsShadow: false;
+  if let Some(p) = panel {                          // a panel on the roof's top block, in its own material
+    part solar: scale(p, by: size),
+      material: panelIn,
+      at: hangsAt;
+  }
+  light light: pointLight(color: color(1, 0.14, 0.01), source: 2 cm, reach: 5 m, castsShadow: true),
+    at: hangsAt + (0, 0.335 m * size, 0),
+    intensity: materials.lanternBulb.glow * cdPerNit * gain;
+  light inner: pointLight(color: color(1, 0.397, 0.0953), source: 2 cm, reach: 0.35 m, layers: [interior]),
+    at: hangsAt + (0, 0.335 m * size, 0),
+    intensity: materials.lanternBulb.glow * 0.006 candelaPerNit * gain;
+}
+
+part pathLantern: lanternHead(panel: Some(solarPlates(gap: 2 mm)),         // the head on a stake: two plates,
+                              panelIn: materials.lanternBlack)   // black
+{
+  calc near: bool = occupied(post.nearby, by: me), lives: client;   // added, own: each visitor's own (a calc: worked out from the zone)
+  part post: stake(), material: materials.lanternBlack;   // added: the stake
+  zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
+  on(created, start(chase(gain, toward: if near &amp;&amp; lampLevel &gt; 0 { nearGain } else { 1 },
+                          speed: rate(nearGain - 1, per: 0.4 s))));     // a rule on the model: runs per copy
+}
+
+folder pathLanterns {                                 // a holder with no place, for the twelve copies
+  each p in 0 ..&lt; 6 {
+    each (k, side) in [(0, -1), (1, 1)] {           // left, then right, of the walkway
+      let way  = land.walkway;
+      let spot = way.spotAt(way.fromEnd(1.8 m + 2.8 m * p), across: side * 1.5 m);   // a point on the ground
+      part lantern[2 * p + k]: pathLantern, at: spot;      // states nothing else
+    }
+  }
+}
+
+part wallLantern: lanternHead(size: 0.7, panel: Some(solarPlates(gap: 0 m)),               // one plate, bronze
+                              hangsAt: (0, -(top * 0.7) - 4 mm, 0.17), cdPerNit: 1.2 candelaPerNit)   // a new model from the old
+{
+  part bracket: wallBracket(), material: materials.lanternMetal;   // added: a wall plate, an arm 17 cm out
+}
+
+part cottage, at: (-16, land.height((-16, 0, 330)), 330) {   // a one-off: everything stated here, once
+  ...
+  part porch {
+    part wallLantern1: wallLantern, at: (-0.7, 2.4, 0);
+    part wallLantern2: wallLantern, at: (0.85, 2.4, 0);
+  }
+}
+
+part amphora, at: (-13.4, land.height((-13.4, 0, 337)), 337) {   // built as a one-off ...
+  let tracedOutline: List[(meters, meters)] = [...];       // 215 (radius, height) points traced from a photograph
+  let handleCenter: List[point] = [...];                  // ten points traced along a handle's middle, in the plane through the axis at +x
+  fn handle() shape {                                       // a round tube swept along the traced centerline, its ends carried 3 cm into the jar
+    uvAt(sweep(profile: outline.circle(radius: 2.66 cm),
+               spine: spine.through(points: handleCenter, kind: uniform)),
+         p =&gt; (0.5, 0.02))                                  // its texture coordinates on the glaze's black band at the foot
+  }
+  part jar: join([lathe(profile: tracedOutline, steps: 128), handle(), turn(handle(), by: 180 deg)]),
+    material: materials.amphoraPaint;              // jar and both handles are one mesh, in one material
+}
+
+folder bowlingPins {                                  // ... and copied later: a holder with no place, for the ten pins
+  each k in 0 ..&lt; 10 {
+    part pin[k]: ninepin,
+      at: pinSpot(k),
+      scale: 0.6;          // ninepin: the amphora as a prop (physics.html); pinSpot: a place on the ground
+  }
+}
+
+part bench, at: (...);                               // illustration
+part bench2: bench, at: (...);                       // copied later, unchanged
+
+model rocks {                          // a model: one call to the noiserock package
+  let width    : meters;
+  let height   : meters;
+  let depth    : meters;
+  let facets   : count;
+  let facetDepth: fraction;
+  let bumpAmp  : fraction;
+  let seed     : count;
+  part stone: noiserock.rockMesh(width: width, height: height, depth: depth, facets: facets, facetDepth: facetDepth,
+                                 bumpAmp: bumpAmp, seed: seed, rings: 9, slices: 14),
+    material: materials.granite;
+}
+model squat1: rocks(width: 0.5,  height: 0.3,  depth: 0.42, facets: 10, facetDepth: 0.7,  bumpAmp: 0.12, seed: 500);
+model squat2: squat1(seed: 551);
+model tall1  : rocks(width: 0.34, height: 0.55, depth: 0.32, facets: 8,  facetDepth: 0.66, bumpAmp: 0.1,  seed: 517);
+model tall2  : tall1(seed: 568);
+model long1  : rocks(width: 0.62, height: 0.32, depth: 0.3,  facets: 9,  facetDepth: 0.68, bumpAmp: 0.16, seed: 534);
+model long2  : long1(seed: 585);
+
+part boss {                                           // illustration
+  var health: fraction = 1, within: 0 ..= 1;
+  part army;                                         // empty at load; filled while the world runs
+  on(became(health &lt; 0.5), {
+    each i in 0 ..&lt; 20 {
+      spawn(troll(stance: oneOf([guard, charge, flank], seed: i)),
+            under: army, at: ring(self, 6 m, i / 20));      // army.troll[0] ... troll[19]
+    }
+  });
+}
+</pre>
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="copy-takes-everything-but-the-frame">A copy takes everything but the frame, and follows</h3>
+      <p><code>pathLantern</code> holds the same glass, bulb, cap, plate, two lights, fields and formulas as <code>lanternHead</code>, without anyone writing them again. Anything it does not state it takes from the model; if the head's model changes later (a different pane), every copy changes with it (needs 1, 2, 3). Nothing about <code>lanternHead</code> marks it as a type: it becomes a model only because something copies it.</p>
+
+      <h3 id="model-and-any-part">A model is only copied; any placed part can be copied too</h3>
+      <p>Every <code>part</code> written in a world's text is in the world. A part with no <code>at:</code> stands at its holder's origin, and at the world's origin at the top. Any placed part can be copied by naming it, and copying never changes whether the original is in the world: <code>bench</code> is both a bench in the world and, from the line <code>part bench2: bench, ...</code> on, the thing a copy is made from, so a thing and its first use can be the same (needs 5, 6). <code>model</code> is for a thing that is only copied.</p>
+      <p>A thing written only to be copied says so by its first word: <code>model lanternHead</code>. A model has no place, so <code>at:</code>, <code>rotation:</code> and <code>scale:</code> on its own line are refused; the parts it holds keep theirs, each placed in every copy. Nothing under a model is in the world. (The earlier spelling was <code>part lanternHead, inWorld: false</code>; <code>inWorld:</code> is gone, because the word says it.) A copy takes the model's contents, not its kind of line: it is in the world if where it is written is. A copied part that has no <code>at:</code> and none above it is told of, since it also stands at the origin. A part in the world draws with its fields' defaults; one with a material or a shape field that has no default cannot be drawn as written, so it is left out and told of, while its copies, which give the value, are built: write it as a <code>model</code> if it is only to be copied. A model whose own what is a light is copied with <code>light</code>, not <code>part</code>.</p>
+      <p>A copy's model is written above it. A copy looks for its model only among what is written above the copy, the nearest of the name winning, and a copy written above its model is refused. So whether a thing is in the world, and what a copy holds, follow from the text up to there, for a reader and for a world that arrives a file at a time. The models of a file named by <code>worldUses</code> are the exception: they are never in the world, and are seen from anywhere in the world that uses the file.</p>
+
+      <h3 id="copy-states-only-its-differences">A copy states only its differences</h3>
+      <p>Each of the twelve path lanterns states only its frame. A copy that wanted a smaller head would write <code>pathLantern(size: 0.85), at: ...</code> (an illustration: the twelve are identical) and would still follow every other change to the model. Reading a copy shows exactly what is particular to it, as a designer's tool shows a prefab's overrides (need 3).</p>
+      <p id="copy-arguments-read-inside"><b>A copy's values are read where they are written.</b> A name in <code>D(...)</code> is looked up as anywhere else on that line: a loop's value, then the fields and parts of what encloses the line, outward to the world's root (<a href="expressions.html#lookup">Expressions: how a name is found</a>). Only a name found nowhere in reach is looked up in what the copy holds. So a copy may still name the model's fixed fields and shapes in the values it gives: the wall lantern hangs its head <code>-(top * 0.7) - 4 mm</code> below the bracket's top, reading the head's height <code>top</code>, which nothing else in reach is called, and passes <code>solarPlates(gap: 0 m)</code>, a shape the head defines, as its panel.</p>
+      <p>What that means in the cases that could be read two ways:</p>
+      <ul>
+        <li><b>A value may pass an outer one through.</b> Inside a model with a field <code>size</code>, <code>part c: crate(size: size)</code> gives the crate the enclosing model's <code>size</code>, though <code>crate</code> has a <code>size</code> too.</li>
+        <li><b>A loop's value wins</b> over the copy's field of the same name, as it does over any name further out.</li>
+        <li><b>What a value reads from the copy</b> is the copy's value of that field: the one the copy gives, else the one written under the copy, else the model's default. So <code>a(wide: top * 2, top: 3)</code> is 6 wide, where nothing further out is called <code>top</code>. A copy of that copy reads its own.</li>
+        <li><b>A field the copy adds</b> inside its braces, one the model does not have, is not read by its values.</li>
+        <li><b>A field that changes</b> (a <code>var</code>, or a <code>calc</code>) may not be read by a copy's value, whether it is found further out or in the copy, because a value is read once, when the part is built. The same holds for any line of a model or of what is written under a copy that reads such a field of the model. The part is refused: it is left out with what it holds, and counted, with a message that names the field and says to write a <code>calc</code> to follow it. This holds for every option of the line, and for a value that only sets one of the copy's fields.</li>
+        <li><b>A value cannot be read from itself.</b> With nothing further out called <code>size</code>, <code>crate(size: size * 2)</code> names nothing and is refused, as are two values that only name each other.</li>
+      </ul>
+
+      <p id="nested-models"><b>A model nested in a model</b> (tentative, for review of nested models) is seen by every line written inside the enclosing model's body, its copy lines included, and so in each instance of the enclosing model. A copy line there, <code>part one: crate(wide: n)</code> under <code>holder</code> which holds the model <code>crate</code>, finds it, and the nearest of the name wins, so it beats a world-level <code>crate</code>. It is not seen from outside the enclosing model: a copy written elsewhere in the world is refused, "there is no 'crate' to call". Nor is it seen by the lines a copy of <code>holder</code> writes under itself. Reaching a nested model from outside by a path is not added by this rule.</p>
+
+      <h3 id="new-model-is-a-copy-that">A new model is a copy that adds and changes</h3>
+      <p>The wall lantern is the same head at 0.7, with a bronze panel on its roof where the path lantern's is black, hung from a bracket instead of standing on a stake, with a stronger light. It adds the bracket. It has no zone and its gain never moves, because it adds no nearness rule. There is no second mechanism for "subclassing" (need 4).</p>
+
+      <h3 id="own-and-common-fields">Own and common fields</h3>
+      <p>An own field has a value per copy (size, panel, hanging place, gain); a common field has one value held by the model and read by every copy (<code>cdPerNit</code>, <code>nearGain</code>). The lamp level is kept on the world, not on the lanterns, because the cottage's lit windows follow it too; <code>common</code> is shown on values that really are the lanterns' alone (fields.html).</p>
+
+      <h3 id="copy-sets-common">A copy that sets a common field starts a family of its own</h3>
+      <p><code>D(field: v)</code>, where <code>field</code> is one of <code>D</code>'s common fields, gives the <b>new model</b> its own common value <code>v</code>, shared by the new model and its own copies. <code>D</code> and <code>D</code>'s other copies keep theirs. So <code>wallLantern: lanternHead(..., cdPerNit: 1.2 candelaPerNit)</code> makes 1.2 the one value of the wall lantern and both its copies, while the path lanterns still share 0.45: a change to the wall lanterns' value reaches the two of them and never the twelve. Every other common field the new model does not set (<code>nearGain</code>) is still the one value held by <code>D</code>.</p>
+
+      <h3 id="rules-on-a-model-run-per">Rules on a model run per copy</h3>
+      <p>A rule written on a model runs for each copy: every path lantern has its own chase of its own gain, toward its own nearness. A rule that reads and writes only common fields runs once for the whole model. The author writes the rule once; the language works out how many copies of it run.</p>
+
+      <h3 id="seeds-give-variety">Seeds give variety</h3>
+      <p>The rock model is one call to the noiserock package's rock tool from a few numbers and a seed; the record has fourteen fields and the model sets the seven that differ (the rest, and the other kinds, are on <a href="sculpt.html#other-modellers">Sculpting: other modellers</a>). Each second rock is a copy of the first that changes only its seed: <code>squat1(seed: 551)</code>. Variety comes from a seed on a copy, not from hand work (need 10).</p>
+
+      <h3 id="copies-share-what-is-the-same">Copies share what is the same</h3>
+      <p>A shape reads only what it is passed and values that never change, so copies that pass it equal values share one build, drawn many times: the twelve path lanterns all pass size 1, so each of their head's shapes is built once; the two wall lanterns share one build of each at 0.7. That is execution, but the language makes it visible, because the engine sees exactly what each shape is given (need 11).</p>
+
+      <h3 id="spawning-is-the-same-mechanism-later">Spawning is the same mechanism, later</h3>
+      <p><code>spawn(troll(...), under: army, at: ...)</code> makes a copy while the world runs and returns the new part. A load-time copy and a runtime spawn differ only in when. Everything a model says about its copies (own state, rules per copy, sharing) holds for spawned copies too. The army part owns them, so removing the boss removes its army (parts.html). A spawned copy's <code>on(created, ...)</code> runs when it is made, as a loaded copy's does (loading.html).</p>
+
+      <h3 id="finding-every-copy">Finding every copy</h3>
+      <p>"Every lantern" means every copy of <code>pathLantern</code>, wherever it is held, including copies of copies. A common field is the simplest way to reach them all; a rule on the model is another (need 9). A rule elsewhere names them with <b><code>copiesOf(model)</code></b>: a list of every placed copy of the model in the world, copies of copies and spawned copies included; the model itself, and copies that are models with no frame (<code>ninepin: prop</code>), are not in it. Where the copies are the children of one holder, <b><code>holder.parts</code></b> lists them too, in the order they were declared (<a href="parts.html#children">Parts: a part's children</a>).</p>
+<pre>
+each p in copiesOf(ninepin) { ... }                 // the ten pins, wherever they are held
+each p in bowlingPins.parts { ... }                 // the same ten, as the holder's children
+</pre>
+      <p>The list is read when the rule runs, so a copy spawned later is in it from then on. A pin reset rule uses it to glide each moved prop home (<a href="physics.html#acting-on-physics">Physics: acting on physics</a>).</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="parts.html">Parts</a>: the kinds of named thing; any placed part can be copied, and copies are parts with paths.</li>
+        <li><a href="fields.html">Fields</a>: own and common.</li>
+        <li><a href="loading.html">Loading</a>: building a model once for many copies; building again for a spawn.</li>
+        <li><a href="actions.html">Actions</a>: <code>spawn</code> and <code>remove</code>.</li>
+        <li><a href="generators.html">Generators</a>: copies placed by loops and scatter rules.</li>
+        <li><a href="ex-lantern.html">The lanterns</a> and <a href="ex-boss.html">a boss and its army</a>: the worked examples.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>May a model hold its own copies as children?</b> If a copy takes everything but the frame, copying such a model copies its copies too. Either a copy skips children that are themselves copies of the model, or copies live in a separate holder, as <code>pathLanterns</code> does above.</li>
+        <li><b>A copy cannot take anything away.</b> The wall lantern has no stake, no zone and no nearness; written as a copy of <code>pathLantern</code> it would need to remove them. The example avoids this by making the head a model of its own; whether a copy may ever remove is open.</li>
+        <li><b>Names of spawned copies.</b> <code>troll[0]</code> to <code>troll[19]</code> come from the loop; a second fall below half health would spawn twenty more under the same names. Whether <code>spawn</code> numbers its copies itself (<code>army.troll[20]</code>) is open.</li>
+        <li><b>Which differences are "the same" for sharing.</b> The engine must know which fields a shape reads; construction must therefore be checked against the fields it names.</li>
+        <li><b>Who may change a model while the world runs.</b> For a common field that is the point; for a construction field it means rebuilding every copy.</li>
+      </ul>
+
+      <p><a href="fields.html">&larr; Fields</a> | <a href="index.html">Contents</a> | <a href="frames.html">Frames &rarr;</a></p>
+    </div>
+  </body>
+</html>

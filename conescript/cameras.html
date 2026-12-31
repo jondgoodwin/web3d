@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Cameras and Views - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Cameras and Views</div>
+    </div>
+    <div class="text">
+      <p>A <b>camera</b> is a place, a facing and a lens from which the world is drawn into an <b>image</b>. Each visitor's own picture is one camera's; a mirror, a window onto somewhere else, a security screen and a far-seeing stone are each another camera's picture laid on a surface in the world. "The viewer" in the language is always <b>the camera drawing the picture</b>, not the player, so parts that exist round the viewer (the rain, the sky) exist once per camera and show what is round that camera. This page covers cameras, view surfaces (mirrors and portals), far-seeing, parts per camera, and what the renderer does.</p>
+
+      <p>Words used on this page:</p>
+      <dl>
+        <dt>View</dt><dd>One drawing of the scene from one camera into a texture.</dd>
+        <dt>Render to texture</dt><dd>Drawing a picture into an image that a material then shows, instead of onto the screen.</dd>
+        <dt>Exposure</dt><dd>How much a picture is brightened; each place's picture has its own.</dd>
+        <dt>Oblique clip</dt><dd>Cutting a camera's picture at a tilted plane (a portal's mouth), so nothing behind that plane is drawn.</dd>
+      </dl>
+
+      <h2 id="how-you-write-it">How you write it</h2>
+
+      <h3 id="mirror">A mirror</h3>
+<pre>
+part cottage {
+  part frame: mirrorFrame(pane: pane, bars: 7 cm, offWall: 5 cm, backing: 3 cm), material: materials.darkTimber;
+  part pane : glassPane(width: 1.0 m, height: 1.7 m),
+    rotation: rotation(180 deg),
+    at: (1.5 m, 1.4 m, -6.034 m),    // the pane's center: 1.5 m along the back wall, 1.4 m up, 3.4 cm outside it
+    look: screenMapped(picture, tint: (0.92, 0.94, 0.95))
+  {
+    calc picture: image = render(camera: reflected(viewingCamera, about: pane), skip: [pane]);
+  }
+}
+</pre>
+      <p>A glass 1 m wide and 1.7 m tall, its center 1.4 m above the cottage's ground (so its bottom is 0.55 m and its top 2.25 m up), returning about 92% of the light, as silvered glass does. A pane faces <code>+z</code> of its own frame, and its <code>at:</code> is its center, like every primitive's. The cottage's frame has its origin in the middle of the front wall, so the back wall is at <code>z = -6</code> and the glass hangs on the outside of it at <code>-6.034</code>, facing north (<code>-z</code>): it is turned half a turn to face away from the house. <code>mirrorFrame(pane:, bars:, offWall:, backing:)</code> builds the frame round that pane: four bars <code>bars</code> wide, standing <code>offWall</code> proud of the wall, and a backing board <code>backing</code> thick behind the glass. The picture is the scene drawn again from the viewer's camera reflected in the glass's plane, without the glass itself; it is shown on the glass where each pixel falls on the screen. <code>render(camera:, skip:)</code> is the image source of <a href="images.html">Images</a>; <code>reflected</code> and <code>screenMapped</code> are the vocabulary's view-surface steps. <code>reflected(camera, about: pane)</code> reflects a camera; <code>reflect(x, in: pane)</code> reflects a place, a direction or a rotation in the pane's plane, which is where a thing stands in the mirror (<a href="ex-looking-glass.html">The looking-glass</a> places a figure at <code>reflect(v.place, in: pane)</code>).</p>
+
+      <h3 id="window">A window onto somewhere else</h3>
+<pre>
+part cottage {
+  var open: bool = false,
+    lives: both;
+  let link: offset = labyrinth.entrance.mouth.worldPlace - pane.worldPlace;   // from the pane to the corridor's mouth
+  // the pane is not shown here; this sits on it, as the pane's own picture:
+  picture: {
+    if open { render(camera: moved(viewingCamera, by: link, clip: pane), skip: [pane]) }
+    else    { render(camera: reflected(viewingCamera, about: pane), skip: [pane]) }
+  };
+  part wayIn: gate(across: pane, shift: link, when: open);
+}
+</pre>
+      <p>While shut the glass is a mirror; while open it is a window onto a corridor 300 m below, and a gate into it (<a href="physics.html">Physics</a>). The link is worked out from the two places, not typed: <code>p.worldPlace</code> reads any part's place in world coordinates (<a href="frames.html#world-place">Frames</a>). The portal's camera is the viewer's camera moved by the link, so the picture is what the viewer would see standing at the mouth. <code>clip:</code> names the exit's plane: the pane's plane moved by the link, facing back, which is the mouth's plane. It is the camera's near edge, so nothing behind it is drawn. At the moment of opening the picture changes in what it is made of, not in what it shows.</p>
+      <p>This window is one aspect of a single portal part, the other being its passage, and the labyrinth is a scene of its own; the camera beyond is the viewer's camera carried from the mouth's frame to the arrival's, rather than moved by an offset in one space. This page keeps how the picture is drawn; what a portal is, its arrivals and who may pass are on <a href="portals.html">Portals</a>.</p>
+
+      <h3 id="far-seeing">Far-seeing</h3>
+<pre>
+part seeingStone: sphere(radius: 0.15), material: materials.darkGlass {   // illustration
+  let watching: place = riverFord;
+  // the surface is not shown here; this sits on it, as its own picture:
+  picture: render(camera: camera(at: watching, facing: ...));
+}
+</pre>
+      <p>A security screen, a scrying stone, a window into another land: the same element with a different camera, <code>picture: gateCamera.picture</code> on the screen. What it shows is drawn as that place is: its weather round the projected eye, its own light.</p>
+
+      <h3 id="parts-per-camera">Parts per camera</h3>
+<pre>
+part rainNear: falling(kind: rain, radius: 9 m, above: 6 m, fall: 8 m/s),
+  at: around(camera, rotation: world);    // illustration
+</pre>
+      <p>A part placed round the camera exists once for each camera drawing a picture, and what it shows is looked up where that camera is (<a href="sky-and-weather.html">Sky and weather</a>).</p>
+
+      <h2 id="what-it-means">What it means</h2>
+
+      <h3 id="viewer-is-the-camera">The viewer is the camera</h3>
+      <p>Looking through a far-seeing stone, the rain is round the projected eye and is that land's rain. So parts round the viewer exist per camera, and the renderer resolves them for each picture it draws. Rain aimed once a frame at the player's eye and reused in a portal's picture would show the near rain wrongly there. The same holds for anything else per viewer: the sound's ear, a speech plate's distance, the lantern's nearness are each per visitor or per camera, and the language needs to say which.</p>
+
+      <h3 id="per-camera-per-visitor">Per camera, per visitor</h3>
+      <p>A mirror's picture is made once per camera that sees the glass; a speech plate is in each visitor's picture. Each visitor's browser draws its own viewer's reflection. These are outside client, server and both: a value once per camera is a fourth place a value can live (<a href="distribution.html">Distribution</a>).</p>
+
+      <h3 id="what-the-content-states-and-what">What the content states, and what it does not</h3>
+      <p>The content states only the surface and which camera. Drawing the scene again, cutting the picture to the patch of screen the surface covers, its cost and its sharpness are below the content. The browser draws a picture just big enough for the patch of screen the glass covers, and draws nothing while the glass is behind the viewer or off screen.</p>
+
+      <h3 id="recursion">Recursion</h3>
+      <p>A surface is on its own drawing layer, which no picture draws, so recursion depth is one by construction: a mirror never shows a mirror inside it more than once. The render package allows nested views to a set depth, by default one. Whether a world may ask for deeper recursion (a hall of mirrors) is a quality of experience; the depth is the engine's.</p>
+
+      <h3 id="each-picture-is-lit-by-the">Each picture is lit by the place it shows</h3>
+      <p>A picture is lit by the light of the world the picture shows: a labyrinth seen from outside is lit by its own lamps and drawn at its own exposure; the outside seen from below by its sun. Each place's picture settings (light, exposure, shadows, how far it sees, sky light, which drawing layers, fog) are a record, built per region. Which region's settings a picture uses follows from where it looks; the language does not yet say so. Under the hypothesis of scenes, an outdoor top and a labyrinth below are two scenes, each with its own rendering, so a picture through a portal uses the settings of the scene it shows (<a href="worlds.html#scenes">Worlds, scenes and regions</a>).</p>
+
+      <h3 id="pictures-are-images">Pictures are images</h3>
+      <p>A camera's picture is an <b>image</b>, a value, made by a source and wired by a subscription. The same machinery makes the HUD (a layout drawn into an image and composited over the camera's picture), a sign, and a minimap (<a href="images.html">Images</a>, <a href="overlays.html">Overlays</a>). A click on a surface showing a picture follows the ray from the eye to the surface, to the point in its image, to what is there; a click through a mirror's picture is not yet supported.</p>
+
+      <h3 id="own">The visitor's own camera</h3>
+      <p>Possession and the camera are built-in rules: content never names a player, and the camera that draws each visitor's picture follows the visitor's body. It is one of the pieces an avatar is made of (<a href="avatars.html">Avatars</a>). The camera is kept out of walls by a sphere cast and is carried with its body on a platform and through a gate. A world-controlled camera (a cutscene, a fixed view) is not yet supported.</p>
+
+      <h2 id="render-packages-cameras-and-views">The render package's cameras and views</h2>
+      <ul>
+        <li><b>Camera:</b> perspective or orthographic projection, field of view, near and far, origin and orientation, a background (what the renderer clears to), a mirrored flag, an oblique clip plane, jitter; <code>reflectedAbout(plane)</code>.</li>
+        <li><b>Exposure</b>: <code>exposureFromEv100</code>, where a sunlit scene sits at EV100 15; an automatic exposure a weather system can trim; bloom, then exposure, then AgX tone mapping.</li>
+        <li><b>Views:</b> a security-camera screen, a minimap, a portal's opening and a mirror are all a view, and a material that shows it. Each view is its own drawing before the main one, with its own fog and drawing layers; screen, mirror and water materials show it; reflection probes are views too. Each view costs a command buffer, and a frame holds 16.</li>
+        <li><b>A limitation:</b> the light cluster lists are one buffer a render, so a submission with several cameras shares the last one's.</li>
+      </ul>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="images.html">Images</a>: the image type and <code>render(camera:, skip:)</code>.</li>
+        <li><a href="physics.html">Physics</a>: gates, the notched wall.</li>
+        <li><a href="sky-and-weather.html">Sky and weather</a>: parts round the camera.</li>
+        <li><a href="frames.html">Frames</a>: the around-the-camera kind.</li>
+        <li><a href="distribution.html">Distribution</a>: per camera, per visitor.</li>
+        <li><a href="ex-looking-glass.html">The looking-glass</a>, written out.</li>
+        <li><a href="portals.html">Portals</a>: the window as one aspect of a portal; <a href="avatars.html">Avatars</a>: the visitor's camera as a piece of an avatar.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ol>
+        <li><b>Per camera or per visitor:</b> how the language says which a value or part is (the rain round each camera, a plate in each visitor's picture).</li>
+        <li><b>A part's kind changed by state:</b> mirror to window is a <code>var</code> of one type or a change of type.</li>
+        <li><b>A portal as one thing:</b> a portal type that is both pane and gate, or a relation binding the two. The answer here: one portal part with a window and a passage (<a href="portals.html">Portals</a>).</li>
+        <li><b>Which region's settings a picture uses,</b> stated or derived from where it looks. Under the hypothesis of scenes, the scene it shows (<a href="worlds.html#scenes">Worlds</a>); a zone inside one scene with settings of its own (a zone) is not yet covered.</li>
+        <li><b>Resolution of a live image:</b> content states a quality, not pixels.</li>
+        <li><b>A turned or scaled window:</b> how the picture through a portal that turns or scales is drawn is not yet described. What crossing does to your facing is settled (<a href="portals.html#where-you-face">Portals: where you land, and which way you face</a>).</li>
+        <li><b>Waking by eye:</b> a region wakes when an eye enters the area it can be seen from; whether a portal's window or a far-seeing stone's camera counts as an eye, and wakes what it shows (<a href="worlds.html#waking">Worlds: waking a region</a>).</li>
+        <li><b>Cameras a world controls,</b> and how they meet possession.</li>
+        <li><b>Scenes, or one space</b> (a design question): where a place's own light, exposure, far distance and sky live, and whether a picture of the labyrinth is exposed at its own exposure or darker, as the island's is (<a href="worlds.html#open">Worlds</a>).</li>
+      </ol>
+
+      <p><a href="sounds.html">&larr; Sounds</a> | <a href="index.html">Contents</a> | <a href="images.html">Images &rarr;</a></p>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Avatars - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Avatars</div>
+    </div>
+    <div class="text">
+      <p>An <b>avatar</b> is not one thing. The figure a person walks about in is several distinct things that happen to meet in one place, and each has a different owner and a different home. Some are content a world describes; some are content the person owns and carries from world to world; some are not content at all. This page says what an avatar is made of, and where each piece lives.</p>
+
+      <h2 id="pieces">The pieces</h2>
+      <table>
+        <tr><th></th><th>Piece</th><th>Whose</th><th>In downloadable content?</th><th>Where it is described</th></tr>
+        <tr><td>a</td><td><b>The body in the world</b>, an ordinary part whose driver is the visitor</td><td>the world</td><td>yes</td><td><a href="control.html">Who is in control</a>; <a href="visitors.html">Visitors: bodies and their drivers</a></td></tr>
+        <tr><td>b</td><td><b>The person's profile</b>: their dimensions and look (height, build, skin, hair, colors), as a portable description in this language</td><td>the person</td><td>in the language, but in no world's content: the person carries it</td><td><a href="fitted.html">Fitted and grown</a>; <a href="ex-person.html">A villager</a>; <a href="#own">below</a></td></tr>
+        <tr><td>c</td><td><b>The world's avatars</b>: the bodies it gives its visitors, which profile fields it applies to them and within what ranges, and gear given while there</td><td>the world</td><td>yes</td><td><a href="#presentation">below</a></td></tr>
+        <tr><td>d</td><td><b>Its camera</b>, the eye it sees through</td><td>the browser's built-in rule</td><td>no; content names only other cameras</td><td><a href="cameras.html#own">Cameras: the visitor's own camera</a></td></tr>
+        <tr><td>e</td><td><b>Its connection to a person at a moment</b>: who is driving the body, a session</td><td>the browser and the world's server</td><td>no</td><td><a href="outside.html">Outside the content</a></td></tr>
+        <tr><td>f</td><td><b>Registration</b> of the person, and "this is my avatar", independent of any world</td><td>an identity or registration service</td><td>no</td><td><a href="outside.html">Outside the content</a></td></tr>
+        <tr><td>g</td><td><b>The person's own settings</b>: input mappings, their policy on what a world may do to their avatar</td><td>the person, applied by the browser</td><td>no</td><td><a href="outside.html">Outside the content</a>; <a href="visitors.html">Visitors: input mapping</a></td></tr>
+      </table>
+      <p>Pieces e, f and g are not downloadable content. The language does not design them; it says only that they live outside the content and what the content sees of them, which is never more than a body and the actions its driver gives it.</p>
+
+      <h2 id="three-layers-kept-apart">Three layers, kept apart</h2>
+      <p>Seen from the person, the pieces fall into three layers:</p>
+      <ol>
+        <li><b>Identity:</b> who the person is (f, with e and g hung from it). Never in content.</li>
+        <li><b>The person's profile:</b> their dimensions and look, which they own and carry from world to world (b), together with their key mapping and settings (g).</li>
+        <li><b>The world's avatars:</b> the bodies this world gives its visitors, with the profile applied to them (c), each shown through a body the visitor drives (a).</li>
+      </ol>
+      <p>The world owns the body: which avatars exist, how they are built and drawn, what they can do, and the scale they live at. The person's profile travels with the person and is applied to whatever avatar the world gives. Both hold at once: the world keeps control over its objects and how they are drawn, and the person is still recognisably themselves, with their own controls, in every world.</p>
+
+      <h2 id="own">The person's profile: a portable description</h2>
+      <p>The person's dimensions and look are described in this same language, as a model: a recipe from the <code>humanbody</code> package's measures and sliders, plus colors, an outfit and hair. So a profile is portable <b>as a description, not a mesh</b>: a few hundred bytes, read by whichever world the person enters. It is the same kind of thing as a villager's person (<a href="fitted.html">Fitted and grown</a>):</p>
+<pre>
+model myProfile: person(sex: female,                      // illustration: a person's own profile
+                       build: (height: 1.68 m, muscle: 0.3),
+                       outfit: shirtAndTrousers);
+</pre>
+      <p>The profile also names the person (their identity, piece f) and carries their key mapping and settings (piece g), which the browser applies whatever avatar they wear. A world never holds a profile as its own. It receives it as the visitor arrives, to apply to its avatar.</p>
+
+      <h2 id="presentation">The world's avatars</h2>
+      <p>A world states:</p>
+      <ul>
+        <li><b>the avatars it gives:</b> one model, or a choice of several (a cast), each a model like any other (a person of the world's own, a fish, a ship);</li>
+        <li><b>which profile fields it applies, and within what ranges:</b> a human world may apply height, build, skin, hair and colors, holding height to its doors and ceilings; a mouse world may take only the colors. A field outside the range is brought to its nearest end: a person 2.1 m tall in a world that allows 1.5 m to 2 m arrives 2 m tall;</li>
+        <li><b>what it gives a visitor while they are there:</b> a lantern in the hand, armor, a mount. These are the world's parts, attached to the body (<a href="fitted.html">Fitted and grown: attachment</a>), and they stay behind on leaving, unless the world grants something to carry (<a href="portals.html#worlds">Portals: crossing into another world</a>).</li>
+      </ul>
+<pre>
+part island {                                                  // illustration: spelling not chosen
+  worldAvatars(cast: [people.islander],
+               appliesProfile: [height, build, skin, hair, clothColors],
+               heightRange: 1.5 m ..= 2 m);
+}
+
+part ocean {
+  worldAvatars(cast: [fish], appliesProfile: [colors]);
+}
+</pre>
+      <p>Others see a visitor as the world's avatar with that visitor's profile applied.</p>
+      <p><b>Later, a world may allow more</b> (a direction, not yet designed): a person may bring their own avatar, or more of their look, into a world that grants it, for example <code>worldAvatars(..., allowsOwnAvatar: true)</code>. It is an option a world grants, never one a person takes.</p>
+
+      <h2 id="policy">What the person controls</h2>
+      <ul>
+        <li><b>The person's policy limits what a world may do with their profile and avatar:</b> which fields they share, whether they accept a body unlike their own, and so on.</li>
+        <li><b>A world states its avatars before entry</b> (a fish, a body that takes only colors), so the person can decline before arriving.</li>
+        <li><b>The browser keeps the person's reserved actions</b> (leave, portal home, mute, block) whatever the world does (<a href="visitors.html">Visitors: three tiers</a>).</li>
+      </ul>
+      <p>The policy is one of the person's settings (piece g), kept outside the content (<a href="outside.html">Outside the content</a>). The content sees only the result: an avatar it may present, or a visitor who did not come.</p>
+
+      <h2 id="in-the-world-an-avatar-is">In the world, an avatar is a body with a visitor as its driver</h2>
+      <p>Inside a world, the avatar is an ordinary part, a <b>body</b>, whose driver is its visitor: the part says <code>mayDrive: visitors</code>, and a visitor takes it over (<a href="control.html">Who is in control</a>). Rules range over bodies without naming people: <code>nearest(visitors)</code>, <code>on(action(hail, by: v), ...)</code> (<a href="visitors.html">Visitors</a>). The body's eye is the visitor's camera, which follows it by a built-in rule (<a href="cameras.html#own">Cameras</a>). Which person drives it, and since when, is outside the content.</p>
+
+      <h2 id="how-it-connects">How it connects</h2>
+      <ul>
+        <li><a href="visitors.html">Visitors and their actions</a>: bodies and their drivers, input mapping.</li>
+        <li><a href="control.html">Who is in control</a>: the body, its driver, and what passes between them.</li>
+        <li><a href="fitted.html">Fitted and grown</a> and <a href="ex-person.html">A villager</a>: a person as a recipe.</li>
+        <li><a href="cameras.html#own">Cameras and views</a>: the visitor's own camera.</li>
+        <li><a href="outside.html">Outside the content</a>: possession, registration, the person's settings.</li>
+        <li><a href="portals.html">Portals</a>: what arrives in another world.</li>
+      </ul>
+
+      <h2 id="open">Open questions</h2>
+      <ul>
+        <li><b>Identity against presentation:</b> which of a person's fields a world may change. The layers above answer this in part; the line between the fields still has to be drawn (<a href="fitted.html#open">Fitted and grown</a>).</li>
+        <li><b>How a world states the bodies it supports:</b> by skeleton, by package, by sizes; and what "fits" means for a body that is not a person.</li>
+        <li><b>What content may read of a visitor's avatar.</b> The looking-glass copies the opener's person into a puppet; that reads the person's own description, which the world was given only to present (<a href="ex-looking-glass.html">The looking-glass</a>). A visitor's <code>v.who</code> gives a figure of their height and colors, enough for the puppet; reading more of their look stays open (<a href="visitors.html#what-a-being-handle-reads">Visitors</a>).</li>
+        <li><b>A person's say over what is done to their avatar</b> (a design question): whether a pose laid over their avatar, or a hold on their controls, is within their avatar policy. (Which body a visitor arrives in is answered above, working hypothesis 20 Oct: the world's avatar, with the person's profile applied.)</li>
+        <li><b>A recipe's version:</b> the same person description builds a different body when the package changes, so a portable avatar depends on the browser's vocabulary (<a href="fitted.html#open">Fitted and grown</a>).</li>
+        <li><b>How a person's policy meets a world's statement</b> before entry, and what the browser shows when they conflict.</li>
+        <li><b>Gear granted to carry:</b> how a world marks a gift as the visitor's to keep, and where a kept gift lives once the visitor has left (<a href="outside.html">Outside the content</a>).</li>
+      </ul>
+
+      <p><a href="visitors.html">&larr; Visitors and their actions</a> | <a href="index.html">Contents</a> | <a href="behaviors.html">Package behaviors &rarr;</a></p>
+    </div>
+  </body>
+</html>
