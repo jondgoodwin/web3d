@@ -52,7 +52,7 @@ part another: plant(species: redMaple, seed: 4), at: (9 m, 0 m, 2 m);
       </table>
       <table>
         <tr><th><code>leaf(...)</code></th><th>What it says</th></tr>
-        <tr><td><code>shape</code></td><td>its outline, such as <code>oval</code> or <code>spoon</code></td></tr>
+        <tr><td><code>shape</code></td><td>its outline: a name from <a href="#leaf-shapes">Leaf shapes</a>, below</td></tr>
         <tr><td><code>lobes</code></td><td>how many lobes the outline is cut into; left out, none</td></tr>
         <tr><td><code>length</code></td><td>its length when full grown</td></tr>
         <tr><td><code>flutter</code></td><td>the furthest it turns about its stem in an ordinary breeze; left out, 0</td></tr>
@@ -72,17 +72,64 @@ species daisy: flower(
   blooms: head(petals: 34, across: 2.5 cm, petal: materials.white, center: materials.yellow));
 </pre>
 
+      <h3 id="leaf-shapes">Leaf shapes</h3>
+      <table>
+        <tr><th><code>shape</code></th><th>The outline</th><th>Width, to its length</th></tr>
+        <tr><td><code>oval</code></td><td>widest in the middle, narrowing to both ends</td><td>0.5</td></tr>
+        <tr><td><code>egg</code></td><td>widest near the stem, with a pointed tip</td><td>0.6</td></tr>
+        <tr><td><code>round</code></td><td>as wide as it is long</td><td>1</td></tr>
+        <tr><td><code>heart</code></td><td>notched where it meets the stem, with a pointed tip</td><td>0.9</td></tr>
+        <tr><td><code>spoon</code></td><td>widest near a rounded tip, narrowing slowly to the stem</td><td>0.35</td></tr>
+        <tr><td><code>lance</code></td><td>long and narrow, widest below the middle</td><td>0.2</td></tr>
+        <tr><td><code>blade</code></td><td>a grass blade: its sides run side by side to a pointed tip</td><td>0.05</td></tr>
+      </table>
+      <p><code>lobes:</code> cuts any of these into that many lobes, spread like the fingers of a hand.</p>
+
+      <h3 id="what-each-setting-may-be">What each setting may be</h3>
+      <table>
+        <tr><th>Setting</th><th>Left out</th><th>Smallest to largest</th></tr>
+        <tr><td><code>tree</code>: <code>height</code></td><td>must be written</td><td>0.5 m to 40 m</td></tr>
+        <tr><td><code>width</code></td><td>0.6</td><td>0.1 to 2</td></tr>
+        <tr><td><code>bareTrunk</code></td><td>0.2</td><td>0 to 0.95</td></tr>
+        <tr><td><code>branches</code></td><td>a <code>branching()</code> with every setting left out</td><td></td></tr>
+        <tr><td><code>leaves</code></td><td>a bare tree</td><td></td></tr>
+        <tr><td><code>bark</code></td><td>must be written</td><td></td></tr>
+        <tr><td><code>branching</code>: <code>levels</code></td><td>3</td><td>1, 2 or 3</td></tr>
+        <tr><td><code>every</code></td><td>1/24 of the tree's height</td><td>5 cm to 5 m</td></tr>
+        <tr><td><code>arranged</code></td><td><code>alternate</code></td><td></td></tr>
+        <tr><td><code>angle</code></td><td>50 deg</td><td>10 deg to 120 deg</td></tr>
+        <tr><td><code>droop</code></td><td>0</td><td>-1 to 1</td></tr>
+        <tr><td><code>crooked</code></td><td>0.2</td><td>0 to 1</td></tr>
+        <tr><td><code>leaf</code>: <code>shape</code></td><td><code>oval</code></td><td>a shape in the table above</td></tr>
+        <tr><td><code>lobes</code></td><td>none</td><td>a whole number, 2 to 9</td></tr>
+        <tr><td><code>length</code></td><td>must be written</td><td>5 mm to 1 m</td></tr>
+        <tr><td><code>flutter</code></td><td>0 deg</td><td>0 deg to 45 deg</td></tr>
+        <tr><td><code>material</code></td><td>must be written</td><td></td></tr>
+        <tr><td><code>flower</code>: <code>height</code></td><td>must be written</td><td>1 cm to 4 m</td></tr>
+        <tr><td><code>stems</code></td><td>1</td><td>a whole number, 1 to 50</td></tr>
+        <tr><td><code>leaves</code></td><td>no leaves</td><td></td></tr>
+        <tr><td><code>blooms</code></td><td>must be written</td><td></td></tr>
+        <tr><td><code>head</code>: <code>petals</code></td><td>must be written</td><td>a whole number, 3 to 100</td></tr>
+        <tr><td><code>across</code></td><td>must be written</td><td>2 mm to 60 cm</td></tr>
+        <tr><td><code>petal</code>, <code>center</code></td><td>must be written</td><td></td></tr>
+        <tr><td><code>plant</code>: <code>species</code></td><td>must be written</td><td></td></tr>
+        <tr><td><code>seed</code></td><td>1</td><td>a whole number, 0 to 4294967295</td></tr>
+        <tr><td><code>grown</code></td><td>1</td><td>0 to 1</td></tr>
+      </table>
+      <p>A setting past its limit is refused, with a message that names it and gives the limits. Only <code>grown</code> is held at its limits instead, because it changes while the world runs. A species whose settings are each allowed, but which together would make too heavy a plant, is refused too, and told so.</p>
+
       <h2 id="growing">Growing</h2>
       <p><code>grown:</code> is how far a plant has grown: 0 is a seed, 1 is full grown. Left out, it is 1. It is a formula, so the world decides what makes the plant grow, and how fast.</p>
 <pre>
 part bed: box(width: 1 m, height: 0.2 m, depth: 1 m) {
-  var planted: moment = never;                 // nothing has been planted yet
-  on clicked() { planted = now(); }
-  part sprout: plant(species: redMaple, seed: 8, grown: since(planted) / 5 days),
+  var sown: bool = false;                      // nothing has been planted yet
+  var planted: moment = never;
+  on clicked() { planted = now(); sown = true; }
+  part sprout: plant(species: redMaple, seed: 8, grown: if sown { since(planted) / 5 days } else { 0 }),
     at: (0 m, 0.2 m, 0 m);
 }
 </pre>
-      <p>Click the bed, and a maple grows there over five days. Write <code>3 min</code> in place of <code>5 days</code> and it grows while you watch. A value below 0 counts as 0, and one above 1 as 1. (<code>moment</code>, <code>never</code> and <code>since</code> are on <a href="animators.html">Animators</a>.)</p>
+      <p>Click the bed, and a maple grows there over five days. Write <code>3 min</code> in place of <code>5 days</code> and it grows while you watch. A value below 0 counts as 0, and one above 1 as 1. At 0 the seed is in the ground and nothing shows. <code>sown</code> is needed because <code>never</code> is infinitely long ago: without it, the maple would stand there full grown before anyone clicked. (<code>moment</code>, <code>never</code> and <code>since</code> are on <a href="animators.html">Animators</a>.)</p>
       <p>A young plant isn't a small copy of the full-grown one. Branches start where they will stay, new ones appear as buds, low ones are shed, and the trunk only thickens.</p>
       <p>A plant grows whether or not anyone is there to see it. The next visitor finds it as old as it should be.</p>
 
