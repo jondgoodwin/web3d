@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Plants - ConeScript Reference</title>
+    <meta content="text/html; charset=UTF-8" http-equiv="content-type">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" type="text/css" href="standard.css" />
+  </head>
+  <body>
+    <div id="header">
+      <a href="index.html"><div id="title">ConeScript</div></a>
+      <div id="sub">Plants</div>
+    </div>
+    <div class="text">
+      <p><b>Being built</b> (31 December 2026), so details may still change. Trees and flowers come first; shrubs, ferns, grasses and vines will follow in the same form. Until it arrives, plants are written with the growers on <a href="generators.html#variants-a-few-grown-many-placed">Generators</a>.</p>
+      <p>A <code>species</code> describes a kind of plant. A <code>plant</code> is one individual of it, full grown or at any age back to the seed. No species is built into the browser: each is written in ConeScript, by you or in a library you import.</p>
+
+      <h2 id="a-species-and-a-plant">A species, and a plant of it</h2>
+<pre>
+species redMaple: tree(
+  height: 12 m, width: 0.5, bareTrunk: 0.3,
+  branches: branching(levels: 3, every: 0.5 m, arranged: opposite,
+                      angle: 50 deg, droop: -0.2, crooked: 0.3),
+  leaves: leaf(shape: oval, lobes: 3, length: 10 cm, flutter: 7 deg, material: materials.leaf),
+  bark: materials.bark);
+
+part maple: plant(species: redMaple, seed: 3);
+part another: plant(species: redMaple, seed: 4), at: (9 m, 0 m, 2 m);
+</pre>
+      <p>The same species and seed make the same plant for every visitor. Another seed makes another individual: its branches lean and bend differently, but it is plainly the same kind of tree.</p>
+      <p>A plant is one part. It stands on y = 0 with its stem at x = z = 0, and takes its materials from its species, so its line has no <code>material:</code>.</p>
+
+      <h2 id="the-settings">The settings</h2>
+      <table>
+        <tr><th><code>tree(...)</code></th><th>What it says</th></tr>
+        <tr><td><code>height</code></td><td>how tall it is when full grown</td></tr>
+        <tr><td><code>width</code></td><td>how wide its crown is, as a fraction of the height</td></tr>
+        <tr><td><code>bareTrunk</code></td><td>the fraction of the full-grown trunk with no branches. A young tree has branches lower down, and loses them as it rises</td></tr>
+        <tr><td><code>branches</code></td><td>how it branches: a <code>branching</code></td></tr>
+        <tr><td><code>leaves</code></td><td>its leaves: a <code>leaf</code></td></tr>
+        <tr><td><code>bark</code></td><td>the material of its trunk and branches</td></tr>
+      </table>
+      <table>
+        <tr><th><code>branching(...)</code></th><th>What it says</th></tr>
+        <tr><td><code>levels</code></td><td>how many times it branches: 3 is limbs, branches and twigs</td></tr>
+        <tr><td><code>every</code></td><td>how far apart branches start along the trunk. Smaller branches start closer together, in proportion</td></tr>
+        <tr><td><code>arranged</code></td><td><code>opposite</code> (in pairs), <code>alternate</code> (one at a time, turning round the stem) or <code>whorled</code> (several in a ring)</td></tr>
+        <tr><td><code>angle</code></td><td>how far a branch leans out from the stem it grows on</td></tr>
+        <tr><td><code>droop</code></td><td>-1 to 1: above 0 the branches bend down, below 0 they curve up</td></tr>
+        <tr><td><code>crooked</code></td><td>0 to 1: how much they wander from a smooth line</td></tr>
+      </table>
+      <table>
+        <tr><th><code>leaf(...)</code></th><th>What it says</th></tr>
+        <tr><td><code>shape</code></td><td>its outline, such as <code>oval</code> or <code>spoon</code></td></tr>
+        <tr><td><code>lobes</code></td><td>how many lobes the outline is cut into; left out, none</td></tr>
+        <tr><td><code>length</code></td><td>its length when full grown</td></tr>
+        <tr><td><code>flutter</code></td><td>the furthest it turns about its stem in an ordinary breeze; left out, 0</td></tr>
+        <tr><td><code>material</code></td><td>what it is made of</td></tr>
+      </table>
+      <table>
+        <tr><th><code>flower(...)</code></th><th>What it says</th></tr>
+        <tr><td><code>height</code></td><td>how tall its stems are when full grown</td></tr>
+        <tr><td><code>stems</code></td><td>how many flower stems it has</td></tr>
+        <tr><td><code>leaves</code></td><td>its leaves, growing from the ground: a <code>leaf</code></td></tr>
+        <tr><td><code>blooms</code></td><td>its flowers: <code>head(petals:, across:, petal:, center:)</code>, which gives the number of petals, the width of the open flower, and the materials of the petals and the center</td></tr>
+      </table>
+<pre>
+species daisy: flower(
+  height: 10 cm, stems: 5,
+  leaves: leaf(shape: spoon, length: 4 cm, material: materials.green),
+  blooms: head(petals: 34, across: 2.5 cm, petal: materials.white, center: materials.yellow));
+</pre>
+
+      <h2 id="growing">Growing</h2>
+      <p><code>grown:</code> is how far a plant has grown: 0 is a seed, 1 is full grown. Left out, it is 1. It is a formula, so the world decides what makes the plant grow, and how fast.</p>
+<pre>
+part bed: box(width: 1 m, height: 0.2 m, depth: 1 m) {
+  var planted: moment = never;                 // nothing has been planted yet
+  on clicked() { planted = now(); }
+  part sprout: plant(species: redMaple, seed: 8, grown: since(planted) / 5 days),
+    at: (0 m, 0.2 m, 0 m);
+}
+</pre>
+      <p>Click the bed, and a maple grows there over five days. Write <code>3 min</code> in place of <code>5 days</code> and it grows while you watch. A value below 0 counts as 0, and one above 1 as 1. (<code>moment</code>, <code>never</code> and <code>since</code> are on <a href="animators.html">Animators</a>.)</p>
+      <p>A young plant isn't a small copy of the full-grown one. Branches start where they will stay, new ones appear as buds, low ones are shed, and the trunk only thickens.</p>
+      <p>A plant grows whether or not anyone is there to see it. The next visitor finds it as old as it should be.</p>
+
+      <h2 id="a-library-of-plants">A library of plants</h2>
+<pre>
+import "../../marketplace/plants";
+
+part maple: plant(species: plants.redMaple, seed: 3);
+</pre>
+      <p>Every plant that names a species follows it. Change the species in one place, and all of its plants change with it.</p>
+
+      <h2 id="open-questions">Open questions</h2>
+      <ul>
+        <li>How a <a href="models.html">template</a> of your own is given to a species as its leaf, flower or fruit, so that an invented plant isn't limited to the outlines that come with the browser.</li>
+        <li>How a species is written as another one with a few settings changed.</li>
+        <li>Seasons (new leaves, autumn color, bare branches) and wilting.</li>
+        <li>Needles and cones, for conifers.</li>
+      </ul>
+
+      <p><a href="generators.html">&larr; Generators and scattering</a> | <a href="index.html">Contents</a> | <a href="open-functions.html">Open functions &rarr;</a></p>
+    </div>
+  </body>
+</html>

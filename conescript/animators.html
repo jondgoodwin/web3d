@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Animators - ConeScript Reference</title>
+    <title>Animation - ConeScript Reference</title>
     <meta content="text/html; charset=UTF-8" http-equiv="content-type">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
@@ -10,17 +10,121 @@
   <body>
     <div id="header">
       <a href="index.html"><div id="title">ConeScript</div></a>
-      <div id="sub">Animators</div>
+      <div id="sub">Animation</div>
     </div>
     <div class="text">
-      <p>An <b>animator</b> takes a value from here to there over time: the lamp level from 0 to 1 over 15 seconds at dusk, the balloon along its course for 170 seconds, a smile easing in. It is the third of the three ways a value changes, beside calcs and events (subscriptions.html). Two ideas carry most of the design:</p>
+      <p><b>Animation</b> is a value that changes smoothly over time: a block hops when you click it, a door swings open, a lamp fades up. In ConeScript it needs no machinery of its own. The value is a <code>calc</code>, a formula the browser keeps up to date (<a href="subscriptions.html">Calcs</a>), and the formula reads the time.</p>
+      <p>There are two ways to write one, for two different needs:</p>
+      <table>
+        <tr><th>You want</th><th>You write</th><th>Example</th></tr>
+        <tr><td>A movement whose shape you know: up, then down, over so many seconds</td><td>a <code>curve</code>, read at the time <code>since</code> a moment</td><td>a hop, a flash, a wave of the hand</td></tr>
+        <tr><td>A value that goes to wherever it should be now, and changes course when that changes</td><td><code>approach(target)</code></td><td>a door, a lamp that brightens as you come near</td></tr>
+      </table>
+      <p>Motion that never stops, such as a wheel turning, is simpler still: a formula of the clock (<a href="#steady">below</a>).</p>
+
+      <h2 id="hop">A movement with a shape: curve, since and never</h2>
+      <p>This block hops 30 cm when it is clicked:</p>
+<pre>
+part block: box(width: 0.6, height: 0.6, depth: 0.6),
+  material: materials.steel,
+  at: (0, 0.4 + hop, 0)
+{
+  let hopShape = curve(0 s: 0 m, 0.3 s: 0.3 m, 0.6 s: 0 m);   // the shape of a hop
+  var hoppedAt: moment = never;                               // when it was last clicked
+  calc hop: length = hopShape(since(hoppedAt));               // how high it is now
+  on clicked() { hoppedAt = now(); }
+}
+</pre>
+      <p>The click does one small thing: it notes the time. Everything else follows from that.</p>
+      <ul>
+        <li><b><code>curve(...)</code></b> is a shape over time, written as pairs, a time and the value at that time: 0 m at the start, 0.3 m at 0.3 seconds, back to 0 m at 0.6 seconds. Between the points the value moves smoothly: one flowing line through them all, which never goes past a point's value. It comes to rest at the first and last points and wherever it turns back, as at the top of the hop, and passes any other point without stopping. Before the first point it has the first value, and after the last point it stays at the last. A curve is a plain value. It does nothing by itself, and any number of parts may read the same one.</li>
+        <li><b><code>since(hoppedAt)</code></b> is how long ago that moment was.</li>
+        <li><b><code>never</code></b> is a moment that hasn't happened. The time since <code>never</code> is longer than any duration, so the curve is past its end, and nothing plays when the world loads.</li>
+        <li><b><code>hop</code></b> is the curve's value at that time, and the block's <code>at:</code> reads it.</li>
+      </ul>
+      <p>After a click, the values run like this:</p>
+      <table>
+        <tr><th>Time since the click</th><th><code>hop</code></th><th>The block</th></tr>
+        <tr><td>never clicked</td><td>0 m</td><td>resting at 0.4 m</td></tr>
+        <tr><td>0 s</td><td>0 m</td><td>starts to rise</td></tr>
+        <tr><td>0.3 s</td><td>0.3 m</td><td>at the top, 0.7 m</td></tr>
+        <tr><td>0.6 s and after</td><td>0 m</td><td>back at 0.4 m, and still</td></tr>
+      </table>
+
+      <h3 id="finishing">When it finishes</h3>
+      <p>Finishing is a question about the time, so <code>when</code> (<a href="events.html#when">Events: when</a>) can watch for it:</p>
+<pre>
+when since(hoppedAt) &gt; 0.6 s { play(sounds.thud, at: self); }     // it has landed
+</pre>
+      <p>The same test makes a part ignore a second click while it is still moving. Without it, a click in the middle of a hop starts the curve again from its first point, so the block would jump down to 0.4 m.</p>
+<pre>
+on clicked() {
+  if since(hoppedAt) &gt; 0.6 s { hoppedAt = now(); }
+}
+</pre>
+
+      <h2 id="approach">Moving toward a target: approach</h2>
+<pre>
+part gate: box(width: 1, height: 1.2, depth: 0.05),
+  material: materials.steel,
+  at: (0, 0, -4),
+  rotation: rotation(swing)
+{
+  var open: bool = false;
+  calc swing: angle = approach(if open { 90 deg } else { 0 deg });
+  on clicked() { open = !open; }
+}
+</pre>
+      <p><code>approach(target)</code> follows its target the way a well-damped spring does: it sets off quickly, slows as it nears, and comes to rest without swinging past. The rule only says whether the gate is open. The turn follows.</p>
+      <p><b>It carries its speed when the target changes.</b> Click the gate while it is still opening and it slows, turns back and closes, with no jerk and no jump. Use <code>approach</code> for anything that may change its mind partway. The target may be any formula, so it may move all the time, as a thing you are following does.</p>
+      <p><code>approach</code> moves a number, a fraction, a length, an angle, or a light's strength in candela or lux: <code>intensity: approach(if lit { 100 candela } else { 0 candela })</code> is a <a href="lights.html#light-parameters">lamp that fades</a>. It does not move a color, a place, a part, a text or a truth.</p>
+      <p>A spring has no exact finishing time. When something must arrive on a beat, use a curve, whose times are exact.</p>
+      <p><code>approach</code> smooths a value. A spring in a machine, or a hinge, a lever or a pendulum, has weight and pushes on what it touches, so it belongs to <a href="physics.html">Physics</a>.</p>
+
+      <h2 id="steady">Motion that never stops</h2>
+<pre>
+rotation: rotation(now(world) * 30 deg/s)      // one full turn every 12 seconds
+</pre>
+      <p>This is a formula of the world's clock, so nothing starts it and nothing stops it, and every visitor sees the same angle.</p>
+
+      <h2 id="several">Several effects on one thing</h2>
+      <p>Give each effect a value of its own, and add them in the formula that uses them. A flash that goes off while a lamp is fading then leaves the fade alone:</p>
+<pre>
+calc level: number = approach(if near { 1 } else { 0 });
+calc flash: number = flashShape(since(flashedAt));
+// on the light:
+intensity: (level + flash) * 60 candela
+</pre>
+
+      <h2 id="what-the-new-form-means">What it means</h2>
+      <ul>
+        <li><b>A rule never moves anything step by step.</b> It records what happened (<code>hoppedAt</code>) or what should now be true (<code>open</code>), and the formulas do the moving.</li>
+        <li><b>Everyone agrees on a curve.</b> The value depends only on the curve and the moment it is counted from, so a visitor who arrives in the middle of a hop sees it at the right point.</li>
+        <li><b>Times count the simulation's clock</b> unless they say otherwise, so when the simulation is paused, the movement pauses too (<a href="values.html#time">Values: time</a>).</li>
+        <li><b>It costs nothing at rest.</b> The browser reads the clock for a curve or an <code>approach</code> only while it is moving.</li>
+      </ul>
+
+      <h2 id="not-settled">What isn't settled yet</h2>
+      <p>These are wanted, and how to write them is still being decided:</p>
+      <ul>
+        <li>an <code>approach</code> that takes a stated time, or is softer, stiffer or bouncier;</li>
+        <li>a curve that repeats, or runs backward and forward, and a choice of how it eases between points;</li>
+        <li>carrying a part along a path in space;</li>
+        <li>movements grouped, or run one after another, and named moments partway through;</li>
+        <li>clips played on a body's bones, and starting a package's behavior, such as a gait.</li>
+      </ul>
+      <p>Two smaller points are open too. A <a href="values.html#curves">curve of numbers</a>, such as a lamp's brightness at each hour, is the same idea with an older spelling (<code>points:</code>, read with <code>.at(x)</code>), and the two should become one. And an <code>approach</code> has nothing to move from when the world loads; the likely answer is that it begins at its target.</p>
+
+      <h2 id="older">The older form: animators</h2>
+      <p><b>Don't use this form for anything the sections above can do.</b> An <b>animator</b> was a thing you built and then started, which moved a value until it ended. It is being replaced, and the rest of this page is kept because it still describes the capabilities just listed, and because examples on other pages still use it.</p>
       <ul>
         <li><b>An animator is built, then started.</b> A named function builds it as a value that does nothing: it can be stored, grouped, or put in a sequence. <code>start</code> puts it into the tick, the world's step of time, and returns a handle.</li>
         <li><b>One value per name.</b> An animator writes its value directly and leaves it where it ends. One motion per value at a time: the newest start takes over from wherever the value has got to, so nothing jumps. Several effects on one thing are separate values, combined by a formula the author writes.</li>
       </ul>
+
       <p>The animators are provided by the <b>tweenstack</b> package.</p>
 
-      <h2 id="terms">Terms</h2>
+      <h3 id="terms">Terms</h3>
       <dl>
         <dt>Tick</dt><dd>One step of the world's time. The simulation steps, for example, 60 times a second.</dd>
         <dt>Pure</dt><dd>An animator whose value at any moment is a formula of the time since it started: a fade, keys, a ride along a curve. Two machines that agree on its start moment agree on everything.</dd>
@@ -29,7 +133,7 @@
         <dt>Clock</dt><dd>Every duration counts a clock. Simulation time is the default and is not written: <code>0.4 s</code> is simulation time, which can pause or slow under load. The others are written when meant: <code>world(15 min)</code>, the world's day and calendar, which runs as fast against simulation time as the world's day length says (<a href="values.html#day-length">Values: the day length</a>); <code>real(0.2 s)</code>, the person's own time, only for comfort and interface.</dd>
       </dl>
 
-      <h2 id="how-you-write-it">How you write it</h2>
+      
 
       <h3 id="build-start-stop">Build, start, stop</h3>
 <pre>
@@ -49,11 +153,11 @@ on(ended(h), ...);
       <table>
         <tr><th>Kind</th><th>Function</th><th>Pure?</th><th>What it does</th></tr>
         <tr><td>Transition</td><td><code>transition(target, to:, over:, ease:, from: current)</code>; on a pose, also <code>lift: fn(s: fraction) meters</code></td><td>yes</td><td>From the value it has when it starts (or a given <code>from</code>) to <code>to</code>, over a duration, eased (cubic in-out when <code>ease:</code> is left out and it does not repeat). A pose's place and rotation move together (<a href="#pose">below</a>). The target may also be a record whose fields are all numbers, colors or places (the weather's <code>weatherState</code>, <a href="values.html#records">Values: records</a>): each field fades together, in a straight line, with the same eased progress. <code>to:</code> is a fixed target: a part (the held part glides level over its middle), or a value.<br><br><strong><code>by:</code> instead of <code>to:</code></strong> (<code>transition(raise, by: (0, 0.04, 0), over: 0.15 s)</code>, where <code>raise</code> is a <code>var</code> of the held part, read by its <code>at:</code>) is a change, not a place: the value moves by that much from where the part stands when the transition starts, or, if an earlier transition of the same value is still running, from where that one is heading (the new one replaces it). So <code>to: s</code> and then <code>by: (0, -0.04, 0)</code> in one rule means "glide to the square, then end 4 cm lower than the glide's end": a chess piece lifted 4 cm when picked comes down to the board when placed. Nothing is remembered: a <code>to:</code> glide stays level and does not undo an earlier <code>by:</code>; the world says the drop itself. What <code>to:</code> keeps (the height, for the level glide) it keeps from the same place <code>by:</code> starts from: where a running transition of that value is heading, else where the value stands now. So a piece placed while its lift is still running keeps the whole lift, and the <code>by: (0, -0.04, 0)</code> drop still lands it on the board. The change is written out as numbers (<code>(0, -0.04, 0)</code>, not a computed value, for now, and the compiler says so); <code>to:</code> and <code>by:</code> together is refused, naming both.</td></tr>
-        <tr><td>Keyframes</td><td><code>keys(target, [key(time, value, ease), ...], loop: once | loop | pingpong)</code></td><td>yes</td><td>Through a list of values at times.</td></tr>
+        <tr><td>Keyframes</td><td><code>keys(target, [key(time, value, ease), ...], loop: once | loop | pingpong)</code></td><td>yes</td><td>Through a list of values at times. <b>Now written as a <a href="#hop"><code>curve</code></a>.</b></td></tr>
         <tr><td>Along a curve</td><td><code>along(target, spine:, over:, ease:, face: forward | none | byPoint(views))</code></td><td>yes</td><td>A place carried along a curved line in space, a <code>spine</code> (<a href="shape-tools.html">Appendix: shape tools</a>), at one speed by arc length (the ease shapes the ends only), optionally turning as it goes. The spine's points are offsets from the target's rest place, in its parent's frame. <code>byPoint(views)</code> is a list with one entry for each of the spine's points: a flat point <code>(x, z)</code> to face there, or <code>None</code> for "as it stands".</td></tr>
         <tr><td>Clip</td><td><code>clip(name, on: body, mask: bones([...]), fadeIn:, fadeOut:)</code></td><td>yes</td><td>A gesture or gait played on a pose, over some bones.</td></tr>
         <tr><td>Chase</td><td><code>chase(target, toward: expr, speed: rate(amount, per: d))</code> or <code>settle: rate(share, per: d)</code></td><td>no: it remembers where it got to</td><td>Follows a target that may move.</td></tr>
-        <tr><td>Spring</td><td><code>spring(target, to:, stiffness:, damping:)</code></td><td>while its target is fixed</td><td>A damped spring towards a goal, carrying its speed when the goal moves.</td></tr>
+        <tr><td>Spring</td><td><code>spring(target, to:, stiffness:, damping:)</code></td><td>while its target is fixed</td><td>A damped spring towards a goal, carrying its speed when the goal moves. <b>Now written <a href="#approach"><code>approach(target)</code></a>.</b></td></tr>
         <tr><td>Your own</td><td><code>stepAnimator(target, step: fn(target, dt: duration) bool)</code></td><td>no: it is state</td><td>Calls a function the world writes on every tick, with the tick's length; the function calculates and assigns (<a href="#your-own">below</a>).</td></tr>
       </table>
       <p>The six named kinds are the library's ready-made animators. A world that needs something they do not do writes its own with <code>stepAnimator</code>, the same mechanism the library's stepped kinds use. Chase and spring are step functions the library ships, and a world could write either itself.</p>
@@ -102,6 +206,15 @@ one_of([a, b, c])              // starting one stops the others
       <p>Each takes its animators as one list.</p>
       <p>A composed animator is an animator, so groups nest and take every timing option.</p>
 
+      <p><b>Actions inside an animator.</b> An animator may carry actions as its keys, so that something happens at a stated moment of a clip:</p>
+<pre>
+start(together([
+  clip(humanbody.jab, on: body),
+  actions([key(0.25 s, testBlade(to: self)),                  // at the clip's quarter-second
+           key(0.40 s, play(sounds.whoosh, at: hand))])
+]));
+</pre>
+
       <h3 id="easing">Easing</h3>
       <p><code>linear</code>; <code>smoothstep</code>, an S-shaped ease, 3s<sup>2</sup> - 2s<sup>3</sup> of the progress s, flat at both ends (the props' glide home); <code>ease(family, in | out | inOut)</code> over the standard families (quadratic, cubic, quartic, quintic, sine, exponential, circular, back, elastic, bounce); <code>bezier(...)</code>; <code>steps(n)</code>, which jumps instead of gliding. The ride's <code>ends(d)</code> is an easing of its own: see "End ramps" below.</p>
       <p><b>The default.</b> When <code>ease:</code> is left out, a repeating animator (more than one pass, or for ever) is <code>linear</code> and any other is cubic in-out, chosen once, when it starts, so it does not depend on the order the options were written in. A member of a repeating group is judged by its own repeat.</p>
@@ -114,7 +227,7 @@ start(transition(p.pose, to: p.home, over: 1.4 s, ease: smoothstep,
 </pre>
       <p>At eased progress <code>s</code>, the place is <code>lerp(from.place, to.place, t: s) + (0, lift(s), 0)</code> and the rotation <code>mix(from.rotation, to.rotation, s)</code>. The props' glide home rises 0.7 m at its middle and lands with no lift, in 1.4 s. A transition is started per part, so a rule over many parts starts one for each that should move (<code>each p in ...</code>), and the others stay as they are (<a href="physics.html#acting-on-physics">Physics: bowling on the lawn</a>). Started on a body's pose, it takes the body out of the physics world until it ends, and the body is then asleep where it was left (<a href="#tick-and-physics">The tick, and physics</a>).</p>
 
-      <h2 id="what-it-means">What it means</h2>
+      
 
       <h3 id="one-value-per-name-the-newest">One value per name, the newest taking over</h3>
       <p>An animated value is a cell that formulas read. Its motion changes it each tick; when no motion is running it holds its value, its starting value or wherever its last motion left it. A flash that goes up and comes back rests at 0 because its motion ends there. There is no hidden stored value under a shown one.</p>
@@ -198,8 +311,8 @@ start(transition(p.pose, to: p.home, over: 1.4 s, ease: smoothstep,
 
       <h2 id="how-it-connects">How it connects</h2>
       <ul>
-        <li><a href="events.html">Events</a>: what starts and stops animators; <code>ended</code> and <code>marker</code>.</li>
-        <li><a href="subscriptions.html">Calcs</a>: the formulas that read animated values.</li>
+        <li><a href="events.html">Events</a>: the messages and changes that set a movement going, and <code>when</code>, which sees it finish.</li>
+        <li><a href="subscriptions.html">Calcs</a>: the formulas a movement is written as.</li>
         <li><a href="values.html">Values</a>: moments, durations and clocks.</li>
         <li><a href="behaviors.html">Package behaviors</a>: a gait, a mind or a face started as an animator.</li>
         <li><a href="frames.html">Frames</a>: <code>along</code> on a part's place, and physics.</li>
@@ -207,6 +320,7 @@ start(transition(p.pose, to: p.home, over: 1.4 s, ease: smoothstep,
       </ul>
 
       <h2 id="open">Open questions</h2>
+      <p>The questions about the newer form are listed <a href="#not-settled">above</a>. These are about the capabilities the older form still describes:</p>
       <ul>
         <li><b>"Newest takes over" against "ignore a second press"</b>: (a) the rule is a default the author overrides with a guard, as the examples write it; (b) an alternative is stated on the animator. A second trigger can be met in several ways (events.html).</li>
         <li><b>Animators before or after physics:</b> before, as above (a door or a lift moves, and physics answers in the same tick); after (an animator can follow a body's new place); or per animator.</li>
@@ -215,7 +329,6 @@ start(transition(p.pose, to: p.home, over: 1.4 s, ease: smoothstep,
         <li><b>The first library:</b> the six kinds only, or named presets as well (an entrance, an emphasis, an exit). With <code>stepAnimator</code>, a preset can be a library step function rather than a new kind.</li>
         <li><b>A long sleep:</b> whether a <code>stepAnimator</code> in a region that wakes after hours should run every missed step, run a capped number, or be told the gap once and catch up itself.</li>
         <li><b>Pure step functions:</b> a pure kind (a transition) can be sampled at any moment, which a step function cannot. Whether a world can also write its own pure kind, as a function of the time since start, is not yet written.</li>
-        <li><b>Easing:</b> <code>steps(n)</code> is in the notation and is to be built in the package (the cap's dip is one step).</li>
         <li><b><code>hold</code> after the end:</b> the notation allows "nothing"; the package always leaves the end value (above).</li>
         <li><b>Names and handles:</b> an animator named with <code>let</code>, or the handle kept in a field.</li>
         <li><b><code>trail</code></b>, for Ariadne's thread, stateful like a chase: now a step function a world or the library can write with <code>stepAnimator</code>, not a seventh kind.</li>

@@ -13,103 +13,80 @@
       <div id="sub">Actions</div>
     </div>
     <div class="text">
-      <p>An <b>action</b>, in this page's sense, is something an acting block does to the running world: write a value, start or stop an animator, send a message, make or remove a part, speak, play a sound. Actions are allowed only in acting blocks, that is, in the handlers of events and in <code>on(created, ...)</code>. A value block (a <code>calc</code>, a declaration, a build) may not act (subscriptions.html).</p>
-      <p>The word is also used for what a body does (hail, ask, walk); those are triggers, on visitors.html. This page is about what the world's logic does in response.</p>
-      <p>The words, once. Everything that makes something react is an action in the wider sense: a request or a report that has a <b>verb</b> (its name: <code>set</code>, <code>clicked</code>, <code>ask</code>), a <b>receiver</b> (the part it is sent to) and an <b>origin</b> (who sent it). A <b>request</b> asks for something and may be refused (<code>ask</code>, <code>spawn</code>); a <b>report</b> says what the browser found (<code>clicked</code>, <code>entered</code>, <code>ended</code>) and only the browser can send one. A <b>trigger</b> watches for one and a <b>handler</b> is the acting block that answers it (events.html). The browser fills in the origin; a sender cannot claim another's.</p>
+      <p>An <b>action</b>, in this page's sense, is something an acting block does to the running world: change a value, send a message, make or remove a part, speak, play a sound. Actions are allowed only in acting blocks, that is, in the braces of an <code>on</code> or a <code>when</code> (<a href="events.html">Events</a>). A value block (a <code>calc</code>, a declaration, a build) may not act (subscriptions.html).</p>
+      <p>The word is also used for what a body does (hail, ask, walk); those arrive as messages, on visitors.html. This page is about what the world's logic does in response.</p>
+      <p>The words, once. Everything that makes something react is an action in the wider sense: a request or a report that has a <b>verb</b> (its name: <code>launch</code>, <code>clicked</code>, <code>ask</code>), a <b>receiver</b> (the part it is sent to) and an <b>origin</b> (who sent it). A <b>request</b> asks for something and may be refused (<code>ask</code>, <code>spawn</code>); a <b>report</b> says what the browser found (<code>clicked</code>, <code>entered</code>, <code>struck</code>) and only the browser can send one. The <code>on</code> that answers one is its <b>handler</b> (events.html). The browser fills in the origin; a sender cannot claim another's.</p>
 
       <h2 id="list">The list</h2>
       <table>
         <tr><th>Action</th><th>What it does</th></tr>
-        <tr><td><code>set(path, value)</code></td><td>Writes a base value once.</td></tr>
-        <tr><td><code>start(animator)</code></td><td>Puts an animator into the tick; returns a handle.</td></tr>
-        <tr><td><code>stop(handle)</code></td><td>Takes it out, leaving its value where it was.</td></tr>
-        <tr><td><code>send(message, to: part)</code></td><td>Sends a message to a part (a body is one), a set of them, or the world.</td></tr>
-        <tr><td><code>after(d, action)</code>, <code>at(moment, action)</code>, <code>every(d, action)</code>, <code>cancel(h)</code></td><td>Delivers an action later, at a moment, or repeatedly; returns a handle that <code>cancel</code> withdraws (<a href="events.html#timers">Events: timers</a>).</td></tr>
+        <tr><td><code>name = value;</code></td><td>Changes a <code>var</code>, once.</td></tr>
+        <tr><td><code>part.message(...);</code></td><td>Sends a message to a part (a body is one), or to the world.</td></tr>
         <tr><td><code>spawn(d(...), under: parent, at: ...)</code></td><td>Makes a copy of a model while the world runs; returns the new part.</td></tr>
         <tr><td><code>remove(part)</code></td><td>Removes a part and everything under it.</td></tr>
         <tr><td><code>say(speaker, words, to: body, voice: frequency)</code></td><td>Performs the act of speech, addressed to a body; <code>voice:</code>, optional, overrides the speaker's pitch for this line.</td></tr>
         <tr><td><code>show(element, for: d)</code></td><td>Shows a 2D layout element for a time (overlays.html).</td></tr>
         <tr><td><code>play(sound, at: ...)</code></td><td>Plays a sound once.</td></tr>
-        <tr><td><code>holdIntents(b, over: d, intents: [...])</code></td><td>Holds a body's movement controls for a time; returns a handle (<a href="#hold">below</a>).</td></tr>
+        <tr><td><code>holdIntents(b, over: d, intents: [...])</code></td><td>Holds a body's movement controls for a time (<a href="#hold">below</a>).</td></tr>
         <tr><td><code>throw(p, ...)</code>, <code>sleep(p)</code>, <code>wake(p)</code></td><td>Sets a body moving; puts it to sleep; wakes it (<a href="#bodies">below</a>).</td></tr>
-        <tr><td><code>if c { ...; } else if d { ...; } else { ...; }</code></td><td>Chooses among actions, inside an acting block in braces (events.html). A functional guard <code>if(condition, action, ...)</code> is not used.</td></tr>
+        <tr><td><code>if c { ...; } else if d { ...; } else { ...; }</code></td><td>Chooses among actions.</td></tr>
       </table>
-      <p><code>play</code>, <code>throw</code> and <code>offer</code> are outside the core list. A world may also declare verbs of its own (<code>ask</code>, <code>zapLanded</code>); they are sent with <code>send</code> and answered by the world's triggers.</p>
+      <p><code>play</code>, <code>throw</code> and <code>offer</code> are outside the core list. A world may also declare verbs of its own (<code>ask</code>, <code>zapLanded</code>); they are sent and answered like any other message.</p>
 
-      <h2 id="set">set</h2>
+      <h2 id="set">Changing a value</h2>
 <pre>
-set(path, value)
-set(launched, now(sim));                         // the balloon
-set(asked[v], true);                             // one row of a field keyed by body
-set(hailing, start(together([...])));            // keep a handle in a field
+name = value;
+launchedAt = now();              // the balloon notes when it left
+asked[v] = true;                 // one row of a field keyed by body
+glass.open = true;               // another part's value, by its path
 </pre>
-      <p>Writes a base value once. The field must be declared <code>var</code>. <b>A calc is never set</b>: to change a calc, set one of its inputs, as the click sets <code>launched</code> and <code>riding</code> follows. Setting a value that an animator is writing is not settled; the animator would overwrite it at its next tick.</p>
-      <p><b>A timed step.</b> The balloon cap's dip is a step down and, 0.25 s later, a step up. It is written as one animator of two keys jumped between:</p>
-<pre>
-start(keys(cap.dip, [key(0 s, (0, -2 cm, 0)), key(0.25 s, (0, 0, 0))], ease: steps(1)));   // dip: a var of the cap, read by its at:
-</pre>
+      <p>The value must be declared <code>var</code>. <b>A calc is never changed directly</b>: change one of the values it reads, as noting <code>launchedAt</code> makes <code>riding</code> true.</p>
+      <p><b>To make something move, change what the movement reads.</b> A rule doesn't start or stop a movement. It notes a moment, or says what should now be true, and the formula does the rest (<a href="animators.html">Animation</a>).</p>
 
-      <h2 id="start-and-stop">start and stop</h2>
+      <h2 id="send">Sending a message</h2>
 <pre>
-let h = start(animator);
-stop(h);
+balloon.launch();                                          // a part, by its name or path
+self.callForHelp();                                        // this part
+v.hailed(by: self);                                        // a body, telling it who
+each b in beingsWithin(self, 4 m) { b.hailed(by: self); }  // each of a set
+world.stormComing();                                       // the world itself
 </pre>
-      <p><code>start</code> puts a built animator into the tick and returns a handle by which it can be stopped or waited for (<code>ended(h)</code>, <code>marker(h, name)</code>). Starting an animator on a value another animator is writing replaces the older one, from the current value. <code>stop</code> takes an animator out and leaves its value where it was: stopping Ariadne's thread when a body leaves the labyrinth leaves the line where it was laid (animators.html). A behavior from a package is started the same way: <code>start(walkgait.walker(body))</code> (behaviors.html).</p>
-      <p>A handle may be kept in a local name (<code>let reset = together([...])</code>, then <code>start(reset)</code> and <code>ended(reset)</code>) or in a field (<code>set(hailing, start(...))</code>, then <code>on(ended(hailing), set(hailing, None))</code>).</p>
-
-      <h2 id="send">send</h2>
-<pre>
-send(message, to: target)
-send(launch, to: target);                          // a path, here a field holding one (illustration)
-send(launch, to: island.balloon);                // an absolute path
-send(hailed(by: self), to: v);                     // a body
-send(hailed(by: self), to: beingsWithin(self, 4 m));
-send(paintLanded(at: p, by: c, struck: b), to: partsIn(court));     // everything in a zone
-send(stormComing, to: world);                      // the whole world
-</pre>
-      <p>A message has a name and a typed value, like an action. The receiver's <code>on(message(name, ...), ...)</code> handles it and decides what it means; the sender need not know the receiver's type.</p>
-      <p><code>paintLanded</code> is an example message carrying three things: where the paint landed, who threw it and the body it struck, if any. A creature told of paint in its court could wind up to charge.</p>
-      <p><b>Who receives.</b> A message is addressed in one of these ways:</p>
-      <ul>
-        <li>a part, by its name or path (<code>island.balloon</code>), as <code>self</code>, or through a name that holds one (<code>g</code>, or a field of type part: a field holding <code>None</code> reaches nobody);</li>
-        <li>a body, which is a part;</li>
-        <li>a set worked out at the moment of sending (<code>beingsWithin(self, 4 m)</code>, <code>partsIn(court)</code>, the parts in a zone): each member receives its own copy;</li>
-        <li>the whole world (<code>world</code>).</li>
-      </ul>
-      <p>A place or a direction is never a receiver. It is a value the message carries, and the receiver is the part that acts on it: a press along a ray goes to the hand or eye the ray starts from, and the browser then reports <code>clicked</code> to the part the ray meets. Something started earlier is stopped through its handle, <code>stop(h)</code> or <code>cancel(h)</code>.</p>
-      <p><b>Declaring a verb.</b> A verb a person may perform (<code>ask</code>, <code>steer</code>) is declared, with the values it carries and the kind of part it needs, because the declaration is what the world offers the person for binding (visitors.html, input.html). A verb that only rules send needs no declaration: <code>send(stormComing, to: world)</code> declares <code>stormComing</code>, carrying nothing.</p>
-      <p><b>A reply</b> is an ordinary send back to the origin of what is being answered: <code>send(answer(words), to: v)</code>. It is tied to the question it answers, so the asker's trigger can tell which one, and nothing waits for it.</p>
-      <p><b>A carried action.</b> Where a value of type action is expected (a <code>choice</code>'s <code>then:</code>, a button's <code>does:</code>, a timer), a call builds the action without sending it. A stored action is sent later with <code>send</code>, as the origin of the handler that sends it:</p>
+      <p>A message has a name and may carry values. The receiver's <code>on hailed(by: b) { ... }</code> decides what it means; the sender need not know what kind of part it is talking to. It is delivered after the sender's own block has finished, in the order sent, and gives nothing back (<a href="events.html#how-you-write-it">Events: messages</a>).</p>
+      <p><b>Who receives.</b> The part before the dot: a name or path, <code>self</code>, <code>world</code>, or a name that holds a part (a field of type part; one holding <code>None</code> reaches nobody). To reach several, send to each. <code>world.stormComing()</code> reaches the world's own <code>on stormComing()</code>, not every part in it; something every part should follow is a value for them to read (<a href="events.html#who-receives-an-event">Events: who receives a message</a>).</p>
+      <p>A place or a direction is never a receiver. It is a value the message carries, and the receiver is the part that acts on it: a press along a ray goes to the hand or eye the ray starts from, and the browser then sends <code>clicked</code> to the part the ray meets.</p>
+      <p><b>Declaring a verb.</b> A verb a person may perform (<code>ask</code>, <code>steer</code>) is declared, with the values it carries and the kind of part it needs, because the declaration is what the world offers the person for binding (visitors.html, input.html).</p>
+      <p><b>A reply</b> is an ordinary message back to the origin of what is being answered. Nothing waits for it. How a reply is tied to its question is still open.</p>
+      <p><b>A carried action.</b> Where an action is expected as a value (a <code>choice</code>'s <code>then:</code>, a button's <code>does:</code>), a call builds the action without sending it:</p>
 <pre>
 choice("Goodbye.", then: say(self, "Mind how you go.", to: v))   // built, carried in the choice
-on(choose(c, by: v), send(c.then));                              // sent when chosen
 button("Which door?", does: ask(middle, to: g))                  // built, sent by the press
 </pre>
-      <p><b>A request to an engine</b> might be written the same way, <code>send(testContact(blade), to: physics)</code> (an illustration); the general request to an engine is not settled. Throwing a body, and putting it to sleep or waking it, are actions of their own (<a href="#bodies">below</a>).</p>
+      <p>How a message is carried this way in the newer form, and how a stored one is sent, is open. Older examples write <code>send(c.then)</code>.</p>
 
       <h2 id="spawn-and-remove">spawn and remove</h2>
 <pre>
 spawn(d(field: value, ...), under: parent, at: place, ...)
 remove(part)
 
-on(became(health &lt; 0.5), {                                  // illustration: a boss's army
+when health &lt; 0.5 {                                       // illustration: a boss's army
   each i in 0 ..&lt; 20 {
     spawn(troll(stance: oneOf([guard, charge, flank], seed: i)),
           under: army, at: ring(self, 6 m, i / 20));
   }
-});
+}
+
+let fade = curve(0 s: 1, 14 s: 1, 20 s: 0);                  // whole for 14 s, then gone by 20 s
 
 model splat {                                                // a paint splat
-  var opacity: fraction = 1,
-    lives: client;
-  var fading  : ?handle = None;
-  on(created, set(fading, start(transition(opacity, to: 0, over: 6 s, delay: 14 s))));
-  on(ended(fading), remove(self));
+  var madeAt: moment = never;
+  on created() { madeAt = now(); }
+  calc opacity: fraction = fade(since(madeAt));
+  when since(madeAt) &gt; 20 s { remove(self); }
 }
 </pre>
       <p><code>spawn</code> makes a copy of a model while the world runs, as a child of <code>under</code>, and returns the new part. It is the same copy a load-time declaration makes; they differ only in when. The parent owns it: removing the boss removes its army. Its name is a numbered path under the parent; whether <code>spawn</code> numbers copies itself is open (models.html).</p>
       <p><code>exists(p)</code> is true while the part <code>p</code> is in the world, and false once it has been removed; <code>p</code> may be a field holding <code>None</code>, which does not exist. A rule that waits for a spawned part to go reads it (the looking-glass's nearness rule, <code>exists(echo)</code>).</p>
-      <p><code>remove</code> removes a part and everything under it. A lifetime is an animator plus a handler on its end, with no separate notion of lifetime: a splat is fully opaque for 14 s, fades over the next 6 s, and is removed when the fade ends. A lifetime on <code>spawn</code> itself (<code>lasts: 3 s</code>) is not part of the notation.</p>
+      <p><code>remove</code> removes a part and everything under it. A lifetime is a moment and a <code>when</code> that watches the time since it, with no separate notion of lifetime: a splat is fully opaque for 14 s, fades over the next 6 s, and is then removed. A lifetime on <code>spawn</code> itself (<code>lasts: 3 s</code>) is not part of the notation.</p>
 
       <h2 id="say">say</h2>
 <pre>
@@ -117,7 +94,7 @@ say(speaker, words, to: body, voice: frequency)
 say(g, answer(g, q), to: v);                      // the riddle
 say(g, line, to: v, voice: 118 Hz);               // one line in a pitch of its own
 </pre>
-      <p><b>Speech is an act; how it appears is the world's.</b> A speaker (an NPC, a door, a radio, a player, a narrator) computes its words as a pure value, then performs the act at a moment. It puts the words nowhere. The world has a rule that answers every speech act, <code>on(spoke(speaker, words, to: v), ...)</code>, and shows it (for a bubble, with <code>show(element, for: d)</code>) as its designer chose: a bubble above the speaker, a subtitle, speech from text, a chat-log line, several at once, or nothing out of earshot or through a wall. Only the act crosses the network; each visitor's machine shows it. Detail on visitors.html and overlays.html.</p>
+      <p><b>Speech is an act; how it appears is the world's.</b> A speaker (an NPC, a door, a radio, a player, a narrator) computes its words as a pure value, then performs the act at a moment. It puts the words nowhere. The world has a rule that answers every speech act, <code>on spoke(speaker, words, to: v) { ... }</code>, and shows it (for a bubble, with <code>show(element, for: d)</code>) as its designer chose: a bubble above the speaker, a subtitle, speech from text, a chat-log line, several at once, or nothing out of earshot or through a wall. Only the act crosses the network; each visitor's machine shows it. Detail on visitors.html and overlays.html.</p>
       <p><b><code>to: v</code> names the addressee, not the audience.</b> A line said by a guard is addressed to the asker, whose panel takes it as the answer to their question; but the act goes to every visitor's machine, so everyone near sees the plate over the guard's head and learns by watching that a guard refuses a second question. The asker's panel acts only for its own visitor. Nothing says who may see a line: that is the world's rule on <code>spoke</code> (overlays.html). <code>voice:</code> overrides the speaker's own pitch for one line (a speaker's <code>voice</code> field is its usual one). A line carries its words; the engine may compress lines on the wire, which content does not see.</p>
 
       <h2 id="play">play</h2>
@@ -137,13 +114,13 @@ wake(p)
 throw(ball, from: v.feet, aim: r, reach: 60 m, missedAt: 30 m, ahead: 1 m, flat: true,
       speed: 13 m/s, rolling: true, otherwise: bowlingPins.lane);       // the bowl
 </pre>
-      <p>Each acts on a part that is a body (<a href="physics.html#body">Physics: a body</a>). <code>throw</code> takes the body from whatever had it (stopping an animator that was gliding it home), places it, and sets it moving toward its aim, awake; how the aim, the start and the motion are worked out is on <a href="physics.html#throw">Physics: throwing a body</a>. <code>sleep(p)</code> stops the body where it is, with everything resting on or touching it, and <code>wake(p)</code> wakes it with everything asleep with it. The bowling green puts all its live props to sleep together once they have been nearly still for 0.8 s (<a href="physics.html#acting-on-physics">Physics: acting on physics</a>).</p>
+      <p>Each acts on a part that is a body (<a href="physics.html#body">Physics: a body</a>). <code>throw</code> takes the body from whatever had it (ending a glide that was taking it home), places it, and sets it moving toward its aim, awake; how the aim, the start and the motion are worked out is on <a href="physics.html#throw">Physics: throwing a body</a>. <code>sleep(p)</code> stops the body where it is, with everything resting on or touching it, and <code>wake(p)</code> wakes it with everything asleep with it. The bowling green puts all its live props to sleep together once they have been nearly still for 0.8 s (<a href="physics.html#acting-on-physics">Physics: acting on physics</a>).</p>
 
       <h2 id="hold">holdIntents</h2>
 <pre>
-let h = holdIntents(b, over: duration, intents: [walk, turn, run, jump]);
+holdIntents(b, over: duration, intents: [walk, turn, run, jump]);
 </pre>
-      <p>Holds a body's movement controls for a time: while it lasts, the server ignores the named intents of <code>b</code>, and gives them back when it ends. It blanks only the movement intents; the body's other actions, a cast among them, still work. It returns a handle, so <code>ended(h)</code> works on it. A newer hold on the same body replaces the older one. The zap holds its target for 1 s and the jig for 4 s (the island's server holds for the length and one step more, and the pose lasts exactly the length). This is world logic holding a body's controls; it does not make the body perform an action (<a href="#open">Open questions</a>).</p>
+      <p>Holds a body's movement controls for a time: while it lasts, the server ignores the named intents of <code>b</code>, and gives them back when it ends. It blanks only the movement intents; the body's other actions, a cast among them, still work. A newer hold on the same body replaces the older one. The zap holds its target for 1 s and the jig for 4 s (the island's server holds for the length and one step more, and the pose lasts exactly the length). This is world logic holding a body's controls; it does not make the body perform an action (<a href="#open">Open questions</a>).</p>
 
       <h2 id="offer">offer</h2>
 <pre>
@@ -154,19 +131,19 @@ offer(ask, to: h);
       <h2 id="what-it-means">What it means</h2>
       <ul>
         <li><b>Actions run in order</b>, one after another, within the acting block (blocks.html).</li>
-        <li><b>A handler's actions take effect together.</b> They are sent in order, but they take effect when the handler finishes, or not at all if it runs past its budget (<a href="events.html#when-it-runs">Events: when it runs</a>). The handler reads the world as it stood when it began, so its own <code>set</code> does not change what a later line of the same block reads. A call that returns something, <code>start</code> or <code>spawn</code>, returns at once; the animator starts and the part appears when the handler finishes.</li>
+        <li><b>A handler's actions take effect together.</b> They are sent in order, but they take effect when the handler finishes, or not at all if it runs past its budget (<a href="events.html#when-it-runs">Events: when it runs</a>). The handler reads the world as it stood when it began, so its own changes are not seen by a later line of the same block. <code>spawn</code> gives back the new part at once; the part appears when the handler finishes.</li>
         <li><b>A world acts on its own parts.</b> It reaches the person, the browser or a web page only through a short list of requests the browser may refuse: to open a portal, offer a link, offer focus on a page the person clicked, offer a body to inhabit, make a verb available for binding, buzz a hand, or open, navigate or close a page that belongs to one of its own parts (<a href="events.html#who">Events: who may change what</a>).</li>
-        <li><b>An unknown verb is reported, not silent.</b> A world that sends a verb this browser does not know still loads, with a warning its author can see; the send does nothing and the sender is told <code>refused(unknownVerb)</code>. A known verb that arrives at a part with no trigger for it passes to the part's parent, and on up to the world; if nothing answers it is dropped, which is not an error, since most parts ignore most verbs.</li>
-        <li><b>A refusal is reported.</b> A request that is not allowed comes back to its sender as <code>refused(reason)</code>: <code>unknownVerb</code>, <code>notOffered</code>, <code>outOfRange</code>, <code>notAllowed</code>, <code>notApplicable</code> (a <code>throw</code> at something that is not a body), <code>queueFull</code>, <code>tooMany</code>, <code>chainLimit</code>. The sending part may have a trigger for it; to a person the browser may show it.</li>
+        <li><b>A message nobody answers does nothing.</b> A known one passes from the part to the part that holds it, and on up to the world, and is then dropped; most parts ignore most messages. One whose name nothing knows is written to the log for the world's builder, and changes nothing for the visitor (<a href="events.html#nobody-answers">Events: when nobody answers</a>).</li>
+        <li><b>A refusal is reported.</b> A request that is not allowed comes back to its sender as <code>refused(reason)</code>: <code>notOffered</code>, <code>outOfRange</code>, <code>notAllowed</code>, <code>notApplicable</code> (a <code>throw</code> at something that is not a body), <code>queueFull</code>, <code>tooMany</code>, <code>chainLimit</code>. The sending part may answer it with an <code>on</code>; to a person the browser may show it.</li>
         <li><b>Only acts cross the network.</b> World logic holds only values and ids, never a reference into the engine's memory.</li>
         <li><b>Authority.</b> Rules that write fields living on the server or on both run only on the server; the server may refuse an action that is not available, out of range, or from a body that cannot act.</li>
-        <li><b>Any action may change any part it can name.</b> A world rule for a spell writes the target's own fields, a stored moment and a hold on its controls: <code>set(t.spellBegan, now(sim)); holdIntents(t, over: 1 s, intents: [walk, turn, run, jump])</code>. The spell's pose is not started as an animator: it is a formula of that stored moment, written on the body that owns it, <code>calc spellPose: pose = zapPose((now(sim) - spellBegan) / 1 s)</code>, so every machine works out the same pose from the one moment, and a visitor who arrives mid-spell sees it from the right point with nothing to replay. A newer spell on the same target stores a newer moment and replaces the older. Sending a message and letting the receiver decide is good style where a part should manage its own state, not a rule (<a href="events.html#who">Events: who may change what</a>).</li>
+        <li><b>Any action may change any part it can name.</b> A world rule for a spell writes the target's own fields, a stored moment and a hold on its controls: <code>t.spellBegan = now(); holdIntents(t, over: 1 s, intents: [walk, turn, run, jump]);</code>. The spell's pose is a formula of that stored moment, written on the body that owns it, <code>calc spellPose: pose = zapPose(since(spellBegan) / 1 s)</code>, so every machine works out the same pose from the one moment, and a visitor who arrives mid-spell sees it from the right point with nothing to replay. A newer spell on the same target stores a newer moment and replaces the older. Sending a message and letting the receiver decide is good style where a part should manage its own state, not a rule (<a href="events.html#who">Events: who may change what</a>).</li>
       </ul>
 
       <h2 id="how-it-connects">How it connects</h2>
       <ul>
         <li><a href="events.html">Events</a>: where actions are written.</li>
-        <li><a href="animators.html">Animators</a>: what <code>start</code> starts.</li>
+        <li><a href="animators.html">Animation</a>: how a noted moment becomes a movement.</li>
         <li><a href="models.html">Models</a>: what <code>spawn</code> copies.</li>
         <li><a href="visitors.html">Visitors</a>: speech, offers, bodies as targets.</li>
         <li><a href="sounds.html">Sounds</a>: lasting sounds as <code>sound</code> lines, one-shots as actions.</li>
@@ -179,13 +156,12 @@ offer(ask, to: h);
         <li><b>A general request to an engine</b>, such as a contact test or a push, beyond <code>throw</code>, <code>sleep</code> and <code>wake</code>.</li>
         <li><b><code>throw</code> means two things:</b> in Cone it returns an error from a function; as a world action it sets a ball rolling. Not yet reconciled.</li>
         <li><b>A lifetime on <code>spawn</code>.</b></li>
-        <li><b>A timed step:</b> whether a plainer form than <code>keys(..., steps(1))</code> is wanted.</li>
         <li><b>May world logic make a person's body perform an action?</b> The recommendation is no: world logic may hold a body's intents (<a href="#hold"><code>holdIntents</code></a>, closed) or carry it, but only the person performs its actions.</li>
-        <li><b>A built action in a <code>let</code>.</b> A call sends when it is a statement and builds when an action is expected as a value; in <code>let a = say(...)</code> nothing says which. The recommendation: a call bound by <code>let</code> builds when the name is declared as an action, <code>let a: action = say(...)</code>, and otherwise sends and binds what the call returns, as <code>let h = start(...)</code> does.</li>
+        <li><b>A built action in a <code>let</code>.</b> A call sends when it is a statement and builds when an action is expected as a value; in <code>let a = say(...)</code> nothing says which. The recommendation: a call bound by <code>let</code> builds when the name is declared as an action, <code>let a: action = say(...)</code>, and otherwise acts and binds what the call returns.</li>
         <li><b>Live effect numbers:</b> may an effect's numbers change once it has started?</li>
       </ul>
 
-      <p><a href="events.html">&larr; Events and triggers</a> | <a href="index.html">Contents</a> | <a href="animators.html">Animators &rarr;</a></p>
+      <p><a href="events.html">&larr; Events: on and when</a> | <a href="index.html">Contents</a> | <a href="animators.html">Animation &rarr;</a></p>
     </div>
   </body>
 </html>

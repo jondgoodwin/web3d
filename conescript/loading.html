@@ -13,6 +13,7 @@
       <div id="sub">Loading</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p><code>on(created, ...)</code> looks like a web page's onload: "when I am loaded, do this". But what runs when a world loads is two different things, and ConeScript keeps them apart:</p>
       <ul>
         <li><b>Build</b> is pure construction: sculpt the lantern, bake its glass's pattern, lay the land and carve the brook into it. It is also called hydration, the step that turns a description into running state. Its products (meshes, materials, textures, solids) become the world's state, and the building code can then be dropped. Because building is pure (the same inputs always give the same products), it may be <b>skipped</b> when its products are already cached.</li>
@@ -21,6 +22,7 @@
       <p>Nothing new is written to say which is which. <b>What a line declares is build; what <code>on(created, ...)</code> does is start.</b></p>
 
       <h2 id="how-you-write-it">How you write it</h2>
+      <p><b>Draft, not built.</b> <code>sky.duskHour</code> and <code>sky.dawnHour</code> do not exist yet, and no clock drives the sky: what is built is a sky at one fixed hour (<a href="sky-and-weather.html">Sky and weather</a>).</p>
       <p>Pieces of a world, sorted into build and start.</p>
 <pre>
 // BUILD: pure construction; skipped when its products are cached
@@ -42,7 +44,7 @@ folder pathLanterns {
 }
 
 folder materials {
-  material granite: [pbr(...), paintedBy(surfacepatterns.RockParams.granite(512, seed: 6101))];   // the rocks'
+  material granite: [pbr(...), textured(by: patterns.rock.granite(seed: 6101), size: 2.1 m)];   // the rocks'
 }
 
 // START: acts that happen on every load, warm or cold

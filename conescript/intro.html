@@ -23,8 +23,8 @@
 
       <table>
         <tr><th>Difference</th><th>What it means in the language</th><th>Where in this manual</th></tr>
-        <tr><td><b>Logic hunts for what happens</b></td><td>Nothing calls a lantern. Its logic says what it watches for (dusk; someone within 4 m; a condition becoming true, <code>became(c)</code>; a condition holding for a time, <code>held(c, for: d)</code>) and decides, when that happens, whether to act. Values defined from other values follow their inputs as a spreadsheet's cells follow theirs.</td><td><a href="subscriptions.html">Subscriptions</a>, <a href="events.html">Events</a></td></tr>
-        <tr><td><b>Time is in the language</b></td><td>Animators move values over time; every duration names its clock; an animator may begin at a moment already past, so a machine that arrives late agrees with one that was there.</td><td><a href="values.html#time">Values: time</a>, <a href="animators.html">Animators</a></td></tr>
+        <tr><td><b>Logic hunts for what happens</b></td><td>Nothing calls a lantern. Its logic says what it watches for (a click, <code>on clicked()</code>; the sun going down or a visitor coming near, <code>when</code>; a condition holding for a time, <code>held(c, for: d)</code>) and decides, when that happens, whether to act. Values defined from other values follow their inputs as a spreadsheet's cells follow theirs.</td><td><a href="subscriptions.html">Subscriptions</a>, <a href="events.html">Events</a></td></tr>
+        <tr><td><b>Time is in the language</b></td><td>A movement is a formula of the time since a moment; every duration counts a clock; so a machine that arrives late agrees with one that was there.</td><td><a href="values.html#time">Values: time</a>, <a href="animators.html">Animation</a></td></tr>
         <tr><td><b>Space is in the language</b></td><td>Every placed thing has a frame, of a few kinds, and an identity by its path in a tree: <code>pathLanterns.lantern[12].glass</code>.</td><td><a href="parts.html">Parts</a>, <a href="frames.html">Frames</a></td></tr>
         <tr><td><b>Distribution is in the language</b></td><td>A value lives on the client, the server or both; a server-only value is never sent; only acts cross the network, and each visitor's machine shows them its own way.</td><td><a href="distribution.html">Distribution</a></td></tr>
         <tr><td><b>Many people at once</b></td><td>Some values exist once per visitor, with a lifetime; some once per camera (the rain round each eye, a speech bubble in each visitor's picture).</td><td><a href="values.html#tables">Values: tables keyed by body</a>, <a href="distribution.html">Distribution</a></td></tr>
@@ -40,7 +40,7 @@
       <table>
         <tr><th></th><th>A program (Cone)</th><th>A world (ConeScript)</th></tr>
         <tr><td>What runs code</td><td>a call</td><td>something happening: a message, a change, a clock</td></tr>
-        <tr><td>Time</td><td>outside the language</td><td>a value, with named clocks and animators</td></tr>
+        <tr><td>Time</td><td>outside the language</td><td>a value, with named clocks</td></tr>
         <tr><td>Where data is</td><td>memory, by address</td><td>a tree of named things, by path and frame</td></tr>
         <tr><td>Machines</td><td>one process</td><td>a server and many visitors, values placed on each</td></tr>
         <tr><td>Users</td><td>one or none</td><td>many at once, values per visitor and per camera</td></tr>
@@ -94,7 +94,7 @@
         <li><b>A seed, and where a value lives</b> (client, server or both), as properties of generation and state (<a href="distribution.html">Distribution</a>).</li>
       </ol>
 
-      <p>Values change in exactly three ways: a <b>formula</b> defines a value from others (<code>calc name: type = expression</code>, or a setting written as <code>name: expression</code> on its part's line), and is worked out again whenever what it reads changes; an <b>event</b> does something once when something happens, <code>on(trigger, action, ...)</code>; an <b>animator</b> is built as a value, then started, and moves a value over time in the tick beside physics: one of the library's kinds, or one the world writes as a step function (<a href="animators.html#your-own">Animators: your own</a>). Part 3 of this manual covers each.</p>
+      <p>Values change in exactly three ways: a <b>formula</b> defines a value from others (<code>calc name: type = expression</code>, or a setting written as <code>name: expression</code> on its part's line), and is worked out again whenever what it reads changes; a <b>rule</b> does something once, when a message arrives (<code>on clicked() { ... }</code>) or a condition changes (<code>when open { ... }</code>); and <b>physics</b> moves bodies that fall and touch. A movement is not a fourth way: it is a formula that reads the time (<a href="animators.html">Animation</a>). Part 3 of this manual covers each.</p>
 
       <h2 id="what-conescript-leaves-out-and-why">What ConeScript leaves out, and why</h2>
 
@@ -122,7 +122,7 @@
 
       <h2 id="relation-to-cone">Relation to Cone</h2>
 
-      <p>ConeScript's fundamentals are <b>compatible</b> with Cone's: a block, an <code>if</code> or an <code>each</code> written in ConeScript is a Cone block, <code>if</code> or <code>each</code>, minus anything about memory. The world constructs (named things, <code>let</code>, <code>var</code> and <code>calc</code> values, <code>on</code>, animators, durations that name their clock) have no counterpart in Cone and have their own spellings. Whether the finished notation stays Cone-like is still to be decided; this manual uses one provisional syntax throughout so the pages can be read together.</p>
+      <p>ConeScript's fundamentals are <b>compatible</b> with Cone's: a block, an <code>if</code> or an <code>each</code> written in ConeScript is a Cone block, <code>if</code> or <code>each</code>, minus anything about memory. The world constructs (named things, <code>let</code>, <code>var</code> and <code>calc</code> values, <code>on</code>, <code>when</code>, durations that name their clock) have no counterpart in Cone and have their own spellings. Whether the finished notation stays Cone-like is still to be decided; this manual uses one provisional syntax throughout so the pages can be read together.</p>
 
       <p>Cone itself is still the language of what lies below a world: the browser, its engines and its packages are written in Cone, and so would be any approved extension (<a href="packages.html">Packages</a>).</p>
 
@@ -145,11 +145,11 @@
       <ul>
         <li><b>Fundamentals use Cone's syntax.</b> Local names are <code>let x = ...;</code> (fixed) and <code>var x = ...;</code> (changeable); functions are <code>fn name(a: T, b: U) R { ... }</code>; blocks are in braces, statements end with a semicolon, except a last line that gives the block's value, which is written without one.</li>
         <li><b>World constructs have their own spellings, all of them minimal forms.</b> A named thing is declared with a word for what it makes, then its name: <code>part name</code>, <code>material name</code>, <code>light name</code>. Then comes optionally <code>: what</code> (a call that makes a shape, a light or a sound, or a model to copy), then named options separated by commas: <code>part lamp: lanternHead(panel: p), at: (x, y, z), rotation: rotation(0.3 rad)</code>. Its body (values, members, rules, calls) sits between braces after it, and registrations with the engines are calls in that body that name the thing, <code>solid(self, ...)</code>; a zone is declared there too, <code>zone name: shape</code>.</li>
-        <li>A declared value always states its type, and is one of three kinds. A <code>let</code> is fixed: <code>let name: type = value</code>. A <code>var</code> may be changed by rules, animators, physics or a visitor: <code>var name: type = value</code>. A <code>calc</code> is worked out again whenever what it reads changes, in dependency order, and a loop is rejected when the world loads: <code>calc name: type = formula</code>. A <code>let</code> whose formula reads something changeable is an error (did you mean <code>calc</code>?). Then come named options: <code>within: lo ..= hi</code>, <code>common: true</code>, <code>lives: client</code> (or <code>server</code>, <code>both</code>). A built-in setting such as <code>at</code> or <code>tint</code> is written on the part's own line, and is declared <code>var</code> in the part's block, with no type, when rules or animators change it: <code>var at = (2, 0, 1);</code>.</li>
+        <li>A declared value always states its type, and is one of three kinds. A <code>let</code> is fixed: <code>let name: type = value</code>. A <code>var</code> may be changed by rules, physics or a visitor: <code>var name: type = value</code>. A <code>calc</code> is worked out again whenever what it reads changes, in dependency order, and a loop is rejected when the world loads: <code>calc name: type = formula</code>. A <code>let</code> whose formula reads something changeable is an error (did you mean <code>calc</code>?). Then come named options: <code>within: lo ..= hi</code>, <code>common: true</code>, <code>lives: client</code> (or <code>server</code>, <code>both</code>). A built-in setting such as <code>at</code> or <code>tint</code> is written on the part's own line, and is declared <code>var</code> in the part's block, with no type, when rules or animators change it: <code>var at = (2, 0, 1);</code>.</li>
         <li>A copy names the model: <code>part wallLantern1: wallLantern, at: (-0.7, 2.4, 0)</code>, or calls it with values, <code>lanternHead(panel: p)</code>.</li>
         <li>An amount per duration on a clock is a <code>rate</code>: <code>rate(0.02, per: 1 s)</code> (<a href="values.html#rates">Values: rates</a>).</li>
         <li><b>One argument rule everywhere.</b> A parameter without a default is required and may be given by position, in declared order, or by name; a parameter with a default must be named. Positional arguments come first, and after the first named argument every argument is named. A function that takes any number of like values takes them as one list: <code>together([a, b])</code> (<a href="expressions.html#first-argument">Expressions: the argument rule</a>).</li>
-        <li>Other spellings: <code>on(trigger, action)</code>, which takes one action, so several become an acting block, <code>on(trigger, { a; b; })</code>, and which sits inside the part's braces when it is about that part; durations count the sim clock, the default, so <code>0.4 s</code> is written with no <code>sim(...)</code>, and <code>world(15 min)</code>, <code>real(0.2 s)</code>; paths <code>a.b.c</code>, numbered parts <code>lantern[12]</code>, the parent <code>self.parent</code>; value access <code>part.name</code>: one dot, Cone's, reaches a part's children and its values alike.</li>
+        <li>Other spellings: <code>on name() { ... }</code>, which says what a part does when it is sent a message, and <code>when condition { ... }</code>, both inside the part's braces; durations count the sim clock, the default, so <code>0.4 s</code> is written with no <code>sim(...)</code>, and <code>world(15 min)</code>, <code>real(0.2 s)</code>; paths <code>a.b.c</code>, numbered parts <code>lantern[12]</code>, the parent <code>self.parent</code>; value access <code>part.name</code>: one dot, Cone's, reaches a part's children and its values alike.</li>
         <li>Inside a <code>calc</code> and <code>on</code>, a block may be written in Cone form, in braces.</li>
         <li>Names follow Cone's rules: camelCase (<code>lampLevel</code>, <code>lanternHead</code>) (<a href="expressions.html">Expressions</a>).</li>
         <li>Comments start with <code>//</code> everywhere: in world declarations and inside Cone-form blocks.</li>
@@ -160,14 +160,11 @@
 
       <p>A short example in both halves of the syntax, a world's lamp level and its lanterns:</p>
 <pre>
-var lampLevel: fraction = 0, within: 0 ..= 1;                    // the world's; every lamp reads it
-on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), begin: dusk.due)));
-on(dawn, start(transition(lampLevel, to: 0, over: world(15 min), begin: dawn.due)));
+calc lampLevel: fraction = approach(if sun.elevation &lt; 0 deg { 1 } else { 0 });   // the world's; every lamp reads it
 
 model pathLantern {                       // a model only: not itself in the world
   calc near      : bool = occupied(post.nearby, by: me), lives: client;   // each visitor's own
   let nearGain   : number = 1.45, within: 1 ..= 2;       // fixed: a named number
-  var gain       : number = 1, within: 1 ..= nearGain;
   calc gainTarget: number = {                            // a value block in Cone form
     let lit = lampLevel &gt; 0;
     if near &amp;&amp; lit { nearGain } else { 1 }
@@ -175,16 +172,16 @@ model pathLantern {                       // a model only: not itself in the wor
   part post: stake(), material: materials.lanternBlack {
     zone nearby: sphere(radius: 4 m), at: (0, 0.2, 0);
   }
-  on(created, start(chase(gain, toward: gainTarget, speed: rate(nearGain - 1, per: 0.4 s))));
+  calc gain      : number = approach(gainTarget);        // eases there, and back
 }
 </pre>
-      <p>The first lines are world constructs; the braces hold an ordinary Cone block whose last line, written without a semicolon, is its value. (<code>gainTarget</code> is written out as its own <code>calc</code> only to show a block; the <code>if</code> could equally sit inside the <code>chase</code>.)</p>
+      <p>The first lines are world constructs; the braces hold an ordinary Cone block whose last line, written without a semicolon, is its value. (<code>gainTarget</code> is written out as its own <code>calc</code> only to show a block; the <code>if</code> could equally sit inside the <code>approach</code>.)</p>
 
       <h2 id="parts-of-this-manual">The parts of this manual</h2>
       <ul>
         <li><b>Part 1, The common start:</b> what both halves need: values, expressions, blocks, functions, control flow and text (the Cone-compatible core, plus what a world adds to it: units, clocks, positions, colors, tables keyed by body, value blocks versus acting blocks, structured dialogue), then parts and the world tree, fields, models and copies, frames.</li>
         <li><b>Part 2, How a world looks:</b> construction pipelines, recipes, sculpting, generators, open functions, fitted products, terrain, materials, textures, lights, sky and weather, effects, sounds, cameras and views, and the 2D pages (images, layouts, overlays).</li>
-        <li><b>Part 3, How a world comes alive:</b> subscriptions, events, actions, animators, physics, then who is in control: visitors and their actions, avatars, package behaviors; then quests, crafting and getting better.</li>
+        <li><b>Part 3, How a world comes alive:</b> calcs, events, actions, animation, physics, then who is in control: visitors and their actions, avatars, package behaviors; then quests, crafting and getting better.</li>
         <li><b>Part 4, The browser and the network:</b> loading, worlds, scenes and portals, the vocabulary and packages, distribution, what lies outside the content.</li>
         <li><b>Appendix:</b> worked examples, and every page's open questions gathered.</li>
       </ul>

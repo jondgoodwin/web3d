@@ -13,6 +13,7 @@
       <div id="sub">Generators and Scattering</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>A <b>generator</b> makes many parts from rules and a seed instead of one line per part: twelve lanterns along a walkway, ninety trees in a forest, three hundred ferns round them, a meadow of grass that is never held as parts at all. This page covers the three kinds (a counted loop, an ordered scatter of rules, and a package that places a population from a parameter record), the seeds and random streams they draw from, and what the parts they make are called. Runtime copies (<code>spawn</code>) are the same mechanism at a different moment and are covered on <a href="models.html">Models, copies and spawning</a>; here they appear only where they meet generation.</p>
 
       <h2 id="three-kinds-of-generator">Three kinds of generator</h2>
@@ -156,37 +157,27 @@ below(n)        = next() % n                      // a whole number from 0 up to
 
       <h2 id="variants-a-few-grown-many-placed">The variants: a few grown, many placed</h2>
       <p>A scatter does not grow each tree it places. Each kind is grown into a few variants at build, and every placed item is a copy of one: specimen maples two, forest maples three, conifers six, rocks six, edging stones four, hostas and ferns two each, flowers six. The growing is the packages' (<code>weberpenn</code>, <code>noiserock</code>, <code>leafrosette</code>); the placing is the scatter's. A copy differs from its variant only by its frame (a turn and a size), so it shares the variant's mesh: sharing nobody can see, which is the browser's resource choice, not meaning (<a href="materials.html">Materials</a>).</p>
+<p>A new way to write plants, with species of your own that can grow from a seed, is being built: <a href="plants.html">Plants</a>. It will replace the growers below.</p>
+<p>Two growers make the trees and the low plants. <b>Approved 29 December; being built</b>, so the names may still change. Bark and foliage are two shapes because they take two materials; given the same <code>species</code>, <code>seed</code>, <code>height</code>, <code>bare</code> and <code>limbLevels</code>, they are the same tree.</p>
 <pre>
-model islandSpruce {
-  let height: meters, within: 5 ..= 15;
-  let seed: seed;
-  let age: fraction;
-  part tree: weberpenn.spruceTree(seed, height, bare: 0.04),
-    bark: (maxLevel: 1, subdivide: 1, fatSides: 7, midSides: 4),
-    tint: weberpenn.ageTint(age, vary: 1, seed: seed)
-  {
-    foliage(self, weberpenn.spruceFoliage(seed, cardScale: cardSize(height)), material: materials.needles);
-  }
-}
-
-model forestMaple {                                       // illustration: a maple without third-level limbs
-  let seed: seed;
-  let params =override(weberpenn.redMaple(seed, height: 8.6 m), path: levelParams[2].branches, value: 0);
-  part tree: params, bark: (maxLevel: 2, subdivide: 1, fatSides: 7, midSides: 4) {
-    foliage(self, weberpenn.mapleFoliage(seed, leafSize: 0.34, detail: 5, sway: true), material: materials.mapleLeaf);
-  }
+template mapleTree {
+  let seed: count = 31;
+  let height: length = 8.6 m;
+  part bark: treeBark(species: redMaple, seed: seed, height: height, limbLevels: 2),
+    material: materials.bark, detailBySize: [240 px, 80 px];
+  part leaves: treeFoliage(species: redMaple, seed: seed, height: height, limbLevels: 2, leafSize: 0.34 m),
+    material: materials.leaf, solid: false, detailBySize: [240 px, 80 px];
 }
 </pre>
-      <p>The tree package (<code>weberpenn</code>) grows a skeleton of stems and makes the bark and the foliage as two meshes. Its calls, as it names them:</p>
       <table>
-        <tr><th>Call</th><th>What it makes</th></tr>
-        <tr><td><code>redMaple(seed, height)</code></td><td>a four-level maple of the given height</td></tr>
-        <tr><td><code>mapleFoliage(seed, leafSize:, detail:, sway:)</code></td><td>maple leaves as cards; <code>leafSize</code> in meters (0.2 on the specimens, 0.34 on the forest maples); <code>detail</code> the points round a leaf's outline (7 and 5); <code>sway: true</code> makes each leaf carry the pivot its material's <code>fluttering</code> turns it about</td></tr>
-        <tr><td><code>spruceTree(seed, height, bare)</code>, <code>firTree(seed, height, bare)</code></td><td>conifers; <code>bare</code> is the fraction of the trunk bare of limbs (0.04 to 0.3)</td></tr>
-        <tr><td><code>spruceFoliage(seed, cardScale)</code>, <code>firFoliage(seed, cardScale)</code></td><td>needle branchlets as cards; the island uses <code>cardScale</code> = (height / 20 m) to the 0.45, between 0.35 and 1</td></tr>
-        <tr><td><code>ageTint(age, vary, seed)</code></td><td>a color factor for needles: from about (2.7, 3.0, 1.0) at age 0 to (0.78, 0.86, 0.92) at age 1, each channel moved by up to 18% of <code>vary</code> by the tree's seed. Its components pass 1 (<a href="values.html#colors">Values: colors</a>)</td></tr>
+        <tr><th>Shape</th><th>What it makes</th></tr>
+        <tr><td><code>treeBark(species:, seed:, height:, bare:, limbLevels:)</code></td><td>a trunk and its limbs. <code>species</code> is <code>redMaple</code>, <code>spruce</code> or <code>fir</code>; <code>bare</code> is the fraction of the trunk with no limbs; <code>limbLevels</code> is how many orders of limbs grow after the trunk (limbs, branches, twigs). Left out, the last two are the species' own</td></tr>
+        <tr><td><code>treeFoliage(species:, seed:, height:, bare:, limbLevels:, leafSize:, leafNodes:, leafSeed:, flutter:)</code></td><td>the leaves or needles of that tree. <code>leafSize</code> is a length and <code>leafNodes</code> how many places along each twig bear leaves (maples only); <code>leafSeed</code> varies the leaves without changing the tree; <code>flutter</code> is how much they tremble in the wind</td></tr>
+        <tr><td><code>leafRosette(seed:, leaves: 9, leafLength: 0.3 m, leafWidth: 0.62, droop: 70 deg)</code></td><td>broad leaves from one point, such as a hosta; <code>leafWidth</code> is a fraction of the length</td></tr>
+        <tr><td><code>frondRosette(seed:, fronds: 9, frondLength: 0.7 m, leafletPairs: 12, leafletLength: 0.17, arch: 95 deg)</code></td><td>arching fronds from one point, such as a fern; <code>leafletLength</code> is a fraction of the frond's</td></tr>
+        <tr><td><code>flowerClump(seed:, flowers: 5, height: 0.3 m, clumpRadius: 0.12 m, petals: 8, headRadius: 0.025 m)</code></td><td>small flowers on thin stems</td></tr>
       </table>
-      <p><b>A nested override</b> changes one field deep in a record without writing the rest: <code>override(params, path: levelParams[2].branches, value: 9)</code> is <code>params</code> with the branch count of its third level of limbs set to 9. The path names the fields down to the one changed. <code>bark:</code> is an option of a tree part: the tube settings for the bark, <code>maxLevel</code> (how many levels of limbs are drawn as tubes), <code>subdivide</code>, <code>fatSides</code> and <code>midSides</code> (the sides of the thick and the middle limbs; the thin have 3), with <code>tileMeters</code>, <code>subRadius</code>, <code>fatRadius</code>, <code>midRadius</code> and <code>sink</code> beside them. <code>foliage(self, foliageRecord, material: m)</code> names the material the leaves are drawn in; two trees that name the same material share it. <code>tint:</code> on the tree is the part's tint (<a href="materials.html#one-part-different-the-tint">Materials: tint</a>). <code>cardSize</code> is a world's own function (<a href="open-functions.html">Open functions</a>).</p>
+      <p>Each stands on y = 0 with its middle on x = z = 0. A particular plant (a hosta, a forest maple) is a template that calls one of these with its own settings and materials. On a maple leaf the texture's <code>u</code> is the leaf's tone, 0 deep in the crown to 1 in full sun, so one material shades a whole crown.</p>
 
       <h2 id="two-ways-to-make-many-things">Two ways to make many things</h2>
       <p>The designer chooses, per population:</p>

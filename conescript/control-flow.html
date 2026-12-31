@@ -13,6 +13,7 @@
       <div id="sub">Control Flow</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>Control flow decides which statements of a block run, and how many times: <code>if</code> chooses by conditions, <code>match</code> chooses by the shape of a value, <code>while</code> and <code>each</code> repeat. These are Cone's statements (<code>refflow.html</code>), unchanged. They work the same in value blocks and acting blocks; in an acting block, the branches may hold acts.</p>
 
       <p>What a world adds is a limit: <b>bounded running</b>. Every block runs within a budget, and long work yields and resumes, so that one world's runaway loop cannot stall a server shared by everyone in it.</p>
@@ -148,7 +149,7 @@ each x in count(4) { ... }      // 0 1 2 3
       <ul>
         <li><code>if</code> and <code>match</code> as values: <a href="expressions.html">Expressions</a>.</li>
         <li>Branching and looping in handlers: <a href="blocks.html#acting">Blocks: acting blocks</a>, <a href="events.html">Events</a>.</li>
-        <li>State machines (a creature's modes): <a href="events.html">Events</a>, <a href="animators.html">Animators</a> (<code>one_of</code>).</li>
+        <li>State machines (a creature's modes): <a href="events.html">Events</a>, <a href="animators.html">Animation</a> (<code>one_of</code>).</li>
         <li>Loops that make parts: <a href="generators.html">Generators and scattering</a>.</li>
         <li>Bounded running on a shared server: <a href="distribution.html">Distribution</a>.</li>
       </ul>

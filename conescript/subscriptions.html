@@ -17,11 +17,11 @@
       <table>
         <tr><th>Mechanism</th><th>What it is</th><th>When it acts</th></tr>
         <tr><td><b>Calc</b> (this page)</td><td>A value defined from other values: <code>calc name: type = expression</code>, or a setting written as a formula.</td><td>Whenever an input changes.</td></tr>
-        <tr><td><a href="events.html">Event</a></td><td><code>on(trigger, action)</code>: when something happens, do something once.</td><td>When the trigger fires.</td></tr>
-        <tr><td><a href="animators.html">Animator</a></td><td>A process that takes a value from here to there over time, built and then started.</td><td>Every tick until it ends or is stopped.</td></tr>
+        <tr><td><a href="events.html">Event</a></td><td><code>on message() { ... }</code> or <code>when condition { ... }</code>: when something happens, do something once.</td><td>When the message arrives, or the condition changes.</td></tr>
+        <tr><td><a href="physics.html">Physics</a></td><td>Bodies that move, fall and touch.</td><td>Every tick while they are awake.</td></tr>
       </table>
       <p>A <b>calc</b> works like a cell in a spreadsheet. Say once "the light's strength is the bulb's glow times 0.45 candela per nit, times the gain", and whenever the glow or the gain changes, the light follows by itself; no line anywhere "updates" it. A calc is worked out again whenever anything it reads changes, the clock included, in dependency order. The engine keeps it current. If calcs read one another in a loop, the world is rejected when it loads.</p>
-      <p>A formula lives on its owner. A calc is written where the thing it defines belongs: a field's own declaration, or the owner's line or block. Events and animators name their targets; where a rule sits is a matter of arrangement, not meaning.</p>
+      <p><a href="animators.html">Animation</a> is not a fourth way: a movement is a calc that reads the time. A formula lives on its owner. A calc is written where the thing it defines belongs: a field's own declaration, or the owner's line or block. A rule is written in the part that answers the message.</p>
 
       <h2 id="how-you-write-it">How you write it</h2>
 <pre>
@@ -88,35 +88,35 @@ gain: if flame.firing { 1.5 } else { 0 };
 
       <h3 id="it-defines-the-value-outright">It defines the value outright</h3>
       <ul>
-        <li><b>A calc is never written</b> by <code>set</code> or by an animator. Nothing else may write it. To animate something a formula defines, animate one of its inputs: to end the ride early, the content would change <code>launched</code>, not <code>riding</code>.</li>
+        <li><b>A calc is never written</b> by a rule or by anything else. To change one, change what it reads: to end the ride early, a rule would change <code>launched</code>, not <code>riding</code>.</li>
         <li><b>It is recomputed when an input changes,</b> in dependency order. How often, and whether a small change is worth sending, is the engine's business, not the content's.</li>
-        <li><b>A calc that reads the clock is a value over time with no animator.</b> Between 18:00 and 20:00 the bulb dims from about 800 to 1.3 nits with nothing running but a formula. Steady motion is the same: <code>rotation: rotation(now(world) * 30 deg/s)</code> on a part's line turns it with no rule and no start.</li>
+        <li><b>A calc that reads the clock is a value over time.</b> Between 18:00 and 20:00 the bulb dims from about 800 to 1.3 nits with nothing running but a formula. Steady motion is the same: <code>rotation: rotation(now(world) * 30 deg/s)</code> on a part's line turns it with no rule.</li>
         <li><b>There is no trigger.</b> A calc has no <code>always</code> and no <code>while</code>; it simply is.</li>
         <li><b>A loop is rejected.</b> If calcs read one another in a circle, the world is refused when it loads.</li>
         <li><b>A <code>let</code> may not read a changeable value.</b> A <code>let</code> whose formula reads a <code>var</code> or a <code>calc</code> is an error: "did you mean calc?".</li>
       </ul>
 
       <h3 id="value-block-may-not-act">A value block may not act</h3>
-      <p>The block inside a <code>calc</code> is a pure calculation. It may not <code>set</code>, <code>start</code>, <code>spawn</code>, <code>send</code>, <code>say</code> or <code>play</code>, because the engine recalculates a value when and as often as it chooses (every frame, only when an input changes, on the server, on each visitor's machine), so an act inside one would happen an unknown number of times in unknown places. Observations that change nothing in the world, such as a line written to a debug log, are allowed. This discipline is what makes recalculation safe, and so makes the spreadsheet way of working possible at all.</p>
+      <p>The block inside a <code>calc</code> is a pure calculation. It may not change a <code>var</code>, send a message, <code>spawn</code>, <code>say</code> or <code>play</code>, because the engine recalculates a value when and as often as it chooses (every frame, only when an input changes, on the server, on each visitor's machine), so an act inside one would happen an unknown number of times in unknown places. Observations that change nothing in the world, such as a line written to a debug log, are allowed. This discipline is what makes recalculation safe, and so makes the spreadsheet way of working possible at all.</p>
 
       <h3 id="calculate-then-kick-something-off">Calculate, then kick something off</h3>
-      <p>To act when a calculated value changes, write two lines: the calculation as a <code>calc</code>, and a rule that watches it with <code>became</code>. The rule fires once, at the moment the value becomes true, however often the value is recalculated (events.html). An illustration:</p>
+      <p>To act when a calculated value changes, write two lines: the calculation as a <code>calc</code>, and a <code>when</code> that watches it. The block runs once, at the moment the value becomes true, however often the value is recalculated (<a href="events.html#when">Events: when</a>). An illustration:</p>
 <pre>
 calc home: bool = launched != never &amp;&amp; !riding;
-on(became(home), play(sound.chime, at: basket));       // illustration
+when home { play(sound.chime, at: basket); }       // illustration
 </pre>
 
       <h3 id="several-effects-on-one-value-the">Several effects on one value: the author's formula</h3>
-      <p>Every value is one value. When several things affect one thing, each effect gets its own value, driven by its own animator or calc, and the value seen is a formula over them that the author writes. The lantern's light is already three effects multiplied: the lamp level, the hour's brightness and the nearness gain. An illustration with two more:</p>
+      <p>Every value is one value. When several things affect one thing, each effect gets its own value,  and the value seen is a formula over them that the author writes. The lantern's light is already three effects multiplied: the lamp level, the hour's brightness and the nearness gain. An illustration with two more:</p>
 <pre>
-var flicker: number = 0;    // illustration: its own looping animator
-var flash   : number = 0;   // illustration: up and back in a fraction of a second
+calc flicker: number = 0.1 * sin(now() * 360 deg/s);   // illustration: never stops
+calc flash  : number = flashShape(since(flashedAt));      // illustration: up and back in a fraction of a second
 // on the part light:
 intensity: clamp(materials.lanternBulb.glow * 0.45 candelaPerNit * gain
                  + flicker + flash, within: 0 ..= maxIntensity)
 </pre>
       <p>The author decides whether effects add, multiply or are clamped, and has to: an animated value and a bound value acting together can never combine by a rule nobody wrote. What it costs: an effect added later needs its own named value and a change to the formula. What it buys: one value per name; state that is plain values; no engine policy hidden in combine modes.</p>
-      <p><b>Poses blend the same way.</b> A wave over a walk is a formula over two poses, using the pose library's blending, and the wave's fade in and out is an animator on its weight:</p>
+      <p><b>Poses blend the same way.</b> A wave over a walk is a formula over two poses, using the pose library's blending, and the wave fades in and out through its weight:</p>
 <pre>
 // on the part body:
 pose: add(blend(gait.pose, hailPose, weight: wave,
@@ -140,12 +140,12 @@ image: gateCamera.picture;                                           // illustra
       <p>Whether a field may change a part's kind or product this way, or a part may change type, or two parts are shown one at a time, is open.</p>
 
       <h3 id="when-it-runs-and-where">When it runs, and where</h3>
-      <p>Each tick, in order: events are handled; animators are stepped and write their values; then the calcs whose inputs changed are recomputed, in dependency order; then physics steps. Where a calc runs follows from what it reads: one that reads a server-only field runs on the server; one whose inputs every machine has costs nothing on the network, since every machine can work it out. To begin with, the server runs the world's logic and sends results.</p>
+      <p>Each tick, in order: messages are answered; the calcs whose inputs changed are recomputed, in dependency order; each <code>when</code> whose condition changed runs; then physics steps. Where a calc runs follows from what it reads: one that reads a server-only field runs on the server; one whose inputs every machine has costs nothing on the network, since every machine can work it out. To begin with, the server runs the world's logic and sends results.</p>
 
       <h2 id="how-it-connects">How it connects</h2>
       <ul>
-        <li><a href="events.html">Events</a>: <code>became</code> watches a calc.</li>
-        <li><a href="animators.html">Animators</a>: the cells formulas read.</li>
+        <li><a href="events.html">Events</a>: <code>when</code> watches a calc.</li>
+        <li><a href="animators.html">Animation</a>: calcs that read the time.</li>
         <li><a href="blocks.html">Blocks</a>: value blocks and acting blocks.</li>
         <li><a href="fields.html">Fields</a>: the targets.</li>
         <li><a href="images.html">Images</a>: a live image from a source, wired by subscription.</li>
@@ -160,7 +160,7 @@ image: gateCamera.picture;                                           // illustra
         <li><s>Derivation as a relation of its own</s> Answered: a formula is written on its owner, as <code>calc</code> or as a setting; there is no separate <code>derive</code>.</li>
       </ul>
 
-      <p><a href="overlays.html">&larr; Overlays, HUDs and speech</a> | <a href="index.html">Contents</a> | <a href="events.html">Events and triggers &rarr;</a></p>
+      <p><a href="overlays.html">&larr; Overlays, HUDs and speech</a> | <a href="index.html">Contents</a> | <a href="events.html">Events: on and when &rarr;</a></p>
     </div>
   </body>
 </html>

@@ -13,6 +13,7 @@
       <div id="sub">Fields</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>A <b>field</b> is a named value a part, a model or the world holds, as a field is in a struct: a lantern's size, its gain, the world's lamp level, which guard lies. Every declared field has a type, and usually a unit, a range and a default. Three questions are asked of every field, and the declaration answers each. Does it change while the world runs? The word that starts the declaration says: <code>let</code> is fixed, <code>var</code> may be changed by anything, <code>calc</code> is worked out from other values. Does each copy of a model have its own value, or is there one for them all (own, or <code>common: true</code>)? And where does it live: on each visitor's machine, on the server, or on both (<code>lives: client</code>, <code>lives: server</code>, <code>lives: both</code>)?</p>
 
       <h2 id="how-you-write-it">How you write it</h2>
@@ -62,7 +63,7 @@ part labyrinth {
       <ul>
         <li>A <code>let</code> is fixed: given when the part is made and never changed while the world runs.</li>
         <li>A <code>var</code> can be changed by anything: an event's <code>set</code>, an animator, physics, a visitor.</li>
-        <li>A <code>calc</code> is worked out again whenever what it reads changes, in dependency order (<a href="subscriptions.html">Subscriptions</a>). Nothing else writes it.</li>
+        <li>A <code>calc</code> is worked out again whenever what it reads changes, in dependency order (<a href="subscriptions.html">Subscriptions</a>). Nothing else writes it. A <code>calc</code> that reads only values that never change never changes either, so it may stand anywhere a <code>let</code> may.</li>
       </ul>
       <p>The choice is kept in the declaration because it has consequences: a <code>let</code> that feeds construction can never force a rebuild, and the engine knows it need never send it again. A <code>let</code> whose formula reads something changeable is an error: the browser says "did you mean calc?". A value to return to, such as a resting height or a starting color, is a named <code>let</code>.</p>
 
@@ -142,7 +143,7 @@ on(left(underground, by: v), set(asked[v], false));  // a row lasts while its bo
         <li><b>A field shown only to its own visitor:</b> a quest log needs a value the server keeps and only that visitor sees. A fourth place beside client, server and both ("shown to its body"), a server field told by private reply, or <code>both</code>.</li>
         <li><b>Relevance to each view:</b> "only for faces within 40 m of the eye" is neither client, server nor both.</li>
         <li><b>Types used but not defined</b>: <code>region</code>, <code>set of body</code>, <code>moment</code>, enums, tables keyed by body.</li>
-        <li><b>Field types.</b> The balloon's ride is a field of type <code>animator</code>, because two rules need the same built animator; it answers <code>length()</code> and <code>timeAt(along:)</code> (<a href="animators.html#asking-an-animator">Animators: asking an animator</a>). The burner's schedule is made of <code>span</code>s, by <code>pulse</code> and <code>until</code> (<a href="blocks.html#value">Blocks</a>). A part's <code>offset</code> has the type <code>offset</code> (<a href="frames.html#offset">Frames</a>).</li>
+        <li><b>Field types.</b> The balloon's ride is a field of type <code>animator</code>, because two rules need the same built animator; it answers <code>length()</code> and <code>timeAt(along:)</code> (<a href="animators.html#asking-an-animator">Animation: asking an animator</a>). The burner's schedule is made of <code>span</code>s, by <code>pulse</code> and <code>until</code> (<a href="blocks.html#value">Blocks</a>). A part's <code>offset</code> has the type <code>offset</code> (<a href="frames.html#offset">Frames</a>).</li>
         <li><b>Lifetimes of keyed values</b>: written as handlers; whether a keyed field can declare its own lifetime.</li>
         <li><b>Persistence</b>: which fields survive a server restart.</li>
       </ul>

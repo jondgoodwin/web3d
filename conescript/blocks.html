@@ -13,6 +13,7 @@
       <div id="sub">Blocks</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>A <b>block</b> is a few lines of logic that belong together. It holds interim calculations under local names, and its last line, written without a semicolon, is its value. The names live only inside it. A block can go wherever an expression can: as the definition of a <code>calc</code> or of a setting's formula, as an argument, as a default. This is Cone's block (<code>refblock.html</code>), unchanged except that nothing in it is about memory.</p>
 
       <p>A world adds one rule Cone does not have. A block is either a <b>value block</b>, which defines a value and may only calculate, or an <b>acting block</b>, which answers an event and may calculate and then act. The reason is the paradigm: the engine recalculates values when and as often as it chooses, so an act inside a value would happen an unknown number of times in unknown places.</p>
@@ -134,7 +135,7 @@ part balloon {
         <tr><td><code>span</code></td><td>type</td><td>a stretch of time with <code>start</code> and <code>stop</code> (moments), and <code>s.contains(t)</code>, true from <code>start</code> up to but not including <code>stop</code></td></tr>
         <tr><td><code>start(sim)</code></td><td><code>moment</code></td><td>the clock's zero: the moment the world began. A ground rhythm counted from it is on from the first moment, before any ride</td></tr>
       </table>
-      <p>The summit is a named point of the ride's course: <code>course.pointNamed(summit)</code> is its distance along, and <code>ride.timeAt(along:)</code> is the time the ride reaches that distance (<a href="animators.html#asking-an-animator">Animators: asking an animator</a>).</p>
+      <p>The summit is a named point of the ride's course: <code>course.pointNamed(summit)</code> is its distance along, and <code>ride.timeAt(along:)</code> is the time the ride reaches that distance (<a href="animators.html#asking-an-animator">Animation: asking an animator</a>).</p>
 
       <h2 id="acting">Acting blocks</h2>
       <p><b>What it is.</b> A block that answers an event: the block given to <code>on(trigger, ...)</code>. It may calculate first, under local names, and then act. Its statements are done in order.</p>

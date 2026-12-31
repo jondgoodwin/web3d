@@ -13,6 +13,7 @@
       <div id="sub">Guide 5: A place to visit</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>So far the world has been one object on a floor. On this last page it becomes a place: a lawn under a real sky, where the sun crosses the sky as the day passes, six lanterns along a walk that light up together at dusk, and a doorframe standing alone on the lawn that takes you, when you walk through it, down into a cellar, a second place with no sky at all. The new ideas are a <b>model</b> and its <b>copies</b>, the <b>sky and the time of day</b>, and <b>scenes</b> joined by a <b>portal</b>.</p>
 
       <figure>
@@ -64,11 +65,10 @@ world hello {                                           // the world
   scene garden {                                        // new: the place you arrive in
     var lampLevel: fraction = 0, within: 0 ..= 1;       // how lit every lantern is
 
-    part sky: skyDome(atmosphere: preetham(turbidity: 2.5), sun: sunFace),
+    part sky: skyDome(sun: sun, aerosol: 0.15, ground: 0.3),
               at: around(camera, rotation: world);
     light sun: sunLight(direction: sunDirection(latitude: latitude, day: date, hour: hour(now(world))),
-                       color: sky.sunColor, lux: sky.sunLux, castsShadow: true);
-    part sunFace: sunDisc(direction: sun.direction);
+                       castsShadow: true);
 
     part lawn: box(width: 20, height: 0.1, depth: 20),
       material: materials.grass,
@@ -139,9 +139,10 @@ world hello {                                           // the world
       <p>The nearness of pages 2 to 4 is gone: these lanterns follow the time of day instead, and every visitor sees them lit together.</p>
 
       <h2 id="sky">A sky, and the time of day</h2>
-      <p>Until now there was nothing behind the world. The <code>sky</code> part draws one: a dome of sky colored by the browser's formula for the day sky, <code>preetham</code> (named for the clear-sky formula it starts from, carried on through twilight into night), with <code>turbidity</code> for how hazy the air is. It is placed <code>around(camera, ...)</code>, so it stays round you however far you walk, and you can never reach it.</p>
-      <p>The world now has a clock of its own, and the root holds where and when the sky is: <code>latitude</code> and <code>date</code>, which the sky reads by those names. <code>now(world)</code> is the present moment on the world's clock, <code>hour(...)</code> gives its hour of the day, and <code>dayLength</code> says a whole day passes in 24 minutes of running time. The sun's direction is worked out from the hour, the day of the year and the latitude, so the sun rises, crosses the sky and sets, and the sky's colors follow it. The sun's color and brightness come from the sky, <code>sky.sunColor</code> and <code>sky.sunLux</code>, so it is orange and faint near the horizon and white at noon. <code>sunFace</code> is the sun's disc as you see it, a separate part from its light.</p>
+      <p>Until now there was nothing behind the world. The <code>sky</code> part draws one: a dome of sky colored by the browser's working of the air, carried on through twilight into night, with <code>aerosol:</code> for how hazy the air is (0.15 is clean sea air) and <code>ground:</code> for how much light the ground throws back. It is placed <code>around(camera, ...)</code>, so it stays round you however far you walk, and you can never reach it.</p>
+      <p>The world now has a clock of its own, and the root holds where and when the sky is: <code>latitude</code> and <code>date</code>, which the sky reads by those names. <code>now(world)</code> is the present moment on the world's clock, <code>hour(...)</code> gives its hour of the day, and <code>dayLength</code> says a whole day passes in 24 minutes of running time. The sun's direction is worked out from the hour, the day of the year and the latitude, so the sun rises, crosses the sky and sets, and the sky's colors follow it. The sky tints the sun's light and dims it, so it is orange and faint near the horizon and white at noon, and draws the sun's disc from the same light. (A sun that follows the clock is <a href="sky-and-weather.html">a draft</a>: what is built takes a fixed hour.)</p>
       <p>The sky also answers when dusk and dawn are: <code>sky.duskHour</code> and <code>sky.dawnHour</code>.</p>
+      <p><b>Draft, not built.</b> The clock does not drive the sky yet, and <code>sky.duskHour</code> and <code>sky.dawnHour</code> do not exist. What is built is a sky at one hour, written as numbers, with nothing moving (<a href="sky-and-weather.html">Sky and weather</a>), so this page's clock, dusk and dawn show the design.</p>
 
       <h2 id="dusk">All the lamps at dusk</h2>
       <p>One <code>var</code>, <code>lampLevel</code>, now says how lit every lantern is, and each lantern's lamp, and the shared amber glow, follow it, because their formulas read it. Three rules move it:</p>

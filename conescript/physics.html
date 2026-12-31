@@ -13,6 +13,7 @@
       <div id="sub">Physics</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p><i>Revised 20 December 2026. The browser builds none of this yet. The bowling example, and the sections after it, use settings in the same style, and mark any spelling not yet settled.</i></p>
 
       <p>A world never writes the physics of standing, falling or bumping. It says a few facts about each part, and the engines work out the rest: whether things can pass through it, what holds it in place, and what it is made of. A world can also mark out a <b>zone</b> that notices who comes in, and a <b>gate</b> that moves whoever crosses it somewhere else. The rules that act on these (walking, being carried, sitting, crossing a gate) are built into the browser and server, the same in every world.</p>
@@ -232,7 +233,7 @@ part ball: prop,                                // the other prop: the same stat
 }
 
 folder materials {
-  material checkeredOrange: [matte(white), paintedBy(painted(size: (64 texels, 64 texels), colorAt: checksAt))];
+  material checkeredOrange: [matte(white), textured(by: checksAt, resolution: (64, 64) texels)];   // (to be built, W555)
 }
 
 fn checksAt(uv: (number, number)) color {                     // two squares by two over the ball's texture coordinates
@@ -346,7 +347,7 @@ folder playground {                                            // the rules over
         <li><b>One model for the state.</b> <code>prop</code> holds <code>play</code>, <code>glide</code> and the two rules, with the drawn shape as a child. The pin (<code>ninepin</code>) and the ball each copy it and add their own physics settings, so the pin and the ball cannot disagree about how a prop behaves, and <code>allProps()</code> is a <code>List[prop]</code>. The jar's profile rows are a <code>let</code> of <code>ninepin</code>, worked out once at build, and its hull reads them (a function that runs at build may read lets: <a href="textures.html#painted">Textures: painting an image</a>).</li>
         <li><b>Each prop its own state.</b> <code>play</code> is an own <code>var</code>, so every pin, and the ball, has its own: a pin nobody touched stays <code>atHome</code>, and does not rise when the moved ones glide home. <code>struck</code>, in the prop's own block, fires when the pin, asleep, is woken by any touch of a moving body (<a href="#body-events">A body's events</a>).</li>
         <li><b>At rest, the world's way.</b> The engine puts bodies to sleep only when they are stiller than grass ever lets a ball be, so the lawn has its own rule: a live body is still when its speed plus 0.3 m times its spin is under 0.45 m/s, and once every live body has been still, or asleep, for 0.8 s, all are put to sleep together, since one put to sleep alone would be woken again by an awake neighbor.</li>
-        <li><b>The glide home.</b> Five seconds after every live prop is asleep, each one's pose is moved to its home in 1.4 s, eased by <code>smoothstep</code>, its place and its rotation together, rising 0.7 m at the middle of the way (<a href="animators.html#pose">Animators: a pose</a>). While it glides the body is out of the physics world; when the glide ends it is a body again at home, asleep (<a href="#bodies-who-owns-the-place">Bodies: who owns the place</a>). The pins' homes are their places in the rack; the ball's is the lane's head (<a href="frames.html#home">Frames: a part's home</a>).</li>
+        <li><b>The glide home.</b> Five seconds after every live prop is asleep, each one's pose is moved to its home in 1.4 s, eased by <code>smoothstep</code>, its place and its rotation together, rising 0.7 m at the middle of the way (<a href="animators.html#pose">Animation: a pose</a>). While it glides the body is out of the physics world; when the glide ends it is a body again at home, asleep (<a href="#bodies-who-owns-the-place">Bodies: who owns the place</a>). The pins' homes are their places in the rack; the ball's is the lane's head (<a href="frames.html#home">Frames: a part's home</a>).</li>
         <li><b>The bowl.</b> <code>throw</code> takes the ball from wherever it is (rolling, gliding or at rest), starts it 1 m ahead of the visitor's feet toward where the eye's ray first meets the ground or a solid within 60 m (else the point 30 m along it), level and resting just over the grass, and rolls it at 13 m/s (<a href="#throw">Throwing a body</a>). Setting <code>play</code> first means the glide it stops does not send the ball home.</li>
       </ul>
       <p>All of it is the server's: props run only on the server, and every machine is told where they are (<a href="#bodies-who-owns-the-place">Bodies</a>).</p>
@@ -477,7 +478,7 @@ throw(p, from: place, aim: place or ray, speed: m/s, reach: meters, missedAt: me
         <li><a href="construction.html">Construction</a>: the solid as a product.</li>
         <li><a href="events.html">Events</a>: <code>entered</code>, <code>left</code>, <code>held</code>, <code>ended</code>, collisions.</li>
         <li><a href="actions.html">Actions</a>: <code>throw</code> and requests to engines.</li>
-        <li><a href="animators.html">Animators</a>: taking a body back from physics.</li>
+        <li><a href="animators.html">Animation</a>: taking a body back from physics.</li>
         <li><a href="visitors.html">Visitors</a>: actions such as <code>sit</code> and <code>bowl</code>.</li>
         <li><a href="cameras.html">Cameras and views</a>: what a gate's pane shows.</li>
         <li><a href="portals.html">Portals</a>: a gate as a portal's passage; <a href="worlds.html">Worlds, scenes and regions</a>: zones that wake regions.</li>
@@ -506,7 +507,7 @@ throw(p, from: place, aim: place or ray, speed: m/s, reach: meters, missedAt: me
         <li><b>Gravity as a field:</b> a world with gravity per surface needs each body's down to follow the surface under it.</li>
       </ol>
 
-      <p><a href="animators.html">&larr; Animators</a> | <a href="index.html">Contents</a> | <a href="control.html">Who is in control &rarr;</a></p>
+      <p><a href="animators.html">&larr; Animation</a> | <a href="index.html">Contents</a> | <a href="control.html">Who is in control &rarr;</a></p>
     </div>
   </body>
 </html>

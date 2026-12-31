@@ -46,14 +46,14 @@ line &lt;- answer(g, q);            // "Guard: The door beside me."
       <h2 id="speech">Saying: text as an act</h2>
       <p><b>What it is.</b> <code>say(speaker, text, to: body)</code> is an act: the speaker (an NPC, a door, a radio, a player, a narrator) says these words to that body, now. It is performed in an acting block, never in a value block.</p>
 <pre>
-on(action(ask, q, to: g, by: v), {
+on ask(q, to: g, by: v) {
   if within(v, g, 4 m) &amp;&amp; !asked[v] {
-    set(asked[v], true);
+    asked[v] = true;
     say(g, answer(g, q), to: v);
   }
-})
+}
 </pre>
-      <p><b>How it appears is the world's.</b> The world has a rule that answers every speech act, <code>on(spoke(speaker, text, to: v), ...)</code>, and manifests it as its designer chose: a bubble anchored above the speaker, a subtitle, text-to-speech, a chat-log line, several at once, or nothing out of earshot or through a wall. Only the act crosses the network; each visitor's machine manifests it, and the visitor's own preferences, such as captions or translation, may apply on top. See <a href="overlays.html">Overlays, HUDs and speech</a> and <a href="distribution.html">Distribution</a>.</p>
+      <p><b>How it appears is the world's.</b> The world has a rule that answers every speech act, <code>on spoke(speaker, text, to: v) { ... }</code>, and manifests it as its designer chose: a bubble anchored above the speaker, a subtitle, text-to-speech, a chat-log line, several at once, or nothing out of earshot or through a wall. Only the act crosses the network; each visitor's machine manifests it, and the visitor's own preferences, such as captions or translation, may apply on top. See <a href="overlays.html">Overlays, HUDs and speech</a> and <a href="distribution.html">Distribution</a>.</p>
       <h2 id="dialogue">Structured text: dialogue</h2>
       <p><b>What it is.</b> Conversation written as data that logic chooses from: <b>lines</b> to be said, <b>choices</b> a visitor may pick, and <b>the act each choice performs</b>, for hundreds of lines chosen by many variables.</p>
       <p><b>Why it is in the language.</b> The ceiling on world logic is high for logic and low only for heavy computation (meshes, physics), which belongs in packages. Dialogue is logic, and a world must be able to write a lot of it: one shopkeeper's dialogue may serve forty shopkeepers.</p>
@@ -70,14 +70,14 @@ fn greeting(v: body) dialogue {
 </pre>
       <ul>
         <li><code>line(text)</code> is something the speaker says. Its words may depend on the world (here, whether the lamps are lit).</li>
-        <li><code>choice(text, then: act)</code> is something the visitor may pick, and the act picking it performs. The act is carried as a value and performed only when chosen, as an animator is built as a value and runs only when started.</li>
+        <li><code>choice(text, then: act)</code> is something the visitor may pick, and the act picking it performs. The act is carried as a value and performed only when chosen.</li>
         <li>The whole is a value of type <code>dialogue</code>, computed by an ordinary function, so conditions, loops, local names and calls to other dialogue functions all work in it.</li>
         <li><code>offer</code> stands for an action that offers a visitor an action, such as one of a set of questions; its spelling is not settled.</li>
       </ul>
 
       <p><b>What it means.</b> Building a dialogue does nothing. It is presented by an act (which one is not yet spelled), each visitor's machine shows it as the world's style dictates (a panel with buttons, a list of spoken options), and a visitor's pick comes back as an action the world answers, as the riddle's questions do: the visitor chooses a named action carrying a value, aimed at a speaker, and the browser finds an input for it. The content says what may be chosen, never which key or button chooses it (<a href="visitors.html">Visitors and their actions</a>).</p>
 
-      <p>Lines on a timetable are an animator whose values are lines of speech: keyframes of text (<a href="animators.html">Animators</a>).</p>
+      <p>Lines on a timetable, each said at its own time, may be a <code>curve</code> whose values are lines of speech (<a href="animators.html">Animation</a>). How to write one is open.</p>
 
       <h2 id="styled-text">Styled text</h2>
       <p>Text that carries styles (bold, italic, underline, size, color, links) within a run of words is a 2D matter. The <code>richtext</code> package holds documents of paragraphs, headings and lists whose text carries inline styles, with line breaking and layout. Fonts, sizes and wrapping on screen are on <a href="layouts.html">Layouts</a>.</p>
@@ -86,7 +86,7 @@ fn greeting(v: body) dialogue {
       <ul>
         <li>Speech as an act and its manifestation: <a href="overlays.html">Overlays, HUDs and speech</a>, <a href="actions.html">Actions</a>.</li>
         <li>Choices as a visitor's actions: <a href="visitors.html">Visitors</a>.</li>
-        <li>Lines on a timetable: <a href="animators.html">Animators</a>.</li>
+        <li>Lines on a timetable: <a href="animators.html">Animation</a>.</li>
         <li>Text drawn on a sign or a screen: <a href="layouts.html">Layouts</a>, <a href="images.html">Images</a>.</li>
       </ul>
 
@@ -95,8 +95,8 @@ fn greeting(v: body) dialogue {
         <li><b>The spelling of dialogue:</b> <code>dialogue</code>, <code>line</code>, <code>choice(..., then:)</code> are an illustration of what is needed, not a chosen form; and how a dialogue is presented to a visitor (which act).</li>
         <li><b>The boundary of presentation:</b> may the content say "four buttons", or only "a choice of four"?</li>
         <li><b>Formatting:</b> numbers, moments and quantities into text; placeholders.</li>
-        <li><b>Text keyframes:</b> an animator whose values are lines.</li>
-        <li><b>Performing a carried act: closed.</b> A choice carries its act as a value, and <code>send(c.then)</code> performs it, as the origin of the handler that sends it: the shopkeeper's rule sends the choice's act as the shopkeeper's, on the server, while the visitor's own act was the <code>choose</code> (<a href="actions.html#send">Actions: send</a>; <a href="ex-dialogue.html">A shopkeeper's dialogue</a>).</li>
+        <li><b>Lines on a timetable:</b> a curve whose values are lines, which jump from one to the next where a number would move smoothly.</li>
+        <li><b>Performing a carried act: closed.</b> A choice carries its act as a value, and sending the carried act performs it (its spelling is open), as the origin of the handler that sends it: the shopkeeper's rule sends the choice's act as the shopkeeper's, on the server, while the visitor's own act was the <code>choose</code> (<a href="actions.html#send">Actions: send</a>; <a href="ex-dialogue.html">A shopkeeper's dialogue</a>).</li>
         <li><b>Presenting a dialogue.</b> The act that presents a dialogue is unspelled. The example writes <code>present(d, to: v)</code> and a trigger <code>presented(d, by: s, to: v)</code>, by analogy with <code>say</code> and <code>spoke</code>; no page defines them. If presenting has the same shape as speech, the two should be one mechanism (<a href="ex-dialogue.html">A shopkeeper's dialogue</a>).</li>
       </ul>
 

@@ -15,7 +15,7 @@
     <div class="text">
       <p><i>This manual shows a newer form of ConeScript that is still being worked out. The browser doesn't read it yet.</i></p>
 
-      <p>The block from <a href="guide-1.html">page 1</a> just sits there. On this page it changes four ways: it becomes brushed steel, it turns slowly, it brightens when you walk up to it, and it hops when you click it. The changes bring in six new ideas: a <code>pbr</code> material; a value worked out from a <b>formula</b> that keeps itself up to date (the tint, and the turning); a <b>var</b>, a value that rules and animators may change (<code>hop</code>); an <b>animator</b> that changes a var over time; a <b>zone</b> that notices who is inside it; and an <b>event</b> rule, written inside the part it belongs to.</p>
+      <p>The block from <a href="guide-1.html">page 1</a> just sits there. On this page it changes four ways: it becomes brushed steel, it turns slowly, it brightens when you walk up to it, and it hops when you click it. The changes bring in six new ideas: a <code>pbr</code> material; a value worked out from a <b>formula</b> that keeps itself up to date (the tint, and the turning); a <b>var</b>, a value that a rule may change (<code>hoppedAt</code>, when it was last clicked); a <b>curve</b>, the shape of a movement over time; a <b>zone</b> that notices who is inside it; and a <b>message</b> rule, which says what the block does when it is clicked.</p>
 
       <figure>
         <svg viewBox="0 0 400 260" width="400" height="260" role="img" aria-label="A steel block turning slowly above a gray floor; a dashed circle on the floor around it marks how close you must come for it to brighten">
@@ -48,12 +48,11 @@ world hello {
     rotation: rotation(now(world) * 30 deg/s), // new: one full turn every 12 seconds
     tint: if occupied(nearby, by: me) { 1.4 } else { 1 }   // new: brighter while you are near
   {
-    var hop: length = 0 m;                                  // new: how high it has hopped
+    let hopShape = curve(0 s: 0 m, 0.3 s: 0.3 m, 0.6 s: 0 m);   // new: up 30 cm and down again
+    var hoppedAt: moment = never;                          // new: when it was last clicked
+    calc hop: length = hopShape(since(hoppedAt));          // new: how high it is now
+    on clicked() { hoppedAt = now(); }                     // new: a click makes it hop
     zone nearby: sphere(radius: 2 m), at: (0, 0.3, 0);     // new: the space round the block
-    on(clicked, start(keys(hop, [                           // new: a click makes it hop
-        key(0 s,   0 m),
-        key(0.3 s, 30 cm),
-        key(0.6 s, 0 m)])));
   }
 
   light sun: sunLight(
@@ -68,15 +67,15 @@ world hello {
 
 }
 </pre>
-      <p>The block now has braces of its own, because it holds three things: a var, a zone and a rule about clicks.</p>
+      <p>The block now has braces of its own, because it holds things of its own: the hop, a rule about clicks, and a zone.</p>
 
       <h2 id="metal">A material that looks like metal</h2>
       <p>Page 1's <code>matte</code> gave only a color. <code>pbr</code> stands for physically based rendering, the standard way to describe a surface: by its color, how rough it is, and whether it is metal. <code>matte</code> is the simple case, with no shine. Roughness runs from 0, a mirror finish, to 1, completely matte; 0.35 gives the soft sheen of brushed steel. <code>metal: 1</code> says the surface is metal, so its reflections take on its own color, as steel's and brass's do, where paint and plastic reflect white.</p>
       <p>A material can also carry a pattern. A wooden block is the same box painted by a pattern of boards:</p>
 <pre>
 material: [
-  pbr(color: white, roughness: 1),
-  paintedBy(surfacepatterns.PlankParams.decking(512, seed: 3))],
+  pbr(color: color(1, 1, 1), roughness: 1),
+  textured(by: patterns.planks.decking(seed: 3), size: 1.6 m)],
 </pre>
       <p>The list says: start from a plain white surface with no shine, then paint it with the planks pattern. The pattern is made by the browser from a seed, like the shapes, so no image is downloaded. <a href="textures.html">Textures and surface patterns</a> has the other patterns: shingles, flagstones, stone, bark and brick.</p>
 
@@ -87,12 +86,13 @@ material: [
       <p>A setting written as a formula is kept up to date, like a spreadsheet cell: whenever what it reads changes, the browser works it out again. The turning reads the clock, so it changes all the time. The tint reads whether you are inside the zone, so it changes when you step in or out. A setting with a plain value, like page 1's <code>at: (0, 0.4, 0)</code>, never changes. No special word is needed; the formula shows it.</p>
 
       <h2 id="var">A value that may change: var</h2>
-      <p><code>var hop: length = 0 m;</code> declares a value of the block's own that may be changed. It has a name, a kind of value (a length) and a starting value. Only a <code>var</code> may be changed by a rule, an animator or physics. <code>at</code> reads <code>hop</code>, so the block rises as <code>hop</code> rises, and sits at 0.4 m when <code>hop</code> is 0.</p>
+      <p><code>var hoppedAt: moment = never;</code> declares a value of the block's own that may be changed. It has a name, a kind of value (a moment in time) and a starting value. <code>never</code> means it hasn't happened yet. <code>let</code>, on the line above it, is for a value that never changes, and <code>calc</code>, on the line below, is for one the browser works out from a formula, as it does the tint.</p>
 
-      <h2 id="events">Clicking it: an animator and an event</h2>
-      <p>An <b>animator</b> changes a value over time. <code>keys</code> is the simplest kind: it takes a var through a list of <b>keyframes</b>, each a time and a value, and moves smoothly between them. Here <code>keys(hop, [...])</code> moves <code>hop</code> from 0 up to 30 cm at 0.3 seconds, and back to 0 at 0.6 seconds. Because only <code>hop</code> changes, the block keeps turning while it hops.</p>
-      <p>An animator does nothing until it is started. <code>on(trigger, action)</code> is an <b>event</b> rule: it runs its action each time the trigger happens. This one sits inside the block's braces, so <code>clicked</code> means a click on this block. Its action, <code>start(...)</code>, sets the animator going.</p>
-      <p>Times like <code>0.3 s</code> count the world's running time, which every browser and the server count alike. That clock is the default, so it is not named.</p>
+      <a id="events"></a>
+      <h2 id="hop">Clicking it: a message and a curve</h2>
+      <p>When you click the block, the browser sends it the message <code>clicked</code>. <code>on clicked() { ... }</code> says what the block does about it. This rule does one small thing: it writes down the time, <code>hoppedAt = now()</code>. Nothing in it moves the block.</p>
+      <p>The movement is a formula. <code>curve(...)</code> is a shape over time, written as pairs, a time and a height: 0 m at the start, 0.3 m at 0.3 seconds, back to 0 m at 0.6 seconds, moving smoothly between them. <code>since(hoppedAt)</code> is how long ago the click was. So <code>hop</code> is always the right height for this moment, and <code>at:</code> adds it to the block's resting height. Before the first click, and once the 0.6 seconds are over, the curve is at its end and the block rests at 0.4 m.</p>
+      <p>Because only <code>hop</code> changes, the block keeps turning while it hops. <a href="animators.html">Animation</a> has the rest, including <code>approach</code>, for a value that eases toward wherever it should be.</p>
 
       <h2 id="near">Responding to you</h2>
       <p>The block brightens while you are within 2 m of its middle. Two lines do this:</p>
@@ -103,18 +103,18 @@ material: [
       <p><code>me</code> is a different person on each visitor's machine, so the block brightens for whoever is standing beside it, on their own screen. Nothing is sent over the network.</p>
 
       <h2 id="running">What runs when</h2>
-      <p>The world still opens as on page 1: the browser builds everything in it, then starts the world. Now there is something to run. On every tick the browser advances the world's clock, checks who is inside the zone, and works out again any formula whose inputs changed. A click is noticed when it happens, and its rule runs then.</p>
+      <p>The world still opens as on page 1: the browser builds everything in it, then starts the world. Now there is something to run. On every tick the browser advances the world's clock, checks who is inside the zone, and works out again any formula whose inputs changed. A click is noticed when it happens, and its rule runs then. While the block is hopping, its height is one of those formulas.</p>
 
       <h2 id="try">Try changing it</h2>
       <ul>
         <li>Make it turn faster by raising 30 deg/s, or the other way by making it negative.</li>
         <li>Swap the block's steel for the wood above.</li>
-        <li>Make the hop higher, or add a key so it bounces twice.</li>
+        <li>Make the hop higher, or add two more points to the curve so it bounces twice.</li>
         <li>Widen the zone to 4 m, so the block notices you from further away.</li>
       </ul>
 
       <h2 id="what-you-have">What you have now</h2>
-      <p>Six more ideas. A <code>pbr</code> material describes a surface by its color, roughness and metal. A formula keeps a value up to date with what it reads, as the tint and the turning do. A <code>var</code> is a value that rules and animators may change. An animator changes a var over time. A zone notices who is inside it. An event rule, written inside its part, runs an action when its trigger happens. The next page leaves the turning and hopping behind and grows the block into a lantern.</p>
+      <p>Six more ideas. A <code>pbr</code> material describes a surface by its color, roughness and metal. A formula keeps a value up to date with what it reads, as the tint and the turning do. A <code>var</code> is a value that a rule may change. A curve gives a movement its shape, read at the time since something happened. A zone notices who is inside it. An <code>on</code> rule, written inside its part, says what the part does when it is sent a message. The next page leaves the turning and hopping behind and grows the block into a lantern.</p>
 
       <p><a href="guide-1.html">&larr; Guide 1: A first world</a> | <a href="index.html">Contents</a> | <a href="guide-3.html">Guide 3: Grow it into a lantern &rarr;</a></p>
     </div>

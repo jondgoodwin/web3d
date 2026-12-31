@@ -13,6 +13,7 @@
       <div id="sub">Lights</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>A <b>light</b> is a kind of named thing, written <code>light name: ...</code>, that has a place but no shape: placed in the tree, carried with its holder, whose aspect is the light it throws. A lantern's light sits where its bulb is, but it is not the bulb: the bulb is the glowing shape (its material's emission), the light is what lights the ground, the walkway and whatever stands near, in their own colors. Lights are placed in one of two ways: <b>at a place</b> (a point or spot light under a lantern) or <b>by a direction</b> (the sun and moons, which walking never moves). This page covers both, light layers, shadows, the world's lamp level and how a light's strength follows it, and what the renderer offers.</p>
 
       <p>Words used on this page:</p>
@@ -26,6 +27,13 @@
       </dl>
 
       <h2 id="how-you-write-it">How you write it</h2>
+
+      <p><b>What is built (25 Dec 2026).</b> <code>pointLight</code> and <code>spotLight</code> with the arguments in the tables below, including <code>temperature:</code> and <code>layers:</code>, and <code>sunLight</code> with <code>sunDirection</code> and a moon (<a href="#light-by-direction-sun-and-moons">below</a>). A light's strength (<code>intensity:</code>, and <code>lux:</code> with no <code>skyDome</code>) is a number or a formula (<a href="#light-parameters">below</a>). Glow formulas, the lamp level, nearness and the material option <code>litByLayers</code> below are drafts, not built.</p>
+<pre>
+light lantern: pointLight(intensity: 80 candela, temperature: 2200 K, reach: 5 m), at: (0, 2.4, -3);
+light inside:  pointLight(intensity: 0.0078 candela, temperature: 2700 K, reach: 0.35 m,
+                          layers: [world, interior, frame]), at: (0, 2.4, -3);
+</pre>
 
       <h3 id="light-at-a-place">A light at a place</h3>
 <pre>
@@ -69,10 +77,11 @@ part cottage {
         <tr><th>Argument</th><th>Type, default</th><th>What it is</th><th>The lantern's light</th><th>The window light</th></tr>
         <tr><td><code>reach</code></td><td><code>meters</code></td><td>how far it reaches before it fades to nothing; must be given</td><td><code>5 m</code></td><td><code>6 m</code></td></tr>
         <tr><td><code>color</code></td><td><code>color</code>, <code>white</code></td><td>the light's color, linear</td><td><code>color(1, 0.14, 0.01)</code></td><td><code>roomColor</code>, (1, 0.25, 0.028)</td></tr>
+        <tr><td><code>temperature</code></td><td>kelvin, none</td><td>the color of a glowing thing at that heat (2200 K a flame, 2700 K a bulb, 6500 K daylight), <b>in place of</b> <code>color</code>: a light takes one or the other, not both</td><td></td><td></td></tr>
         <tr><td><code>intensity</code></td><td><code>candela</code>, <code>0 candela</code></td><td>its strength; 0 is dark</td><td>a formula: glow × 0.45 candelaPerNit × gain</td><td>a formula: glow × 3.1 candelaPerNit × share</td></tr>
         <tr><td><code>source</code></td><td><code>meters</code>, <code>0 m</code></td><td>the radius of the glowing source; softens its highlights and shadows</td><td><code>2 cm</code></td><td><code>0.3 m</code> (the glass)</td></tr>
         <tr><td><code>castsShadow</code></td><td><code>bool</code>, <code>false</code></td><td>whether it asks for shadows (<a href="#shadows">Shadows</a>)</td><td><code>true</code></td><td><code>false</code></td></tr>
-        <tr><td><code>layers</code></td><td><code>List[layer]</code> (names), <code>[world]</code></td><td>which surfaces it lights (<a href="#light-layers">Light layers</a>)</td><td><code>[world]</code></td><td><code>[world]</code></td></tr>
+        <tr><td><code>layers</code></td><td><code>List[layer]</code> (names), <code>[world]</code></td><td>which surfaces it lights (<a href="#light-layers">Light layers</a>), a list of bare names, at most 8 in a world, <code>world</code> among them</td><td><code>[world]</code></td><td><code>[world]</code></td></tr>
       </table>
       <p><code>spotLight</code> takes all of these, and three more (<code>cone</code> has no default, so it may be given by position after <code>reach</code>):</p>
       <table>
@@ -81,6 +90,12 @@ part cottage {
         <tr><td><code>aim</code></td><td><code>direction</code>, <code>down</code></td><td>the way its axis points, in the light's frame; any length</td><td><code>(0, -0.5, 1)</code>: out of the window and down</td></tr>
         <tr><td><code>softEdge</code></td><td><code>angle</code>, <code>0 deg</code></td><td>how far inside the cone's edge it begins to fade: full strength out to <code>cone - softEdge</code>, none beyond <code>cone</code></td><td><code>0.7 rad</code>: full within 0.5 rad (29&deg;)</td></tr>
       </table>
+      <p>A light's <b>strength</b> may follow a condition or dim: <code>intensity:</code> of <code>pointLight</code> and <code>spotLight</code>, and <code>lux:</code> of <code>sunLight</code> in a world with no <code>skyDome</code>, may be a formula, as a part's <code>at:</code> and <code>tint:</code> may.</p>
+<pre><code>light bulb: pointLight(intensity: if lit { 100 candela } else { 0 candela }, reach: 8 m);</code></pre>
+      <p>It reads the world (<code>now(world)</code>, <code>occupied(...)</code>) or a field, and it is worked out as the world runs. Under a tint the two multiply. A strength below 0 counts as 0, and a lamp at 0 is not drawn and casts no shadow. Write the label: a strength given by position is read once. A <code>color:</code>, <code>reach:</code>, <code>aim:</code> or <code>cone:</code> that follows something is not built yet, and neither is <code>lux:</code> under a <code>skyDome</code>.</p>
+      <p>A lamp that fades up and down rather than switching takes <a href="animators.html#approach"><code>approach</code></a> in its strength:</p>
+<pre><code>light bulb: pointLight(intensity: approach(if lit { 100 candela } else { 0 candela }), reach: 8 m);</code></pre>
+      <p>The strength follows its target like a spring and never goes below 0 on the way, even when it turns back.</p>
 
       <h3 id="worlds-lamp-level">The world's lamp level</h3>
 <pre>
@@ -125,12 +140,11 @@ model pathLantern: lanternHead {               // the head holds nearGain (1.45)
 
       <h3 id="light-by-direction-sun-and-moons">A light by direction: sun and moons</h3>
 <pre>
-light sun : sunLight(direction: sunDirection(latitude: latitude, day: date, hour: hour(now(world))),
-                    color: sky.sunColor, lux: sky.sunLux * weather.sun);
-light moon: sunLight(direction: moonDirection(sun: sun.direction), color: color(0.80, 0.92, 1.10),
-                    lux: sky.moonLux * weather.sun);                      // a separate light
+light sun : sunLight(direction: sunDirection(latitude: 45 deg, day: 288, hour: 12.0), lux: 128000 lux, discSize: 1.26 deg);
+light moon: sunLight(direction: (-0.404, -0.588, -0.700), discSize: 4 deg);        // a second sunLight is the moon
+part sky: skyDome(sun: sun, aerosol: 0.1509, ground: 0.3), at: around(camera, rotation: world);
 </pre>
-      <p>The sun and the moons are separate lights placed by a direction that may change over time; walking never moves them, and two suns may light a scene together. (The stars turn about the pole with the camera at their center, so they are placed round the camera, <code>at: around(camera, rotation: world)</code>; <a href="frames.html">Frames</a>.) The names a world writes are <code>sunDirection(latitude:, day:, hour:)</code> and <code>moonDirection(sun:)</code>; they bind the <code>analyticdaylight</code> package's <code>sunDirectionAt(latitude, declination, hour)</code> and <code>moonDirectionFor(sun)</code>. The sky answers the sun's color and light and the moon's light from its working of the air (<code>sky.sunColor</code>, <code>sky.sunLux</code>, <code>sky.moonLux</code>); the weather's <code>sun</code> share dims them. The sun's light and the sun's disc in the sky are two things, a <code>light</code> and a part, and so are the moon's. The sky's drawing, the discs and the numbers are on <a href="sky-and-weather.html">Sky and weather</a>.</p>
+      <p>The sun is one object, a light: the sky reads its direction, draws its disc from it (<code>discSize:</code>) and tints it, and there is no separate disc part. With a <code>skyDome</code>, <code>lux:</code> is the sun's light above the air (128 000 lux if left out), and the air takes it down by the hour; <code>color:</code> may be left out, and then the sky gives it. A second <code>sunLight</code> in that world is the moon, whose <code>lux:</code> and <code>color:</code> are not read. The stars turn about the pole with the camera at their center (<code>starfield</code>). Every argument, and the sky's, are on <a href="sky-and-weather.html#the-sun-and-moon">Sky and weather</a>. A direction that follows the clock, <code>moonDirection</code>, weather dimming the light and two suns lighting a scene together are drafts: two suns are not possible yet.</p>
 
       <h2 id="what-it-means">What it means</h2>
 
@@ -138,7 +152,7 @@ light moon: sunLight(direction: moonDirection(sun: sun.direction), color: color(
       <p>A light is placed, held, carried and removed like a part, but it is its own kind, written <code>light</code>; only its aspect differs from a shaped part's. Its description is a kind, place, direction, color, candela, range, radius, cone, layers and shadow; sent again, it changes the light. Whether a light is a thing of its own, an aspect of the glowing part ("the bulb is a light of 2 cm, reaching 5 m"), or derived from a glowing material is open.</p>
 
       <h3 id="light-layers">Light layers</h3>
-      <p>A light reaches a surface only when they share a <b>layer</b>. <code>world</code> is the built-in layer: every light and every material is on it unless it says otherwise. A light names its layers with <code>layers: [...]</code>, and a material with the modifier <code>litByLayers([...])</code> (<a href="materials.html">Materials</a>); either replaces <code>world</code> with the list, so a list that wants <code>world</code> as well names it. Any other name used in <code>layers:</code> or <code>litByLayers(...)</code> is a layer of this world: it needs no declaration, and the same name means the same layer everywhere in the world.</p>
+      <p>A light reaches a surface only when they share a <b>layer</b>. <code>world</code> is the built-in layer: every light and every material is on it unless it says otherwise. A light names its layers with <code>layers: [...]</code>, and a material with the modifier <code>litByLayers([...])</code> (<a href="materials.html">Materials</a>); either replaces <code>world</code> with the list, so a list that wants <code>world</code> as well names it. Any other name used in <code>layers:</code> or <code>litByLayers(...)</code> is a layer of this world: it needs no declaration, and the same name means the same layer everywhere in the world. A light's <code>layers:</code> is built; <code>litByLayers</code> is not yet, so every surface is on <code>world</code> alone, and a light on other layers only lights nothing.</p>
 <pre>
 light inner: pointLight(color: lampColor, reach: 0.35 m, layers: [interior]);   // interior only
 material lanternHead: [shiny(...), litByLayers([world, interior])];                  // lit by both
@@ -166,6 +180,7 @@ part plate: tracery(size),   // so the light inside reaches the ground
       <p>A light's intensity is a formula of the clock, the lamp level and a lantern's gain. Every browser could work it out for itself. The nearness gain is a chase, which remembers where it got to, so two machines that saw the condition change at slightly different times would disagree slightly. The lantern says whose it is: its <code>near</code> has <code>lives: client</code>, each visitor's own (<a href="#whose-nearness">Whose nearness</a>), so the gain is worked out on each visitor's machine and never sent. The threshold for sending anything that is sent is the engine's.</p>
 
       <h3 id="suns-light-and-the-exposure">The sun's light and the exposure</h3>
+      <p><b>Built:</b> in a world with a <code>skyDome</code> the camera's exposure is fixed by the sun's height, by the curve below. A world writes its lamps' candela for the hour it stands at.</p>
       <p>The renderer has one directional light, the sun's kind, and the ambient light. The directional light is the sun while its light is the greater, else the moon; the ambient is the sky's average; and the exposure follows the sun's height: EV 15 with the sun high, falling to EV -1 at night. In a place with no sun, such as a labyrinth lit by braziers and lamps, the exposure is fixed (EV 6). Two suns at once, as the language allows, is not yet possible: the renderer has one directional light.</p>
       <p><b>The exposure curve is the engine's.</b> It is not content, so a world does not write it, but its numbers are these. The exposure is a camera's, set in EV (exposure value; each step up halves the light the camera takes in) from the sine of the sun's height above the horizon, straight between these points:</p>
       <table>
@@ -188,7 +203,7 @@ part plate: tracery(size),   // so the light inside reaches the ground
       <ul>
         <li><a href="materials.html">Materials</a>: emission, light layers on materials, light and surface color.</li>
         <li><a href="sky-and-weather.html">Sky and weather</a>: the sky's drawing, the weather's dimming of the sun.</li>
-        <li><a href="animators.html">Animators</a>: <code>transition</code>, <code>chase</code>, <code>begin</code> in the past.</li>
+        <li><a href="animators.html">Animation</a>: <code>transition</code>, <code>chase</code>, <code>begin</code> in the past.</li>
         <li><a href="events.html">Events</a>: <code>dusk</code>, <code>dawn</code>, <code>created</code>.</li>
         <li><a href="frames.html">Frames</a>: placed and by-direction kinds.</li>
         <li><a href="ex-lantern.html">The lanterns</a>, written out.</li>

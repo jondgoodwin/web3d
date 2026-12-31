@@ -13,6 +13,7 @@
       <div id="sub">Layouts</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>A <b>layout</b> is a description of 2-D content: boxes placed inside boxes, words, pictures, drawn shapes and controls a visitor can press. Handed to the <code>layout(...)</code> source (<a href="images.html">Images</a>), it becomes an image at the size it ends up: over the picture as a HUD, on a sign or a screen in the world, on a wrist, in a speech bubble above someone's head. This page is the 2-D vocabulary: what a world can say about boxes, text, images, shapes, controls and styles, and how a layout is placed over a point in the 3-D world.</p>
 
       <p>The vocabulary is drawn from what the browser's packages already do: <code>uilayout</code> (boxes, layout, controls, themes, the pointer), <code>msdftext</code> (letters sharp at any size, outline and shadow), <code>richtext</code> (paragraphs with styled runs, lists, pictures in the text), <code>vector2d</code> (paths, fills, strokes, gradients) and <code>uipickers</code> (number, color and choice controls). Where those packages lack something, this page says so. The names of the vocabulary are provisional: what is fixed is what each element means.</p>
@@ -83,7 +84,7 @@
 
       <h3 id="what-it-means">What it means</h3>
       <p>A layout is a value: a pure description, recomputed by the engine whenever an input changes (here the clock and the weather), and laid out again only where it changed. It runs on the machine that draws it, each visitor's own. A layout may not act; what a control does when pressed is an action, performed by the visitor (below, "Controls").</p>
-      <p><b>Not yet supported.</b> The <code>uilayout</code> package has no flex wrap (a row that wraps onto a second line), no grid auto-placement and no animation of properties of its own. The last is not missing from the language: a layout's numbers can be fields that animators drive (<a href="animators.html">Animators</a>).</p>
+      <p><b>Not yet supported.</b> The <code>uilayout</code> package has no flex wrap (a row that wraps onto a second line), no grid auto-placement and no animation of properties of its own. The last is not missing from the language: a layout's numbers can be fields that animators drive (<a href="animators.html">Animation</a>).</p>
 
       <h2 id="text">Text</h2>
 
@@ -314,7 +315,7 @@ let theme: theme = theme(panel: styles.hudGlass, hotbarSlot: styles.hotbar);    
         <li><a href="visitors.html">Visitors and their actions</a>: what a control's <code>does:</code> performs; keys as suggestions.</li>
         <li><a href="subscriptions.html">Subscriptions</a>: a layout's words and numbers follow the world.</li>
         <li><a href="text.html">Text and structured text</a>: strings, formatting, dialogue lines.</li>
-        <li><a href="animators.html">Animators</a>: moving and fading a layout's numbers.</li>
+        <li><a href="animators.html">Animation</a>: moving and fading a layout's numbers.</li>
       </ul>
 
       <h2 id="open">Open questions</h2>

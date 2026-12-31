@@ -13,6 +13,7 @@
       <div id="sub">Package Behaviors</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>Some behavior is too large and too common for a world to write: walking with the feet planted on the ground, a villager's mind choosing where to go, a face that blinks, looks about and smiles. A world does not write these. It <b>names a whole behavior from a package</b>, gives it its numbers, and adds a few rules of its own on top. This is the top layer of logic in the language, the library call by name. Capability lives in the packages, not in the worlds: when a world needs more, the package's owners extend it, and every world gains it.</p>
       <p>Two kinds are used differently. A behavior that <b>decides</b>, a villager's mind, is a driver: a body names it with <code>drivenBy:</code>, and it gives the body actions (<a href="control.html">Who is in control</a>). A behavior that <b>carries out</b>, the gait and the face rig, belongs to the body, and is started as an animator is: <code>start(walkgait.walker(body))</code>. It is stepped every tick and writes, not one number, but a whole channel of the body: its pose or its face.</p>
 
@@ -176,7 +177,7 @@ fn birdTint(k: count) color {                  // bird k's tint: a brightness an
 
       <h2 id="how-it-connects">How it connects</h2>
       <ul>
-        <li><a href="animators.html">Animators</a>: behaviors are started and replaced as animators are.</li>
+        <li><a href="animators.html">Animation</a>: behaviors are started and replaced as animators are.</li>
         <li><a href="visitors.html">Visitors</a>: bodies, and actions a behavior or a person produces.</li>
         <li><a href="control.html">Who is in control</a>: the body and its driver.</li>
         <li><a href="subscriptions.html">Subscriptions</a>: poses and faces combined by formula.</li>
@@ -195,7 +196,7 @@ fn birdTint(k: count) color {                  // bird k's tint: a brightness an
         <li><b>Locomotion as a choice.</b> The capsule, gravity and the step height are built in. A world with no ground, or with gravity per surface, needs to name its locomotion as it names its gait.</li>
         <li><b>The ceiling on world logic.</b> A world that wrote a behavior by hand because the library lacked it (a follower that finds routes) shows the limit: the rule that worlds compose and do not build tools says it belongs in the library.</li>
         <li><b>A shared flock</b> needs exact stepping on every machine or the birds sent; the choice of where a value lives does not yet say what it costs per kind of behavior.</li>
-        <li><b>State stepped each tick:</b> answered (working hypothesis, 20 Oct) by an animator the world writes as a step function, <code>stepAnimator</code> (<a href="animators.html#your-own">Animators: your own</a>). The wing beat is part of each bird's state, worked out in the same step. Bending each bird's wing mesh to match it is a case of posing a body from code (below).</li>
+        <li><b>State stepped each tick:</b> answered (working hypothesis, 20 Oct) by an animator the world writes as a step function, <code>stepAnimator</code> (<a href="animators.html#your-own">Animation: your own</a>). The wing beat is part of each bird's state, worked out in the same step. Bending each bird's wing mesh to match it is a case of posing a body from code (below).</li>
         <li><b>Posing a body from code</b> (a design question): a pose built from bone turns, what <code>add</code> does with a delta pose laid over the gait's, and how a computed pose reaches a visitor's avatar, which is not in the content's tree. It includes the poses written by a ragdoll, a clip or a step: the ragdoll's, a get-up clip's and a step animator's pose are written by the engine, and how content names and reads them is open.</li>
       </ul>
 

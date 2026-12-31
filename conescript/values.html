@@ -13,6 +13,7 @@
       <div id="sub">Values and Types</div>
     </div>
     <div class="text">
+      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>A <b>value</b> is a piece of data: a number, true or false, some text, a moment, a color, a position, or a group of these. A value has no agency: it does nothing by itself. Logic computes values from other values, and acts change which value a field holds. Every value has a <b>type</b>, which says what values are allowed, what can be done with them, and how they are encoded. Types are metadata: data about data.</p>
 
       <p><b>Logic and data.</b> Logic is an executable procedure and has agency; data is passive information that logic operates on. Logic can itself be written down as data (a world's description is data until the browser runs it), but pure data cannot be executed. Data whose single use is built into the browser gets that behavior implicitly: HTML never says "draw me", yet a browser always renders it, and in the browser a hairstyle recipe always means "grow this hair on this head". Much of a world is data of this kind.</p>
@@ -68,7 +69,7 @@ var row: count = 0;                             // a pin's row, counted in a loo
         <tr><td>Frequency</td><td><code>Hz</code>; as a type <code>frequency</code></td><td>a guard's voice is a note of <code>98 Hz</code></td></tr>
         <tr><td>Speed</td><td><code>m/s</code>; as a type <code>speed</code></td><td>a hard landing at <code>7 m/s</code>; a body's <code>v.speed</code></td></tr>
         <tr><td>Acceleration</td><td><code>m/s&sup2;</code>; as a type <code>acceleration</code></td><td>a walker gathers speed at <code>12 m/s&sup2;</code></td></tr>
-        <tr><td>Turn rate</td><td><code>rad/s</code>; as a type <code>turnRate</code></td><td>a figure turns at <code>1.05 rad/s</code></td></tr>
+        <tr><td>Turning speed</td><td><code>deg/s</code>, <code>rad/s</code>; as a type <code>turnRate</code></td><td>the windmill turns at <code>30 deg/s</code>; a figure turns at <code>1.05 rad/s</code></td></tr>
         <tr><td>Rate</td><td><code>rate(<i>amount</i>, per: <i>duration</i>)</code> (<a href="#rates">below</a>)</td><td>a gain that moves <code>rate(0.45, per: 0.4 s)</code></td></tr>
         <tr><td>Screen size</td><td><code>px</code></td><td>a shape part's <code>detailBySize: [240 px, 80 px]</code>: the part is drawn finest while its bounding sphere is 240 pixels or more across in the drawn image (<a href="parts.html">Parts</a>)</td></tr>
         <tr><td>Image size</td><td><code>texels</code></td><td>the balloon's paint is <code>(768 texels, 1024 texels)</code>, 32 texels across each gore (<a href="textures.html#painted">Textures: painting an image</a>)</td></tr>
@@ -269,7 +270,7 @@ corner * 2                                                  // (0.8, 0)
         <li><b>Eased</b> by <code>mix(a, b, t)</code>: the rotation the fraction <code>t</code> of the way from <code>a</code> to <code>b</code>, about one axis, at an even rate, and always the shortest way round.</li>
         <li><b>A part's rotation</b> is readable as <code>p.rotation</code>, in its parent's frame: what its <code>rotation:</code> option says (<a href="frames.html#scaled">Frames: a turn and a scale</a>), or where an animator or physics has turned it since. It may be set (<code>set(p.rotation, t)</code>) while nothing else drives it: no animator writes it and no awake body owns it (<a href="frames.html#who-owns-a-parts-current-place">Frames: who owns a part's current place</a>).</li>
       </ul>
-      <p>A <b><code>pose</code></b> is a place and a rotation together, a record <code>pose(place: p, rotation: t)</code>, with the fields <code>.place</code> and <code>.rotation</code>. Every placed part has its current pose, <code>p.pose</code>, and its home, <code>p.home</code>, the pose it is brought back to (<a href="frames.html#home">Frames: a part's home</a>). An animator may move a pose as one value, place and rotation eased together (<a href="animators.html#pose">Animators: a pose</a>).</p>
+      <p>A <b><code>pose</code></b> is a place and a rotation together, a record <code>pose(place: p, rotation: t)</code>, with the fields <code>.place</code> and <code>.rotation</code>. Every placed part has its current pose, <code>p.pose</code>, and its home, <code>p.home</code>, the pose it is brought back to (<a href="frames.html#home">Frames: a part's home</a>). An animator may move a pose as one value, place and rotation eased together (<a href="animators.html#pose">Animation: a pose</a>).</p>
 <pre>
 let lying = p.rotation;                                      // how a pin lies now
 let upright = noRotation;
@@ -277,7 +278,7 @@ mix(lying, upright, 0.5)                                    // half way to stand
 </pre>
 
       <h2 id="curves">Curves</h2>
-      <p><b>What it is.</b> A <b>curve</b> is a value that gives a number for a number by blending between points the author lists: a lamp's brightness at each hour of the evening, a sound's loudness at each distance. It is a table with a rule for what lies between its rows. It is a library value, as a list is, not a world construct.</p>
+      <p><b>What it is.</b> A <b>curve</b> is a value that gives a number for a number by blending between points the author lists: a lamp's brightness at each hour of the evening, a sound's loudness at each distance. It is a table with a rule for what lies between its rows. It is a library value, as a list is, not a world construct. A movement's shape over time is a curve too, in a newer spelling, <code>curve(0 s: 0 m, 0.3 s: 0.3 m)</code> (<a href="animators.html#hop">Animation</a>); the two are to become one.</p>
       <p><b>How you write it.</b></p>
 <pre>
 curve(points: [(x, y), ...], between: linear | logarithmic | smooth = linear)
@@ -412,7 +413,7 @@ part labyrinth {
       <ul>
         <li>Fields hold values on parts, with units, ranges, defaults and a home: <a href="fields.html">Fields</a>.</li>
         <li>Values computed from others: <a href="expressions.html">Expressions</a>, <a href="blocks.html">Blocks</a>, <a href="subscriptions.html">Subscriptions</a>.</li>
-        <li>Values moving over time: <a href="animators.html">Animators</a>. An animator is itself a value, built and then started.</li>
+        <li>Values moving over time: <a href="animators.html">Animation</a>. An animator is itself a value, built and then started.</li>
         <li>Where a value lives and what crosses the network: <a href="distribution.html">Distribution</a>.</li>
         <li>Seeds, and values drawn afresh each run (<code>draw(run)</code>): <a href="models.html">Models</a>, <a href="generators.html">Generators</a>.</li>
       </ul>

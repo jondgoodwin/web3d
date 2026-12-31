@@ -39,7 +39,7 @@
       <p>A field that follows the viewer needs to ask what is around the viewer. Today's rain falls through roofs. The design that would stop it is falling weather blocked like a shadow, found by the engine with the sky along the fall's direction as the light, set by <code>blockedByRoofs: true</code> (to be built; sky-and-weather.html).</p>
 
       <h3 id="by-direction-many-at-once">By direction: many at once</h3>
-      <p>The sun and the moons are separate parts, each placed by a direction that may change over time; walking never moves them. Several may be present at once: two suns light a scene together. The stars turn about the celestial pole with the hour, with the camera at their center, so they are placed round the camera with the world's rotation, <code>at: around(camera, rotation: world)</code>, like the sky dome. There is no background color: what lies behind everything is whatever the designer draws there.</p>
+      <p>The sun and the moons are separate parts, each placed by a direction that may change over time; walking never moves them. Several may be present at once: one sun and one moon are what is built, and two suns lighting a scene together is a draft. The stars turn about the celestial pole with the hour, with the camera at their center, so they are placed round the camera with the world's rotation, <code>at: around(camera, rotation: world)</code>, like the sky dome. There is no background color: what lies behind everything is whatever the designer draws there.</p>
 
       <h2 id="how-you-write-it">How you write it</h2>
       <p>A placed frame is written with the <code>at:</code> option, in the parent's frame, meters, y up. Expressions are allowed: the frame may read other parts and <code>let</code>s. A frame that reads a <code>var</code> or the clock is a formula, kept up to date as a <code>calc</code> is, and the part moves with it (below).</p>
@@ -116,7 +116,7 @@ spawn(splat, under: h.thing, at: h.point, ...)             // whatever the paint
       <p>A part placed by direction is given its direction by the call that makes it, <code>direction:</code>, where a placed part is given <code>at:</code>. As an illustration:</p>
 <pre>
 light sun: sunLight(direction: sunDirection(latitude: latitude, day: date, hour: hour(now(world))), ...);
-part sunFace: sunDisc(direction: sun.direction);           // the sun as seen; the sky package's spellings
+// the sky draws the sun's disc from this light (a direction that follows the clock is a draft: see Sky and weather)
 </pre>
 
       <h2 id="what-it-means">What it means</h2>
@@ -179,7 +179,7 @@ part ball,
         <li><a href="cameras.html">Cameras and views</a>: mirrors, portals, far-seeing, per-camera parts.</li>
         <li><a href="sky-and-weather.html">Sky and weather</a>: sun and moons by direction; stars and rain round the camera.</li>
         <li><a href="physics.html">Physics</a>: bodies, platforms and seats, which take a part's current place.</li>
-        <li><a href="animators.html">Animators</a>: <code>along</code> on a place.</li>
+        <li><a href="animators.html">Animation</a>: <code>along</code> on a place.</li>
         <li><a href="overlays.html">Overlays</a>: a 2D layout anchored over a 3D part.</li>
       </ul>
 
