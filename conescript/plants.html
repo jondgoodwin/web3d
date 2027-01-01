@@ -18,11 +18,14 @@
 
       <h2 id="a-species-and-a-plant">A species, and a plant of it</h2>
 <pre>
+let mapleLeaf: outline = outline.points([(0 cm, 0 cm), (3.5 cm, 1.5 cm), (3 cm, 2.5 cm), (5 cm, 6 cm),
+                                         (2.2 cm, 5 cm), (1.8 cm, 7 cm), (0 cm, 10 cm)], closed: false);   // one side
+
 species redMaple: tree(
   height: 12 m, width: 0.5, bareTrunk: 0.3,
   branches: branching(levels: 3, every: 0.5 m, arranged: opposite,
                       angle: 50 deg, droop: -0.2, crooked: 0.3),
-  leaves: leaf(shape: oval, lobes: 3, length: 10 cm, flutter: 7 deg, material: materials.leaf),
+  leaves: leaf(shape: mapleLeaf, length: 10 cm, flutter: 7 deg, material: materials.leaf),
   bark: materials.bark);
 
 part maple: plant(species: redMaple, seed: 3);
@@ -52,8 +55,7 @@ part another: plant(species: redMaple, seed: 4), at: (9 m, 0 m, 2 m);
       </table>
       <table>
         <tr><th><code>leaf(...)</code></th><th>What it says</th></tr>
-        <tr><td><code>shape</code></td><td>its outline: a name from <a href="#leaf-shapes">Leaf shapes</a>, below</td></tr>
-        <tr><td><code>lobes</code></td><td>how many lobes the outline is cut into; left out, none</td></tr>
+        <tr><td><code>shape</code></td><td>its outline, which you draw: see <a href="#leaf-shapes">Drawing a leaf</a>, below</td></tr>
         <tr><td><code>length</code></td><td>its length when full grown</td></tr>
         <tr><td><code>flutter</code></td><td>the furthest it turns about its stem in an ordinary breeze; left out, 0</td></tr>
         <tr><td><code>material</code></td><td>what it is made of</td></tr>
@@ -66,24 +68,21 @@ part another: plant(species: redMaple, seed: 4), at: (9 m, 0 m, 2 m);
         <tr><td><code>blooms</code></td><td>its flowers: <code>head(petals:, across:, petal:, center:)</code>, which gives the number of petals, the width of the open flower, and the materials of the petals and the center</td></tr>
       </table>
 <pre>
+let daisyLeaf: outline = outline.bezier(controls: [(0 cm, 0 cm), (0.2 cm, 2 cm), (1.6 cm, 4 cm), (0 cm, 4 cm)]);
+
 species daisy: flower(
   height: 10 cm, stems: 5,
-  leaves: leaf(shape: spoon, length: 4 cm, material: materials.green),
+  leaves: leaf(shape: daisyLeaf, length: 4 cm, material: materials.green),
   blooms: head(petals: 34, across: 2.5 cm, petal: materials.white, center: materials.yellow));
 </pre>
 
-      <h3 id="leaf-shapes">Leaf shapes</h3>
-      <table>
-        <tr><th><code>shape</code></th><th>The outline</th><th>Width, to its length</th></tr>
-        <tr><td><code>oval</code></td><td>widest in the middle, narrowing to both ends</td><td>0.5</td></tr>
-        <tr><td><code>egg</code></td><td>widest near the stem, with a pointed tip</td><td>0.6</td></tr>
-        <tr><td><code>round</code></td><td>as wide as it is long</td><td>1</td></tr>
-        <tr><td><code>heart</code></td><td>notched where it meets the stem, with a pointed tip</td><td>0.9</td></tr>
-        <tr><td><code>spoon</code></td><td>widest near a rounded tip, narrowing slowly to the stem</td><td>0.35</td></tr>
-        <tr><td><code>lance</code></td><td>long and narrow, widest below the middle</td><td>0.2</td></tr>
-        <tr><td><code>blade</code></td><td>a grass blade: its sides run side by side to a pointed tip</td><td>0.05</td></tr>
-      </table>
-      <p><code>lobes:</code> cuts any of these into that many lobes, spread like the fingers of a hand.</p>
+      <h3 id="leaf-shapes">Drawing a leaf</h3>
+      <p>A leaf's <code>shape:</code> is an <a href="shape-tools.html">outline</a> that you draw. The stem joins it at (0, 0), and its tip points up, along +y.</p>
+      <ul>
+        <li>An open outline is one side of the leaf, from the stem to the tip. The other side mirrors it.</li>
+        <li>A closed outline is the whole leaf, so its two sides may differ.</li>
+      </ul>
+      <p>The outline is scaled to the leaf's <code>length:</code>, and keeps its proportions. <code>mapleLeaf</code> above is drawn with straight lines between its points; <code>daisyLeaf</code> is a smooth curve. Lobes, notches and teeth are all drawn the same way, as part of the outline. An outline can be kept in a library and shared, like a species.</p>
 
       <h3 id="what-each-setting-may-be">What each setting may be</h3>
       <table>
@@ -100,8 +99,7 @@ species daisy: flower(
         <tr><td><code>angle</code></td><td>50 deg</td><td>10 deg to 120 deg</td></tr>
         <tr><td><code>droop</code></td><td>0</td><td>-1 to 1</td></tr>
         <tr><td><code>crooked</code></td><td>0.2</td><td>0 to 1</td></tr>
-        <tr><td><code>leaf</code>: <code>shape</code></td><td><code>oval</code></td><td>a shape in the table above</td></tr>
-        <tr><td><code>lobes</code></td><td>none</td><td>a whole number, 2 to 9</td></tr>
+        <tr><td><code>leaf</code>: <code>shape</code></td><td>must be written</td><td>an outline</td></tr>
         <tr><td><code>length</code></td><td>must be written</td><td>5 mm to 1 m</td></tr>
         <tr><td><code>flutter</code></td><td>0 deg</td><td>0 deg to 45 deg</td></tr>
         <tr><td><code>material</code></td><td>must be written</td><td></td></tr>
@@ -143,7 +141,8 @@ part maple: plant(species: plants.redMaple, seed: 3);
 
       <h2 id="open-questions">Open questions</h2>
       <ul>
-        <li>How a <a href="models.html">template</a> of your own is given to a species as its leaf, flower or fruit, so that an invented plant isn't limited to the outlines that come with the browser.</li>
+        <li>How a <a href="models.html">template</a> of your own is given to a species as its leaf, flower or fruit, for one that isn't flat.</li>
+        <li>How a petal's outline is given, as a leaf's is.</li>
         <li>How a species is written as another one with a few settings changed.</li>
         <li>Seasons (new leaves, autumn color, bare branches) and wilting.</li>
         <li>Needles and cones, for conifers.</li>
