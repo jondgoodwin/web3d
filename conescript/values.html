@@ -61,7 +61,7 @@ var row: count = 0;                             // a pin's row, counted in a loo
       <table>
         <tr><th>Kind</th><th>Written</th><th>Example</th></tr>
         <tr><td>Length</td><td><code>m</code>, <code>cm</code>, <code>mm</code>; as a type <code>meters</code></td><td>a lantern's area is a sphere of <code>4 m</code>; the cap dips <code>2 cm</code></td></tr>
-        <tr><td>Duration</td><td><code>s</code>, <code>min</code>; on another clock: <code>world(15 min)</code>, <code>real(0.2 s)</code></td><td>the lamps fade over a quarter of an hour of the world's day</td></tr>
+        <tr><td>Duration</td><td><code>s</code>, <code>min</code>, <code>hours</code>, <code>days</code>; on another clock: <code>world(15 min)</code>, <code>real(0.2 s)</code></td><td>the lamps fade over a quarter of an hour of the world's day</td></tr>
         <tr><td>Angle</td><td><code>&deg;</code> or <code>deg</code></td><td>the looking-glass opens for a visitor facing it within about <code>45&deg;</code></td></tr>
         <tr><td>Share</td><td><code>%</code></td><td>the smile closes <code>99%</code> of its gap in 0.35 s</td></tr>
         <tr><td>Light</td><td><code>nits</code>, <code>candelaPerNit</code>, <code>lumens</code></td><td>a lantern's light is 0.45 candela for each nit of the bulb</td></tr>
@@ -141,6 +141,12 @@ calc riding: bool = now(sim) - launched &lt; 170 s;      // a bool computed from
         <tr><td>World time</td><td><code>world(15 min)</code></td><td>the world's day and calendar</td><td>things tied to the sky, such as the lamps fading up at dusk</td></tr>
         <tr><td>Real time</td><td><code>real(0.2 s)</code></td><td>the person's time</td><td>only things about the person rather than the world: interface timing, comfort</td></tr>
       </table>
+
+      <p id="days-and-hours"><b>Days and hours.</b> A duration may be written in <code>days</code> or <code>hours</code> (<code>day</code> and <code>hour</code> for one of them), as well as <code>min</code> and <code>s</code>. These are real lengths, 24 hours and 60 minutes, and not the world's own day. Dividing one duration by another gives a plain number, so this goes from 0 to 1 over five days:</p>
+<pre>
+calc share: number = since(planted) / 5 days;
+</pre>
+      <p>A fixed duration is written in one unit, for now: <code>36 hours</code>, not <code>1 day + 12 hours</code>. With a bracket after it, <code>hour(...)</code> is the function that gives <a href="sky-and-weather.html#dusk-and-dawn">the hour of the world's day</a>.</p>
 
       <p><b>What a visitor's machine reads.</b> <code>now(sim)</code> on a visitor's machine is the server's simulation clock as it was last told, stepped forward locally between the times it is told. So a formula of <code>now(sim)</code> and a stored moment gives each machine the same answer to within the little it was last told behind, and a procedural pose is such a formula (<a href="actions.html#what-it-means">Actions</a>).</p>
 
