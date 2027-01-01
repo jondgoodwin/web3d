@@ -13,7 +13,60 @@
       <div id="sub">Effects</div>
     </div>
     <div class="text">
-      <p class="older-form"><i>Examples on this page still use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
+      <p>Fire, smoke, steam, sparks, rain and snow are all made with one call, <code>particles(...)</code>: many small soft or glowing things, each born, moving and fading by the numbers you give.</p>
+
+      <h2 id="particles">Particles</h2>
+<pre>
+part flame: particles(from: disc(radius: 12 cm), rate: 400/s, lasts: 0.4 s, speed: 9 m/s, spread: 8 deg,
+                      size: curve(0 s: 10 cm, 0.4 s: 30 cm),
+                      color: curve(0 s: blueWhite, 0.15 s: orange, 0.4 s: darkRed),       // the world's own colors, each a let
+                      look: glowing, emitting: burning),                                  // burning is a bool that changes
+  at: (0, 2.2 m, 0);
+part smoke: particles(rate: 6/s, lasts: 8 s, speed: 0.9 m/s, spread: 10 deg, swirl: 0.2 m/s,
+                      size: curve(0 s: 0.26 m, 8 s: 1.5 m), color: srgb(120, 120, 125), look: smoky),
+  at: (3 m, 3 m, 0 m);
+</pre>
+      <p>A part made of particles isn't solid, casts no shadow and can't be clicked. If it moves, its smoke stays where it was made. Every visitor sees the same particles, and someone who arrives late finds the chimney already smoking.</p>
+      <table>
+        <tr><th>Setting</th><th>Left out</th><th>What it says</th></tr>
+        <tr><td><code>rate</code></td><td>only the <code>burst</code></td><td>how many are born each second, <code>400/s</code>. It may be a formula, so rain can grow heavier (<a href="sky-and-weather.html#a-storm">a storm</a>)</td></tr>
+        <tr><td><code>burst</code></td><td>none</td><td>this many at once, each time <code>emitting</code> becomes true. Write <code>rate</code>, <code>burst</code> or both</td></tr>
+        <tr><td><code>emitting</code></td><td>true</td><td>whether new ones are being made. It may be a formula. When it turns false, those already in the air finish</td></tr>
+        <tr><td><code>lasts</code></td><td>must be written</td><td>how long each one lives</td></tr>
+        <tr><td><code>size</code></td><td>must be written</td><td>how wide each is: a length, or a <code>curve</code> over its life</td></tr>
+        <tr><td><code>color</code></td><td>must be written</td><td>a color, or a <code>curve</code> of colors over its life. Its opacity is how strong it is</td></tr>
+        <tr><td><code>from</code></td><td>a point</td><td>where they start: <code>disc(radius:)</code> or <code>sphere(radius:)</code></td></tr>
+        <tr><td><code>speed</code></td><td>0</td><td>how fast each sets off</td></tr>
+        <tr><td><code>facing</code></td><td>the part's own up</td><td>which way they set off</td></tr>
+        <tr><td><code>spread</code></td><td>0</td><td>how far from that direction they may stray, an angle</td></tr>
+        <tr><td><code>swirl</code></td><td>0</td><td>how fast the air curls them about, a speed</td></tr>
+        <tr><td><code>look</code></td><td><code>glowing</code></td><td><code>glowing</code> adds light, for fire; <code>smoky</code> is soft, and lit by the sky and sun; <code>streaks</code> is for rain and snow</td></tr>
+        <tr><td><code>picture</code></td><td>a soft round puff</td><td><code>imageFile("name.png")</code>, drawn on each particle</td></tr>
+      </table>
+      <p>One part may have 5,000 particles alive at once, and a whole world 20,000. Past that some are left out, and the browser says so.</p>
+
+      <h3 id="more-control">More control (agreed 1 January 2027, not built yet)</h3>
+<pre>
+part sparks: particles(rate: 30/s, lasts: 1.5 s, speed: 3 m/s, spread: 25 deg, size: 1 cm,
+                       color: srgb(255, 160, 60), look: trails,
+                       gravity: 4 m/s², drag: 0.5/s, variation: 0.4);
+part flicker: particles(rate: 20/s, lasts: 0.8 s, size: 30 cm, color: srgb(255, 180, 90), look: glowing,
+                        buoyancy: 2 m/s², picture: imageFile("flame.png", columns: 8, rows: 4));
+</pre>
+      <table>
+        <tr><th>Setting</th><th>What it says</th><th>May be</th></tr>
+        <tr><td><code>gravity</code></td><td>pulls them straight down, as sparks fall. Real gravity is <code>9.8 m/s²</code>; light things need less</td><td>0 or more</td></tr>
+        <tr><td><code>buoyancy</code></td><td>lifts them straight up, less and less as they cool, as smoke rises</td><td>0 or more</td></tr>
+        <tr><td><code>drag</code></td><td>how quickly the air slows them: at <code>0.5/s</code>, a particle loses about two fifths of its speed in a second</td><td>0 or more</td></tr>
+        <tr><td><code>variation</code></td><td>how much they differ in life, speed and size: at 0.4, each is within 40% of what you wrote</td><td>0 to 0.9</td></tr>
+        <tr><td><code>look: trails</code></td><td>a short glowing line behind each one, along its path. It draws no <code>picture</code></td><td></td></tr>
+        <tr><td><code>columns</code>, <code>rows</code></td><td>on a particle's <code>imageFile</code>: the picture is a sheet of frames, read left to right from the top row, and played once over each particle's life</td><td>1 to 64; write both</td></tr>
+      </table>
+      <p>Left out, each of these is whatever suits the <code>look</code>: smoke already rises and slows a little by itself.</p>
+
+      <h2 id="earlier-draft">An earlier draft</h2>
+      <p><b>The rest of this page was written before <code>particles</code>,</b> and its examples don't load. It is kept for its ideas and open questions.</p>
+      <p class="older-form"><i>Examples below also use the older form of rules and animation: <code>on(trigger, action)</code>, <code>set</code>, <code>send</code>, <code>start</code>. <a href="events.html#older">Events</a> shows what each is now.</i></p>
       <p>An <b>effect</b> is smoke from a chimney, a burner's flame, a spell's crack (to be built), rain round the eye: a cloud of small glowing or soft things drawn by the graphics card. It is described, not recorded: a recipe of numbers that each machine turns into particles. An effect is a part with no shape, placed and carried like any part; what differs is its aspect, and how it is switched: always on, switched by state, or started by an event. Effects are seen only. None changes anything another engine reads, so none is ever sent between machines beyond the moment it starts.</p>
 
       <p>Words used on this page:</p>
