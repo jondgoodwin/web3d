@@ -28,7 +28,7 @@
       <h2 id="how-you-write-it">How you write it</h2>
 
       <h3 id="sky-placed-by-direction-and-round">The sky, placed by direction and round the camera</h3>
-      <p><b>What is built (31 Dec 2026).</b> The sky, clouds, fog, stars, sun, moon and lamps. The sun, moon and stars can <a href="#dusk-and-dawn">turn with the hour</a>; clouds can drift, but how much they cover, and the fog, are fixed numbers for now. <a href="#rain-and-snow">Rain and snow</a> fall round the viewer. The calls built are <code>sunDirection</code>, <code>sunLight</code>, <code>skyDome</code>, <code>cloudLayers</code>, <code>cloudLayer</code>, <code>heightFog</code> and <code>starfield</code> here, and <code>pointLight</code> and <code>spotLight</code> with <code>temperature:</code> and <code>layers:</code> on <a href="lights.html">Lights</a>. Weather, wind and <code>moonDirection</code> are not built; the rest of this page marks them as drafts.</p>
+      <p><b>What is built (1 Jan 2027).</b> The sky, clouds, fog, stars, sun, moon and lamps. The sun, moon and stars can <a href="#dusk-and-dawn">turn with the hour</a>; clouds can drift, and clouds and fog can <a href="#a-storm">thicken and clear</a>. <a href="#rain-and-snow">Rain and snow</a> fall round the viewer. The calls built are <code>sunDirection</code>, <code>sunLight</code>, <code>skyDome</code>, <code>cloudLayers</code>, <code>cloudLayer</code>, <code>heightFog</code> and <code>starfield</code> here, and <code>pointLight</code> and <code>spotLight</code> with <code>temperature:</code> and <code>layers:</code> on <a href="lights.html">Lights</a>. Weather, wind and <code>moonDirection</code> are not built; the rest of this page marks them as drafts.</p>
 <pre>
 light sun: sunLight(direction: sunDirection(latitude: 45 deg, day: 288, hour: 12.0),   // a fixed hour
                     lux: 128000 lux, discSize: 1.26 deg, castsShadow: true);
@@ -83,7 +83,7 @@ part clouds: cloudLayers([
         <tr><td><code>drift</code></td><td><code>velocity</code>, still</td><td>how fast the layer moves over the ground, the same for every visitor. Write its units. It can't go up or down</td></tr>
         <tr><td><code>color</code></td><td><code>color</code>, white</td><td>a tint, written <code>srgb(...)</code></td></tr>
       </table>
-      <p>Streaks run along x. A <code>rotation:</code> about <code>up</code> on the <code>cloudLayers</code> part turns all its layers together, by a fixed angle; it doesn't turn their <code>drift:</code>. All of these are fixed for now: clouds that thicken with the weather aren't built yet.</p>
+      <p>Streaks run along x. A <code>rotation:</code> about <code>up</code> on the <code>cloudLayers</code> part turns all its layers together, by a fixed angle; it doesn't turn their <code>drift:</code>. <code>cover:</code> and <code>density:</code> may be formulas, so clouds can <a href="#a-storm">thicken and clear</a>; the other options are fixed.</p>
       <p>A puffy layer, or any that writes <code>stretch:</code>, takes more than four times the work of a streaky one that leaves it out. So for plain high streaks, leave <code>stretch:</code> out.</p>
 
       <h4 id="the-fog"><code>heightFog(density:, falloff:, base:, color:, region:)</code></h4>
@@ -131,8 +131,37 @@ part snow: particles(from: disc(radius: 10 m), rate: 260/s, lasts: 9 s, speed: 1
       <p>Each falls from a disc 6 m above the camera, and goes where the camera goes. <code>look: streaks</code> draws a drop out along its path, further the faster its <code>speed:</code>; slow ones, such as snow, stay round. A <code>picture:</code> on streaks isn't stretched.</p>
       <ul>
         <li>The offset after <code>around(camera, rotation: world)</code> works on shapes and on particles. It must be fixed.</li>
-        <li>To turn the rain on and off, give it <code>emitting:</code> and a <code>bool</code> that changes. A <code>rate:</code> that changes isn't built yet.</li>
+        <li>To turn the rain on and off, give it <code>emitting:</code> and a <code>bool</code> that changes. To make it heavier or lighter, give <code>rate:</code> a formula, as <a href="#a-storm">the storm</a> below does.</li>
         <li>Roofs don't stop it.</li>
+      </ul>
+
+      <h3 id="a-storm">A storm that comes and goes</h3>
+      <p>Clouds, fog and rain can change while the world runs. Here one number, <code>storm</code>, moves all three from fair weather at 0 to a storm at 1. Clicking the bell changes the weather, for every visitor:</p>
+<pre>
+var raining: bool = false;
+var changedAt: moment = never;
+let fade = curve(0 s: 0, 12 s: 1);                                  // a change takes 12 seconds
+calc storm: number = if raining { fade(since(changedAt)) } else { 1 - fade(since(changedAt)) };    // 0 fair, 1 storm
+
+part clouds: cloudLayers([
+    cloudLayer(altitude: 1500 m, thickness: 200 m, cover: 0.4 + storm * 0.6, density: 0.96, scale: 5000 m),
+    cloudLayer(altitude: 7500 m, thickness: 300 m, cover: 0.5 + storm * 0.5, density: 0.4 + storm * 0.5, scale: 9000 m)]),
+  at: around(camera, rotation: world);
+part mist: heightFog(density: (0.0002 + storm * 0.0014) per m, falloff: 0 per m, base: 0 m),
+  at: around(camera, rotation: world);
+part rain: particles(from: disc(radius: 9 m), rate: storm * 2600/s, lasts: 1.5 s, speed: 8 m/s, facing: (0, -1, 0),
+                     size: 3 cm, color: srgb(190, 200, 210), look: streaks),
+  at: around(camera, rotation: world) + (0, 6 m, 0);
+part bell: sphere(radius: 20 cm), material: materials.brass, at: (0, 1, 0) {
+  on clicked() { raining = !raining; changedAt = now(); }
+}
+</pre>
+      <ul>
+        <li><code>cover:</code> and <code>density:</code> of each cloud layer, and <code>density:</code> of fog, may be formulas. The other settings of both stay fixed.</li>
+        <li>The rain's <code>rate:</code> may be a formula too. At 0 nothing falls.</li>
+        <li>Clouds dim the sun, the moon and the sky by themselves as they thicken, so nothing has to be written for the light. The gaps between them show the clear sky, stars included, and the whole sky grays only as they close.</li>
+        <li>A fog density that is worked out goes in brackets before <code>per m</code>.</li>
+        <li>Clicked again during its 12 seconds, this weather jumps, because each change starts from 0 or 1.</li>
       </ul>
 
       <h3 id="weather-a-record-presets-a-fade">The weather: a record, presets, a fade (draft, not built)</h3>
@@ -193,7 +222,7 @@ part snowNear: falling(kind: snow, radius: 10 m, above: 6 m, fall: 1 m/s, rate: 
                at: around(camera, rotation: world),
                strength: weather.snow;
 </pre>
-      <p><b>Clouds in weather.</b> The draft has the weather drive the cloud layers' cover, density and light, and the wind carry each layer: how a world would write that is not settled. What is built is the fixed layers <a href="#the-clouds">above</a>.</p>
+      <p><b>Clouds in weather.</b> The draft has the weather drive the cloud layers' cover, density and light, and the wind carry each layer: how a world would write that is not settled. What is built is <a href="#a-storm">a storm driven by one number</a>, above.</p>
 
       <h4 id="falling-options">What <code>falling</code> takes</h4>
       <table>
