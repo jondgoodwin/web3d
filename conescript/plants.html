@@ -13,7 +13,7 @@
       <div id="sub">Plants</div>
     </div>
     <div class="text">
-      <p><b>Being built</b> (31 December 2026), so details may still change. Trees and flowers come first; shrubs, ferns, grasses and vines will follow in the same form. Until it arrives, plants are written with the growers on <a href="generators.html#variants-a-few-grown-many-placed">Generators</a>.</p>
+      <p><b>Partly built</b> (31 December 2026). Full-grown trees and flowers work. <code>grown:</code> and <code>flutter:</code> don't yet: you may write them, and the browser says they aren't built, then draws the plant full grown with its leaves still. Trees still come out taller and narrower than they should. Shrubs, ferns, grasses and vines will follow in the same form; until then they are written with the growers on <a href="generators.html#variants-a-few-grown-many-placed">Generators</a>.</p>
       <p>A <code>species</code> describes a kind of plant. A <code>plant</code> is one individual of it, full grown or at any age back to the seed. No species is built into the browser: each is written in ConeScript, by you or in a library you import.</p>
 
       <h2 id="a-species-and-a-plant">A species, and a plant of it</h2>
@@ -33,6 +33,14 @@ part another: plant(species: redMaple, seed: 4), at: (9 m, 0 m, 2 m);
 </pre>
       <p>The same species and seed make the same plant for every visitor. Another seed makes another individual: its branches lean and bend differently, but it is plainly the same kind of tree.</p>
       <p>A plant is one part. It stands on y = 0 with its stem at x = z = 0, and takes its materials from its species, so its line has no <code>material:</code>.</p>
+      <p>Because it is one part, a click on any leaf or branch is a click on the plant, and a <code>tint:</code> colors all of it. A tree's trunk and branches stop a visitor, and its leaves don't; with <code>solid: false</code> nothing does. A visitor walks straight through a flower.</p>
+      <p>A copy of a <a href="models.html">template</a> may give a plant in it another seed, but not another species:</p>
+<pre>
+template pot {
+  part bloom: plant(species: daisy, seed: 2);
+}
+part second: pot, at: (1 m, 0 m, 0 m) { bloom.seed: 3; }
+</pre>
 
       <h2 id="the-settings">The settings</h2>
       <table>
@@ -99,7 +107,7 @@ species daisy: flower(
         <tr><td><code>angle</code></td><td>50 deg</td><td>10 deg to 120 deg</td></tr>
         <tr><td><code>droop</code></td><td>0</td><td>-1 to 1</td></tr>
         <tr><td><code>crooked</code></td><td>0.2</td><td>0 to 1</td></tr>
-        <tr><td><code>leaf</code>: <code>shape</code></td><td>must be written</td><td>an outline of at most 128 points that doesn't cross itself</td></tr>
+        <tr><td><code>leaf</code>: <code>shape</code></td><td>must be written</td><td>an outline of at most 128 points that doesn't cross itself. If it is refused, the whole plant is left out</td></tr>
         <tr><td><code>length</code></td><td>must be written</td><td>5 mm to 1 m</td></tr>
         <tr><td><code>flutter</code></td><td>0 deg</td><td>0 deg to 45 deg</td></tr>
         <tr><td><code>material</code></td><td>must be written</td><td></td></tr>
@@ -117,9 +125,10 @@ species daisy: flower(
       <p>A setting past its limit is refused, with a message that names it and gives the limits. Only <code>grown</code> is held at its limits instead, because it changes while the world runs. A species whose settings are each allowed, but which together would make too heavy a plant, is refused too, and told so.</p>
 
       <h2 id="growing">Growing</h2>
+      <p><b>Not built yet:</b> for now, every plant stands full grown.</p>
       <p><code>grown:</code> is how far a plant has grown: 0 is a seed, 1 is full grown. Left out, it is 1. It is a formula, so the world decides what makes the plant grow, and how fast.</p>
 <pre>
-part bed: box(width: 1 m, height: 0.2 m, depth: 1 m) {
+part bed: box(width: 1 m, height: 0.2 m, depth: 1 m), material: materials.soil {
   var sown: bool = false;                      // nothing has been planted yet
   var planted: moment = never;
   on clicked() { planted = now(); sown = true; }
