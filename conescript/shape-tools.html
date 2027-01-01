@@ -37,6 +37,11 @@
 
       <h3 id="outlines-flat-shapes-in-x-y">Outlines: flat shapes in (x, y)</h3>
       <p>An outline is a list of flat points, open or closed. A closed outline that runs counterclockwise (seen with x to the right and y up) makes solids whose faces face outward.</p>
+      <p id="naming-an-outline"><b>Naming an outline.</b> A <code>let</code> may hold one, in a world, a part, a template or a library file, and every shape that uses the name follows it:</p>
+<pre>
+let petal: outline = outline.bezier(controls: [(0 cm, 0 cm), (0.2 cm, 2 cm), (1.6 cm, 4 cm), (0 cm, 4 cm)]);
+</pre>
+      <p>Any call in this table may be used. It must be fixed: it can't read a value that changes, though it may name another outline. A mistake in it is reported at the part that uses it, not at the <code>let</code>.</p>
       <table>
         <tr><th>Call</th><th>Result</th><th>What it makes</th></tr>
         <!-- Cone: sculpt.Profile.fromPoints -->
@@ -56,7 +61,7 @@
         <!-- Cone: none (to be built, sculpt) -->
         <tr><td><code>outline.star(tips: count, outer: meters, inner: meters)</code> (to be built)</td><td><code>outline</code></td><td>a star of <code>tips</code> points: corners alternately <code>outer</code> and <code>inner</code> from (0, 0), the first tip at (outer, 0)</td></tr>
         <!-- Cone: sculpt.Profile.fromCubic, sculpt.Profile.fromQuadratic (geomath.CubicBezier2, QuadraticBezier2) -->
-        <tr><td><code>outline.bezier(controls: List[flat point], segments: count = 16)</code></td><td><code>outline</code></td><td>an open curve: a quadratic Bezier for three control points, a cubic for four, sampled evenly in <code>segments</code> pieces</td></tr>
+        <tr><td><code>outline.bezier(controls: List[flat point], segments: count = 16)</code></td><td><code>outline</code></td><td>an open curve: a quadratic Bezier for three control points, a cubic for four, sampled evenly in <code>segments</code> pieces, 1 to 256</td></tr>
         <!-- Cone: sculpt.Profile.hull -->
         <tr><td><code>outline.hull(points: List[flat point])</code></td><td><code>outline</code></td><td>the smallest convex outline holding every point, counterclockwise</td></tr>
         <!-- Cone: none (to be built, sculpt) -->
