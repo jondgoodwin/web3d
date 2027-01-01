@@ -40,12 +40,12 @@ part smoke: particles(rate: 6/s, lasts: 8 s, speed: 0.9 m/s, spread: 10 deg, swi
         <tr><td><code>facing</code></td><td>the part's own up</td><td>which way they set off</td></tr>
         <tr><td><code>spread</code></td><td>0</td><td>how far from that direction they may stray, an angle</td></tr>
         <tr><td><code>swirl</code></td><td>0</td><td>how fast the air curls them about, a speed</td></tr>
-        <tr><td><code>look</code></td><td><code>glowing</code></td><td><code>glowing</code> adds light, for fire; <code>smoky</code> is soft, and lit by the sky and sun; <code>streaks</code> is for rain and snow</td></tr>
-        <tr><td><code>picture</code></td><td>a soft round puff</td><td><code>imageFile("name.png")</code>, drawn on each particle</td></tr>
+        <tr><td><code>look</code></td><td><code>glowing</code></td><td><code>glowing</code> adds light, for fire; <code>smoky</code> is soft, and lit by the sky and sun; <code>streaks</code> is for rain and snow; <code>trails</code> is for sparks (<a href="#more-control">below</a>)</td></tr>
+        <tr><td><code>picture</code></td><td>a soft round puff</td><td><code>imageFile("name.png")</code>, drawn on each particle. For now a single picture comes out upside down; a sheet of frames (<a href="#more-control">below</a>) is the right way up</td></tr>
       </table>
       <p>One part may have 5,000 particles alive at once, and a whole world 20,000. Past that some are left out, and the browser says so.</p>
 
-      <h3 id="more-control">More control (agreed 1 January 2027, not built yet)</h3>
+      <h3 id="more-control">More control</h3>
 <pre>
 part sparks: particles(rate: 30/s, lasts: 1.5 s, speed: 3 m/s, spread: 25 deg, size: 1 cm,
                        color: srgb(255, 160, 60), look: trails,
@@ -55,14 +55,14 @@ part flicker: particles(rate: 20/s, lasts: 0.8 s, size: 30 cm, color: srgb(255, 
 </pre>
       <table>
         <tr><th>Setting</th><th>What it says</th><th>May be</th></tr>
-        <tr><td><code>gravity</code></td><td>pulls them straight down, as sparks fall. Real gravity is <code>9.8 m/s²</code>; light things need less</td><td>0 or more</td></tr>
+        <tr><td><code>gravity</code></td><td>pulls them straight down, as sparks fall, however the part is turned. Real gravity is <code>9.8 m/s²</code>; light things need less</td><td>0 or more</td></tr>
         <tr><td><code>buoyancy</code></td><td>lifts them straight up, less and less as they cool, as smoke rises</td><td>0 or more</td></tr>
         <tr><td><code>drag</code></td><td>how quickly the air slows them: at <code>0.5/s</code>, a particle loses about two fifths of its speed in a second</td><td>0 or more</td></tr>
         <tr><td><code>variation</code></td><td>how much they differ in life, speed and size: at 0.4, each is within 40% of what you wrote</td><td>0 to 0.9</td></tr>
-        <tr><td><code>look: trails</code></td><td>a short glowing line behind each one, along its path. It draws no <code>picture</code></td><td></td></tr>
-        <tr><td><code>columns</code>, <code>rows</code></td><td>on a particle's <code>imageFile</code>: the picture is a sheet of frames, read left to right from the top row, and played once over each particle's life</td><td>1 to 64; write both</td></tr>
+        <tr><td><code>look: trails</code></td><td>a short glowing line behind each one, along its path, a tenth of a second long. At a <code>size</code> of 1 cm it is fine and thin; write more to see it from afar. It draws no <code>picture</code>, and the browser says so if you give one</td><td></td></tr>
+        <tr><td><code>columns</code>, <code>rows</code></td><td>on a particle's <code>imageFile</code>: the picture is a sheet of frames, read left to right from the top row, and played once over each particle's life. Its width and height must divide evenly into the frames, or it isn't drawn and the browser says so</td><td>1 to 64; write both</td></tr>
       </table>
-      <p>Left out, each of these is whatever suits the <code>look</code>: smoke already rises and slows a little by itself.</p>
+      <p>Left out, each of these is whatever suits the <code>look</code>: smoke already rises and slows a little by itself. Writing one replaces only that one, and 0 turns it off.</p>
 
       <h2 id="earlier-draft">An earlier draft</h2>
       <p><b>The rest of this page was written before <code>particles</code>,</b> and its examples don't load. It is kept for its ideas and open questions.</p>
