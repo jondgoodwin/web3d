@@ -76,6 +76,12 @@ part gableRoom: windowRoom(0.82 m, 1.31 m),
       <h3 id="glow">A glow: its color and its strength</h3>
       <p><code>glowing(color: c, strength: s)</code> is a material modifier: the surface gives off light of color <code>c</code> at brightness <code>s</code>, in nits, whatever lights it. The glow is <code>c</code> with each of its channels multiplied by <code>s</code>: a color of (1, 0.3, 0.045) at a strength of 2800 gives off (2800, 840, 126) nits. <code>strength</code> may be a number of nits, or the name of a value of the material itself, as <code>glow</code> is above: the glow then follows that value, and a <code>calc</code> there moves every surface drawn in the material. The color says which light; the value says how much. The lantern's three glowing materials share one pattern with different colors: the bulb glows in the lamp's own color, <code>lampColor</code> (linear (1, 0.397, 0.0953), about 2700 K), and the glass and the bronze head in a deeper amber, <code>glassColor</code> (1, 0.3, 0.045), so the tone map leaves the panes amber rather than peach. Both colors are <code>let</code>s of the world, named once (<a href="ex-lantern.html">The lanterns</a>).</p>
 
+      <p id="changing-glow"><b>A glow that changes: what works today</b> (1 January 2027). Write the formula as the <code>strength:</code> itself, in the world's own materials or on a part's line:</p>
+<pre>
+material amber: [matte(srgb(255, 205, 130)), glowing(color: color(1, 0.45, 0.1), strength: lampLevel * 40 nits)];
+</pre>
+      <p>Here <code>lampLevel</code> is a <code>number</code> from 0 to 1 that changes. A strength below 0 counts as 0, and the glow's <code>color:</code> stays fixed. A <code>calc glow: nits</code> in the material's own braces, as this page's lanterns have it, isn't built yet: put the changing number in the world, and multiply it by the nits in each <code>strength:</code>. <a href="guide-5.html">Guide 5</a> is a whole world that does this.</p>
+
       <h3 id="part-drawn-in-a-material">A part drawn in a material</h3>
 <pre>
 model lanternHead {
