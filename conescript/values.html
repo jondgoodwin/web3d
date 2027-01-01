@@ -147,6 +147,11 @@ calc riding: bool = now(sim) - launched &lt; 170 s;      // a bool computed from
       <p><b>Why each duration names its clock.</b> A world that changes its day length keeps its evening fades right, because they count world time; and under dilation everything in simulation time slows together, because it all counts the same clock. A duration with no clock would leave which of these happens to chance.</p>
 
       <h3 id="day-length">The day length: how fast world time runs</h3>
+      <p><b>What is built (31 Dec 2026):</b> the length of a day is written where the hour is asked for. There is no special setting for it.</p>
+<pre>
+calc hourNow: number = hour(now(world) + 7 min, day: 24 min);   // a 24-minute day, beginning at 7:00
+</pre>
+      <p>Turning the sky and lighting lamps by that hour are on <a href="sky-and-weather.html#dusk-and-dawn">Sky and weather</a>. The rest of this section, with <code>dayLength</code>, <code>startHour</code>, <code>world(15 min)</code> and <code>dusk.due</code>, is an earlier draft and is not built.</p>
       <p>World time is driven by simulation time. A world's <b>day length</b>, one of its settings (a <code>let</code> of the world, <a href="fields.html">Fields</a>), says how much simulation time one world day takes, and so how fast the world clock runs against the scene's: pause the simulation and the day stops too. The lanterns' world (<a href="ex-lantern.html">The lanterns</a>) has a day of 24 minutes, which makes its world clock run 60 times as fast as the scene's: an hour of the day is one minute of the scene, and a world minute one scene second. So <code>world(15 min)</code>, its lamps' fade at dusk, lasts 15 seconds of simulation time; a world with a two-hour day would stretch the same fade to 75 seconds, still a quarter of an hour of its evening. A world also says what its day clock reads when simulation time starts: 7:00 in the lanterns' world, its setting <code>startHour</code>.</p>
 <pre>
 let dayLength: duration = 24 min;                       // the world's setting: one day of world time
@@ -164,7 +169,7 @@ on(dusk, start(transition(lampLevel, to: 1, over: world(15 min), begin: dusk.due
 </pre>
       <ul>
         <li><code>now(sim)</code>, <code>now(world)</code>: the current moment on a clock. A value defined from <code>now(...)</code> is a value over time with no animator.</li>
-        <li><code>hour(m)</code>: the hour of the day a world-time moment falls in, a <code>number</code> of hours from 0 up to 24 with its fraction: 17.475 is 17:28:30. It is a plain number, not a duration, so it may be compared with <code>17.5</code> and handed to a curve whose points are hours.</li>
+        <li><code>hour(m, day: duration)</code>: the hour of the day a world-time moment falls in, when a whole day lasts <code>day:</code>, a <code>number</code> of hours from 0 up to 24 with its fraction: 17.475 is 17:28:30. It is a plain number, not a duration, so it may be compared with <code>17.5</code> and handed to a curve whose points are hours.</li>
         <li><code>dusk.due</code>: the moment an event was due, which may be in the past. An animator may <code>begin</code> at a past moment, so a machine that reads the event late agrees with one that read it on time, and a clock set forward past dusk finds the lamps already lit.</li>
         <li><code>launched + ride.length()</code>: a moment plus a duration is a moment.</li>
         <li><code>start(sim)</code>: the clock's zero, the moment the world began (a ground rhythm counted from it is on from the first moment). <code>pulse</code>, <code>until</code> and the <code>span</code> they make are on <a href="blocks.html#value">Blocks</a>.</li>

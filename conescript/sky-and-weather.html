@@ -28,9 +28,9 @@
       <h2 id="how-you-write-it">How you write it</h2>
 
       <h3 id="sky-placed-by-direction-and-round">The sky, placed by direction and round the camera</h3>
-      <p><b>What is built (25 Dec 2026).</b> A fixed sky, clouds, fog, stars, sun, moon and lamps: every value a number written in the world, at one hour, with nothing moving. The calls built are <code>sunDirection</code>, <code>sunLight</code>, <code>skyDome</code>, <code>cloudLayers</code>, <code>cloudLayer</code>, <code>heightFog</code> and <code>starfield</code> here, and <code>pointLight</code> and <code>spotLight</code> with <code>temperature:</code> and <code>layers:</code> on <a href="lights.html">Lights</a>. A sky that follows the clock, weather, wind, falling rain and snow, and <code>moonDirection</code> are not built; the rest of this page marks them as drafts.</p>
+      <p><b>What is built (31 Dec 2026).</b> The sky, clouds, fog, stars, sun, moon and lamps. The sun, moon and stars can <a href="#dusk-and-dawn">turn with the hour</a>; clouds and fog are fixed numbers, for now. <a href="#rain-and-snow">Rain and snow</a> fall round the viewer. The calls built are <code>sunDirection</code>, <code>sunLight</code>, <code>skyDome</code>, <code>cloudLayers</code>, <code>cloudLayer</code>, <code>heightFog</code> and <code>starfield</code> here, and <code>pointLight</code> and <code>spotLight</code> with <code>temperature:</code> and <code>layers:</code> on <a href="lights.html">Lights</a>. Weather, wind and <code>moonDirection</code> are not built; the rest of this page marks them as drafts.</p>
 <pre>
-light sun: sunLight(direction: sunDirection(latitude: 45 deg, day: 288, hour: 12.0),   // a fixed hour: no animation yet
+light sun: sunLight(direction: sunDirection(latitude: 45 deg, day: 288, hour: 12.0),   // a fixed hour
                     lux: 128000 lux, discSize: 1.26 deg, castsShadow: true);
 light moon: sunLight(direction: (-0.404, -0.588, -0.700), discSize: 4 deg);           // where the moon stands at that hour
 part sky: skyDome(sun: sun, aerosol: 0.1509, ground: 0.3), at: around(camera, rotation: world);
@@ -77,18 +77,50 @@ part seaMist: heightFog(density: 0.002 per m, falloff: 0.05 per m, base: 0 m,
       <p>Fog that thins with height. <code>density</code> is how much light it takes per meter at the height <code>base</code> (<code>per m</code>), <code>falloff</code> how fast it thins above that (<code>per m</code>; 0 is the same at every height), <code>base</code> a height. Its color is the sky's horizon unless <code>color:</code> is given. It is drawn out to 400 m from the camera.</p>
       <p>Without <code>region:</code> the fog is everywhere, and a world that writes one replaces the browser's own haze with it. (A world whose land is the island's otherwise has a haze of 0.0009 per meter at every height, which the example's <code>haze</code> repeats.) With <code>region:</code> it fills a box, <code>box(width:, height:, depth:)</code>, and the box's middle is where the part stands, <code>at:</code>. A box with no <code>height</code> goes up without end. The box stays square with the world's axes, so a <code>rotation:</code> on a fog with a <code>region:</code> is refused; the box takes no <code>at:</code> of its own, and no other shape is a region. The first fog without a region is the one that replaces the haze; up to eight more, with or without a region, add to it.</p>
 
-      <h3 id="dusk-and-dawn">Dusk and dawn: what the sky answers (draft, not built)</h3>
+      <h3 id="dusk-and-dawn">A day that passes: the hour, dusk and dawn</h3>
 <pre>
-sky.duskHour                       // the hour of the day the sun has set: 17.475 (17:28) in the example
-sky.dawnHour                       // the hour it has risen: 6.525 (6:31)
-let dayLength: duration = 24 min;           // a world setting: how long a day of world time lasts
-
-on(created, {
-  let h = hour(now(world));
-  set(lampLevel, if h >= sky.duskHour || h &lt; sky.dawnHour { 1 } else { 0 });
-});
+calc hourNow: number = hour(now(world) + 7 min, day: 24 min);        // a day lasts 24 minutes, and the world begins at 7:00
+calc dark: bool = hourNow > sky.duskHour || hourNow &lt; sky.dawnHour;
 </pre>
-      <p>The sky answers when dusk and dawn fall: <code>sky.duskHour</code> and <code>sky.dawnHour</code>, the hours of the world's day clock at which the sun stands 0.84 degrees below the horizon. That is the moment its top edge meets the horizon, allowing for the bending of its light by the air (refraction): about 0.57 degrees for the bending and 0.27 for the sun's half-width. They are worked out from the world's date and latitude by the same working that places the sun. On 15 October at 45 degrees north they are 17.475 and 6.525, so the night is 13 of the day's 24 hours. The <code>dusk</code> and <code>dawn</code> messages come when the day clock passes these hours (<a href="events.html">Events</a>), and content that asks "is it night now?" asks the sky rather than typing the hours again, so a change of date or latitude moves both together. How fast the day clock runs is the world's day length, a setting: a 24-minute day, as in the example, runs the world clock 60 times as fast as the scene's (<a href="values.html#day-length">Values: the day length</a>).</p>
+      <p><code>hour(moment, day: duration)</code> is the hour of the day, from 0 up to 24. <code>day:</code> is how long a whole day lasts. The world's clock starts at hour 0; add a duration to start later, as the 7 minutes do here.</p>
+      <p><b>To turn the sky,</b> write the sun at noon, and turn it about the south celestial pole by the same hour. Give the moon and the stars the same <code>rotation:</code>.</p>
+<pre>
+let southPole: direction = (0, -0.707, 0.707);                       // at 45 degrees north
+calc skyTurn: angle = (hourNow - 12) * 15 deg;
+light sun: sunLight(direction: sunDirection(latitude: 45 deg, day: 288, hour: 12.0), castsShadow: true),
+  rotation: rotation(skyTurn, about: southPole);
+</pre>
+      <p>At another latitude north, <code>southPole</code> is (0, -sin(latitude), cos(latitude)).</p>
+      <p><b>To fade a lamp,</b> work out its level from the hour. This one comes up in the quarter hour after dusk, and goes down in the quarter hour before dawn:</p>
+<pre>
+calc rise: number = if hourNow > 12.0 { (hourNow - sky.duskHour) * 4 } else { (sky.dawnHour - hourNow) * 4 };
+calc lampLevel: number = if rise &lt; 0.0 { 0.0 } else if rise > 1.0 { 1.0 } else { rise };
+light lamp: pointLight(reach: 12 m, intensity: lampLevel * 400 candela), at: (0, 2 m, 0);
+</pre>
+      <p>Someone who arrives at midnight finds the lamp already lit.</p>
+      <ul>
+        <li><code>sky</code> is the world's <code>skyDome</code> part, whatever you have named it. Its sun must be written with <code>sunDirection</code>, with a latitude and day that don't change. A latitude that is worked out may be refused; put it in a <code>let</code> first.</li>
+        <li>Where the sun never sets, <code>duskHour</code> is 24 and <code>dawnHour</code> is 0. Where it never rises, they are 0 and 24. So <code>dark</code> is right in both.</li>
+        <li>Formulas can read the two hours. A part's own line, such as a box's <code>width:</code>, can't yet.</li>
+        <li>A part with a field of its own called <code>duskHour</code> or <code>dawnHour</code> gives that field.</li>
+      </ul>
+      <p><code>sky.duskHour</code> and <code>sky.dawnHour</code> are the hours at which the sun stands 0.84 degrees below the horizon. That is the moment its top edge meets the horizon, allowing for the bending of its light by the air (refraction): about 0.57 degrees for the bending and 0.27 for the sun's half-width. They are worked out from the sun's own <code>latitude:</code> and <code>day:</code>, so a change to either moves the lamps with the sky. On 15 October at 45 degrees north they are 17.475 (17:28) and 6.525 (6:31), so the night is 13 of the day's 24 hours.</p>
+
+      <h3 id="rain-and-snow">Rain and snow round the viewer</h3>
+<pre>
+part rain: particles(from: disc(radius: 9 m), rate: 2600/s, lasts: 1.5 s, speed: 8 m/s, facing: (0, -1, 0),
+                     size: 3 cm, color: srgb(190, 200, 210), look: streaks),
+  at: around(camera, rotation: world) + (0, 6 m, 0);
+part snow: particles(from: disc(radius: 10 m), rate: 260/s, lasts: 9 s, speed: 1 m/s, facing: (0, -1, 0), spread: 20 deg,
+                     size: 7 cm, color: srgb(242, 245, 255), look: streaks),
+  at: around(camera, rotation: world) + (0, 6 m, 0);
+</pre>
+      <p>Each falls from a disc 6 m above the camera, and goes where the camera goes. <code>look: streaks</code> draws a drop out along its path, further the faster its <code>speed:</code>; slow ones, such as snow, stay round. A <code>picture:</code> on streaks isn't stretched.</p>
+      <ul>
+        <li>The offset after <code>around(camera, rotation: world)</code> works on shapes and on particles. It must be fixed.</li>
+        <li>To turn the rain on and off, give it <code>emitting:</code> and a <code>bool</code> that changes. A <code>rate:</code> that changes isn't built yet.</li>
+        <li>Roofs don't stop it.</li>
+      </ul>
 
       <h3 id="weather-a-record-presets-a-fade">The weather: a record, presets, a fade (draft, not built)</h3>
 <pre>
@@ -133,6 +165,7 @@ on(action(nextWeather), {
       <p>That is fifteen numbers: <code>tint</code> is three. <code>weather</code> is the one <code>var</code> the world changes (with <code>weatherIndex</code>, which picks the preset). How the sky and clouds would read it is not settled.</p>
 
       <h3 id="parts-that-read-the-weather">Parts that read the weather (draft, not built)</h3>
+      <p>This is an earlier draft. <a href="#rain-and-snow">Rain and snow</a>, above, are built with <code>particles</code> instead of <code>falling</code>.</p>
 <pre>
 part rainNear: falling(kind: rain, radius: 9 m, above: 6 m, fall: 8 m/s, rate: rate(2600, per: 1 s),
                        life: 1.5 s, spread: 2 deg, size: 2.8 cm, stretch: 0.07,
@@ -189,7 +222,7 @@ wind.direction                     // east, for the effects that lean on it
       <h2 id="what-it-means">What it means</h2>
 
       <h3 id="placed-by-direction">Placed by direction</h3>
-      <p>Sun, moons and stars are separate named things placed by a direction that may change over time. Walking never moves them, and many may be up at once (one sun and one moon are what is built). The direction is worked out from latitude, the day of the year and the solar hour by <code>sunDirection</code> (which leaves out the equation of time and longitude); what is built takes those as fixed numbers, and a draft makes them follow the world's clock, so every machine works it out alike and nothing crosses the network. A moon's direction is written as a direction; <code>moonDirection</code>, a moon always up at night opposite the sun and 30 degrees round, is a draft. The stars are different: they turn about the pole and the camera is always at their center, so they are placed round the camera, with the world's rotation (<code>at: around(camera, rotation: world)</code>, <a href="frames.html">Frames</a>).</p>
+      <p>Sun, moons and stars are separate named things placed by a direction that may change over time. Walking never moves them, and many may be up at once (one sun and one moon are what is built). The direction is worked out from latitude, the day of the year and the solar hour by <code>sunDirection</code> (which leaves out the equation of time and longitude); those are fixed numbers, and a <code>rotation:</code> worked out from the world's clock turns the sky (<a href="#dusk-and-dawn">above</a>), so every machine works it out alike and nothing crosses the network. A moon's direction is written as a direction; <code>moonDirection</code>, a moon always up at night opposite the sun and 30 degrees round, is a draft. The stars are different: they turn about the pole and the camera is always at their center, so they are placed round the camera, with the world's rotation (<code>at: around(camera, rotation: world)</code>, <a href="frames.html">Frames</a>).</p>
 
       <h3 id="round-the-camera">Round the camera</h3>
       <p>Far backdrops (sky, stars, a skyline) follow the camera's position only. Local fields (rain, snow, dust, insects, near grass, the ocean's surface) follow the eye too. Today's rain and snow are carried with it: they fill a disc above the camera, so a walk drags the field of drops along rather than passing through it. These parts exist <b>once per camera</b>, and what they show is looked up where the camera is. Looking through a far-seeing stone or a portal, the rain is round the projected eye and is that land's rain. They are not placed parts: physics and the network ignore them, streaming and culling skip them, and the renderer resolves them per camera.</p>
@@ -221,7 +254,7 @@ strength: rainAt(storms, camera.place);                                 // a set
 
       <h2 id="sky-as-drawn">The sky as drawn</h2>
       <p>The sky is one full-screen draw of a shader. By day it follows Preetham's clear-sky formula (the color of the sky by direction from the sun's position and the air's haze), set from <code>aerosol:</code>; near and below the horizon it blends into a twilight glow round the sun's side with a pink band opposite, and into a night floor, a deep blue that is never black. Over it come the sun's disc, the moon's disc with its phase, the stars (only with a <code>starfield</code>) and the clouds. The light on surfaces comes from the same sky: the sun's color and brightness as the air leaves it, or the moon's when the sun is down, and a fill light from the sky's average. Fog is worked out in froxels (a grid of small cells filling the view), lit by the sun, out to 400 m.</p>
-      <p>Drafted and not built: weather graying and dimming the sky, a haze painted over the horizon, fog drawn out to kilometers, and rain and snow as emitters round the viewer's eye (rain from a disc 9 m in radius 6 m above the eye, falling at 8 m/s, 2600 drops a second at full strength; snow from a disc of 10 m, about 1 m/s, 260 flakes a second: <a href="#falling-options">the options</a>).</p>
+      <p>Drafted and not built: weather graying and dimming the sky, a haze painted over the horizon, and fog drawn out to kilometers.</p>
 
       <h2 id="how-it-connects">How it connects</h2>
       <ul>
