@@ -28,7 +28,7 @@
       <h2 id="how-you-write-it">How you write it</h2>
 
       <h3 id="sky-placed-by-direction-and-round">The sky, placed by direction and round the camera</h3>
-      <p><b>What is built (31 Dec 2026).</b> The sky, clouds, fog, stars, sun, moon and lamps. The sun, moon and stars can <a href="#dusk-and-dawn">turn with the hour</a>; clouds and fog are fixed numbers, for now. <a href="#rain-and-snow">Rain and snow</a> fall round the viewer. The calls built are <code>sunDirection</code>, <code>sunLight</code>, <code>skyDome</code>, <code>cloudLayers</code>, <code>cloudLayer</code>, <code>heightFog</code> and <code>starfield</code> here, and <code>pointLight</code> and <code>spotLight</code> with <code>temperature:</code> and <code>layers:</code> on <a href="lights.html">Lights</a>. Weather, wind and <code>moonDirection</code> are not built; the rest of this page marks them as drafts.</p>
+      <p><b>What is built (31 Dec 2026).</b> The sky, clouds, fog, stars, sun, moon and lamps. The sun, moon and stars can <a href="#dusk-and-dawn">turn with the hour</a>; clouds can drift, but how much they cover, and the fog, are fixed numbers for now. <a href="#rain-and-snow">Rain and snow</a> fall round the viewer. The calls built are <code>sunDirection</code>, <code>sunLight</code>, <code>skyDome</code>, <code>cloudLayers</code>, <code>cloudLayer</code>, <code>heightFog</code> and <code>starfield</code> here, and <code>pointLight</code> and <code>spotLight</code> with <code>temperature:</code> and <code>layers:</code> on <a href="lights.html">Lights</a>. Weather, wind and <code>moonDirection</code> are not built; the rest of this page marks them as drafts.</p>
 <pre>
 light sun: sunLight(direction: sunDirection(latitude: 45 deg, day: 288, hour: 12.0),   // a fixed hour
                     lux: 128000 lux, discSize: 1.26 deg, castsShadow: true);
@@ -63,15 +63,28 @@ part seaMist: heightFog(density: 0.002 per m, falloff: 0.05 per m, base: 0 m,
       <p>Stars turning about the celestial pole, which stands <code>latitude</code> above the north horizon; <code>hour</code> is the solar hour, a number. Without a <code>starfield</code> the sky shows no stars.</p>
 
       <h4 id="the-clouds"><code>cloudLayers([cloudLayer(...), ...])</code></h4>
-      <p>One layer or two, listed in either order; the lower one is drawn as the low layer. Every option of <code>cloudLayer</code> must be written:</p>
+<pre>
+let wind: velocity = (7 m/s, 0 m/s, 0 m/s);
+part clouds: cloudLayers([
+    cloudLayer(altitude: 1500 m, thickness: 200 m, cover: 0.4, density: 0.96, scale: 5000 m, drift: wind),        // big puffs
+    cloudLayer(altitude: 1900 m, thickness: 200 m, cover: 0.34, density: 0.9, scale: 1100 m, stretch: 1, drift: wind),   // small ones
+    cloudLayer(altitude: 7500 m, thickness: 300 m, cover: 0.5, density: 0.45, scale: 9000 m, color: srgb(255, 235, 225))]),   // streaks
+  at: around(camera, rotation: world);
+</pre>
+      <p>One to four layers, listed in any order. The first five options below must be written; the last three may be left out:</p>
       <table>
         <tr><th>Option</th><th>Type</th><th>What it is</th></tr>
         <tr><td><code>altitude</code></td><td><code>meters</code></td><td>the height of the layer</td></tr>
         <tr><td><code>thickness</code></td><td><code>meters</code></td><td>accepted and <b>ignored</b>: the clouds are flat layers. A later, volumetric drawing would read it</td></tr>
-        <tr><td><code>cover</code></td><td><code>fraction</code></td><td>how much of the sky the layer covers</td></tr>
+        <tr><td><code>cover</code></td><td><code>fraction</code></td><td>how much of the sky the layer covers. At 1 there are no gaps, except that clouds fade out near the horizon</td></tr>
         <tr><td><code>density</code></td><td><code>fraction</code></td><td>how opaque the layer is where it covers: 0.96 for a thick low layer, 0.38 for a thin high one</td></tr>
         <tr><td><code>scale</code></td><td><code>meters</code></td><td>how many meters of ground one unit of the cloud pattern covers, which sets how big the clouds are</td></tr>
+        <tr><td><code>stretch</code></td><td><code>number</code>, 1 to 100</td><td>how many times longer than wide the clouds are drawn out: 1 is puffs, about 5 is streaks, 30 is bands. Left out, the lowest layer is puffy and the others are streaky</td></tr>
+        <tr><td><code>drift</code></td><td><code>velocity</code>, still</td><td>how fast the layer moves over the ground, the same for every visitor. Write its units. It can't go up or down</td></tr>
+        <tr><td><code>color</code></td><td><code>color</code>, white</td><td>a tint, written <code>srgb(...)</code></td></tr>
       </table>
+      <p>Streaks run along x. A <code>rotation:</code> about <code>up</code> on the <code>cloudLayers</code> part turns all its layers together, by a fixed angle; it doesn't turn their <code>drift:</code>. All of these are fixed for now: clouds that thicken with the weather aren't built yet.</p>
+      <p>A puffy layer, or any that writes <code>stretch:</code>, takes more than four times the work of a streaky one that leaves it out. So for plain high streaks, leave <code>stretch:</code> out.</p>
 
       <h4 id="the-fog"><code>heightFog(density:, falloff:, base:, color:, region:)</code></h4>
       <p>Fog that thins with height. <code>density</code> is how much light it takes per meter at the height <code>base</code> (<code>per m</code>), <code>falloff</code> how fast it thins above that (<code>per m</code>; 0 is the same at every height), <code>base</code> a height. Its color is the sky's horizon unless <code>color:</code> is given. It is drawn out to 400 m from the camera.</p>
