@@ -13,7 +13,7 @@
       <div id="sub">Plants</div>
     </div>
     <div class="text">
-      <p><b>Partly built</b> (1 January 2027). Full-grown trees and flowers work, and their leaves flutter. <code>grown:</code> doesn't yet: you may write it, and the browser says it isn't built, then draws the plant full grown. Shrubs, ferns, grasses and vines will follow in the same form; until then they are written with the growers on <a href="generators.html#variants-a-few-grown-many-placed">Generators</a>.</p>
+      <p><b>Trees and flowers work</b> (1 January 2027): they grow from a seed, and their leaves flutter. Shrubs, ferns, grasses and vines will follow in the same form; until then they are written with the growers on <a href="generators.html#variants-a-few-grown-many-placed">Generators</a>.</p>
       <p>A <code>species</code> describes a kind of plant. A <code>plant</code> is one individual of it, full grown or at any age back to the seed. No species is built into the browser: each is written in ConeScript, by you or in a library you import.</p>
 
       <h2 id="a-species-and-a-plant">A species, and a plant of it</h2>
@@ -125,7 +125,6 @@ species daisy: flower(
       <p>A setting past its limit is refused, with a message that names it and gives the limits. Only <code>grown</code> is held at its limits instead, because it changes while the world runs. A species whose settings are each allowed, but which together would make too heavy a plant, is refused too, and told so.</p>
 
       <h2 id="growing">Growing</h2>
-      <p><b>Not built yet:</b> for now, every plant stands full grown.</p>
       <p><code>grown:</code> is how far a plant has grown: 0 is a seed, 1 is full grown. Left out, it is 1. It is a formula, so the world decides what makes the plant grow, and how fast.</p>
 <pre>
 part bed: box(width: 1 m, height: 0.2 m, depth: 1 m), material: materials.soil {
@@ -137,7 +136,7 @@ part bed: box(width: 1 m, height: 0.2 m, depth: 1 m), material: materials.soil {
 }
 </pre>
       <p>Click the bed, and a maple grows there over five days. Write <code>3 min</code> in place of <code>5 days</code> and it grows while you watch. A value below 0 counts as 0, and one above 1 as 1. At 0 the seed is in the ground and nothing shows. <code>sown</code> is needed because <code>never</code> is infinitely long ago: without it, the maple would stand there full grown before anyone clicked. (<code>moment</code>, <code>never</code> and <code>since</code> are on <a href="animators.html">Animators</a>.)</p>
-      <p>A young plant isn't a small copy of the full-grown one. Branches start where they will stay, new ones appear as buds, low ones are shed, and the trunk only thickens.</p>
+      <p>A young plant isn't a small copy of the full-grown one. Branches start where they will stay, new ones appear as buds, low ones are shed, and the trunk only thickens. A plant stops a visitor, and is clicked, at the size it has reached. For one that stays young, write a number: <code>grown: 0.5</code>.</p>
       <p>A plant grows whether or not anyone is there to see it. The next visitor finds it as old as it should be.</p>
 
       <h2 id="a-library-of-plants">A library of plants</h2>
