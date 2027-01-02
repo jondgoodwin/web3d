@@ -163,6 +163,7 @@ on(ended(h), ...);
       <p>The six named kinds are the library's ready-made animators. A world that needs something they do not do writes its own with <code>stepAnimator</code>, the same mechanism the library's stepped kinds use. Chase and spring are step functions the library ships, and a world could write either itself.</p>
 
       <h3 id="your-own">Your own animator: a step function</h3>
+      <p><b>Now written <a href="events.html#step"><code>on step(dt: duration) { ... }</code></a></b>, in the braces of the part that moves. The older form below still works for now.</p>
 <pre>
 part flock, lives: client {
   var birds: List[bird] = startFlock(seed: 7);

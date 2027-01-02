@@ -54,6 +54,7 @@ part balloon {
       <table>
         <tr><th>Message</th><th>Sent to</th><th>When</th></tr>
         <tr><td><code>created()</code></td><td>the part</td><td>It has just been made, at load or by a spawn (<a href="loading.html">Loading</a>).</td></tr>
+        <tr><td><code>step(dt: duration)</code></td><td>every part that answers it</td><td>Once in every step of the simulation, with the step's length (<a href="#step">Every step</a>).</td></tr>
         <tr><td><code>clicked()</code>, or <code>clicked(by: v)</code> to know who</td><td>the part clicked</td><td>A visitor clicks the part. The click picks the nearest part its ray from the eye meets, at any distance, so a part hidden behind another can't be clicked.</td></tr>
         <tr><td><code>entered(zone, by: v)</code></td><td>the part whose zone it is</td><td>A body comes into the zone. <code>zone</code> is the zone's name, so a part with several can answer each: <code>on entered(nearby, by: v) { ... }</code> (<a href="#zones">Zones</a>).</td></tr>
         <tr><td><code>struck(by: q)</code></td><td>the body struck</td><td>The body, asleep, is woken by a touch from a moving body <code>q</code>, however lightly. Bodies asleep together with it wake and are struck too (<a href="physics.html#body-events">Physics: a body's events</a>).</td></tr>
@@ -119,6 +120,31 @@ when since(rungAt) &gt; 3 s { bell.ring(); }       // three seconds after the cl
 </pre>
       <p><code>since</code> and <code>never</code> are on <a href="animators.html#hop">Animation</a>. A click before the three seconds are up starts them again. The times count the simulation's clock, so they stop while it is paused.</p>
       <p>Examples on other pages use an older form, <code>after(3 s, action)</code>, <code>at(moment, action)</code> and <code>every(d, action)</code>, which return a handle that <code>cancel</code> withdraws. Whether a shorter form like these is still needed, above all for something that repeats, isn't settled.</p>
+
+      <h3 id="step">Every step: on step</h3>
+      <p>Some things depend on where they have just been: a fish, a butterfly, a puck that turns back at the edge. Such a part answers <code>step</code>, which the browser sends it once in every step of the simulation:</p>
+<pre>
+part puck: box(width: 0.6 m, height: 0.6 m, depth: 0.6 m), material: red, at: (0, 0.5, 0) {
+  var drift: velocity = (1, 0, 0);
+  on step(dt: duration) {
+    var v = drift;                                // a local name, to work with
+    if place.x &gt; 2 { v = (-1, 0, 0); }            // turn back at either edge
+    if place.x &lt; -2 { v = (1, 0, 0); }
+    drift = v;
+    place = place + v * dt;
+  }
+}
+</pre>
+      <p><code>dt</code> is the step's length. Multiply by it, and the speed is right whatever that length is. If a movement can be worked out from the time alone, such as a bob or a spin, a formula is simpler and needs no rule (<a href="animators.html">Animation</a>).</p>
+      <ul>
+        <li><b>All the parts move together.</b> Every <code>step</code> block reads the world as it was when the step began, and what they all set takes effect at once. So two fish that follow each other don't depend on which is written first. A block doesn't see what it has just set: a local name, like <code>v</code> above, holds the new value. If two blocks set the same thing, the one written later wins.</li>
+        <li><b>It has one parameter, a duration,</b> and only the browser sends it. <code>on step()</code> and <code>puck.step(1 s)</code> are refused.</li>
+        <li><b>Messages it sends</b> are answered later in the same step, in order. They don't count toward the limit on messages in a step, so each of 300 birds may send one. What those messages send in turn does count.</li>
+        <li><b>A block that fails</b> loses that step's changes and runs again at the next step.</li>
+        <li><b>A glide comes first.</b> While a transition is moving the part, the block still runs, but the transition decides the part's place.</li>
+        <li><b>Not before <code>created()</code>.</b> When a server starts again, it holds <code>created()</code> for a moment while its visitors return; no <code>step</code> block runs until it is sent.</li>
+      </ul>
+      <p>Not built yet: in a world shared through a server, a part inside the world can't have a <code>step</code> block of its own that changes what everyone shares.</p>
 
 <a id="areas"></a>
       <h3 id="zones">Zones: sensing</h3>
