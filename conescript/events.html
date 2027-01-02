@@ -170,6 +170,7 @@ model pathLantern: lanternHead {
 
       <h2 id="handlers-are-acting-blocks">Inside the block</h2>
       <p>The block of an <code>on</code> or a <code>when</code> is an <b>acting block</b> (<a href="blocks.html">Blocks</a>). It may calculate first, under local names, and then act: change a <code>var</code> with <code>name = value;</code>, send messages, make or remove parts, speak, play a sound (<a href="actions.html">Actions</a>). Its actions are done in order, and Cone's <code>if</code>, <code>else if</code>, <code>else</code> and <code>match</code> choose among them.</p>
+      <p><b>The block is written as a function's body is.</b> It may hold <code>let</code> and <code>var</code>, <code>if</code> and <code>if let</code>, <code>each</code>, <code>while</code>, <code>break</code> and <code>continue</code>, and it may call functions, imported ones too. <code>return;</code> ends it early, keeping what was already set and sent; a block gives nothing back, so <code>return 1;</code> is refused. A part may also set its own <code>place</code> and <code>facing</code> here. It cannot set another part's: it sends that part a message, and the part moves itself. Not built yet: <code>match</code>, making or removing parts, and speaking.</p>
 <pre>
 // The guards' riddle
 on ask(q, to: g, by: v) {
@@ -265,7 +266,7 @@ at: if since(dippedAt) &lt; 0.25 s { (0, -2 cm, 0) } else { (0, 0, 0) }
         <li><b>A body going out of a zone:</b> the message that says who left. <code>when occupied(z) { ... } else { ... }</code> says that the zone emptied, not who. Older examples write <code>on(left(z, by: v), ...)</code>.</li>
         <li><b>What a message carries:</b> how an <code>on</code> states the types of its values, and whether it may leave out the ones it doesn't use, as <code>on clicked()</code> leaves out who clicked.</li>
         <li><b><code>while</code>:</b> Cone's <code>while</code> is a loop inside a block; the "while X, do Y" over time that the design leaves out for now would be a different thing under the same word.</li>
-        <li><b>Whether a handler may stop early</b> with <code>return</code>, as a Cone function may.</li>
+        <li><b>Whether a handler may stop early: closed.</b> <code>return;</code> ends the block (<a href="#handlers-are-acting-blocks">Inside the block</a>).</li>
         <li><b>Ranging over visitors: closed.</b> A condition over visitors' bodies is written <code>each v in visitors</code> around the rule, Cone's loop, so <code>held</code> is per body (<a href="#held">For a while: held</a>). The island's glass counts only the first still body it finds, and a second does not restart the count; the manual's rule gives each visitor a count of their own, and the first to stand for 3 s opens it.</li>
         <li><b>Time since a value changed</b> ("at least 1.1 s in this mode"): <code>since</code> takes a moment, so a rule must note the moment each time the mode changes.</li>
         <li><b>State machines cost bookkeeping:</b> one <code>when mode == X</code> for each mode.</li>
